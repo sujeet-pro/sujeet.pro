@@ -1,74 +1,54 @@
 {
-  "pricingAsOf": "2026-11-23",
+  "pricingAsOf": "2026-12-01",
   "region": "us-east-1",
   "sources": [
     {
-      "label": "CloudFront pay-as-you-go pricing",
+      "label": "CloudFront pay-as-you-go pricing (Functions, KVS, Lambda@Edge, real-time logs, invalidations)",
       "url": "https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/"
-    },
-    {
-      "label": "CloudFront flat-rate plans",
-      "url": "https://aws.amazon.com/cloudfront/pricing/"
-    },
-    {
-      "label": "AWS Price List API: AmazonCloudFront (publicationDate 2026-10-19)",
-      "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudFront/current/index.json"
     },
     {
       "label": "CloudFront quotas (Functions, KeyValueStore)",
       "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html"
     },
     {
+      "label": "CloudFront real-time logs (sampling, custom log data)",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/real-time-logs.html"
+    },
+    {
       "label": "DynamoDB on-demand pricing",
       "url": "https://aws.amazon.com/dynamodb/pricing/on-demand/"
     },
     {
-      "label": "AWS Price List API: AmazonDynamoDB us-east-1",
-      "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonDynamoDB/current/us-east-1/index.json"
-    },
-    {
-      "label": "AWS Price List API: AmazonECS (Fargate) us-east-1",
-      "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/us-east-1/index.json"
-    },
-    {
-      "label": "AWS Price List API: AWSELB us-east-1",
-      "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/us-east-1/index.json"
-    },
-    {
-      "label": "ElastiCache pricing",
-      "url": "https://aws.amazon.com/elasticache/pricing/"
+      "label": "Kinesis Data Streams pricing (on-demand and provisioned)",
+      "url": "https://aws.amazon.com/kinesis/data-streams/pricing/"
     },
     {
       "label": "Amazon Data Firehose pricing",
       "url": "https://aws.amazon.com/firehose/pricing/"
     },
     {
-      "label": "AWS Price List API: AmazonKinesisFirehose us-east-1",
-      "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonKinesisFirehose/current/us-east-1/index.json"
-    },
-    {
-      "label": "AWS Price List API: AmazonKinesis (Data Streams) us-east-1",
-      "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonKinesis/current/us-east-1/index.json"
-    },
-    {
-      "label": "AWS Price List API: AmazonS3 us-east-1",
-      "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.json"
-    },
-    {
-      "label": "S3: object redirects (x-amz-website-redirect-location) and the 50-routing-rule limit",
-      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/how-to-page-redirect.html"
-    },
-    {
       "label": "Amazon Athena pricing",
       "url": "https://aws.amazon.com/athena/pricing/"
     },
     {
-      "label": "Amazon Route 53 pricing",
-      "url": "https://aws.amazon.com/route53/pricing/"
+      "label": "Broder & Mitzenmacher, Network Applications of Bloom Filters (9.585 bits/key at 1%)",
+      "url": "https://www.eecs.harvard.edu/~michaelm/postscripts/im2005b.pdf"
     },
     {
-      "label": "AWS Price List API: AWSDataTransfer us-east-1",
-      "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/us-east-1/index.json"
+      "label": "DynamoDB read and write operations (eventually consistent read = 0.5 RRU)",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/read-write-operations.html"
+    },
+    {
+      "label": "Amazon S3 pricing (GET $0.0004 per 1,000 requests)",
+      "url": "https://aws.amazon.com/s3/pricing/"
+    },
+    {
+      "label": "Amazon CloudWatch pricing (Logs ingestion, pricing examples)",
+      "url": "https://aws.amazon.com/cloudwatch/pricing/"
+    },
+    {
+      "label": "CloudFront edge function logs (console.log to CloudWatch Logs)",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-logs.html"
     }
   ],
   "enterpriseDiscountRangePct": [
@@ -78,403 +58,241 @@
   "tiers": [
     {
       "id": "l0",
-      "label": "L0 · Redirect objects behind the CDN",
-      "monthlyRequestsM": 1.0,
+      "label": "L0 · Redirect map in SSR middleware (10M page requests, 0.2M redirects)",
+      "monthlyRequestsM": 10,
       "components": [
         {
-          "name": "CloudFront HTTPS requests",
-          "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 1.0,
-          "assumption": "1M x $0.0100/10k (US) = $1.0. Gross list; always-free tier (10M req/mo) not netted."
-        },
-        {
-          "name": "CloudFront data transfer out",
-          "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 0.04,
-          "assumption": "ASSUMPTION: ~0.5 KB per 301/302 response -> 0.5 GB x $0.085/GB (US, first-10TB tier) = $0.04. Gross; 1 TB/mo always-free not netted."
-        },
-        {
-          "name": "S3 website-endpoint GETs (CDN cache misses)",
-          "awsService": "Amazon S3",
-          "monthlyListUsd": 0.4,
-          "assumption": "ASSUMPTION: upper bound with zero CloudFront cache hits: 1M x $0.004/10k GET = $0.40; website-endpoint requests assumed to bill at the standard GET rate. Each 301 is a zero-byte object with x-amz-website-redirect-location."
-        },
-        {
-          "name": "S3 redirect objects (storage)",
-          "awsService": "Amazon S3",
+          "name": "SSR middleware map",
+          "awsService": "Existing SSR origin",
           "monthlyListUsd": 0.0,
-          "assumption": "ASSUMPTION: ~200 zero-byte objects; metadata-only storage rounds to $0. Created by IaC from a reviewed redirects file."
+          "assumption": "ASSUMPTION: 10M page requests/month x 2% redirect/410 share = 0.2M. An in-process map lookup on the existing origin adds no billed component; the SSR capacity those requests use is not priced. Incremental cost only: the site's own CloudFront and SSR bill is excluded at every level."
         }
       ]
     },
     {
       "id": "l1",
-      "label": "L1 · DB of record + cached service",
-      "monthlyRequestsM": 10.0,
+      "label": "L1 · Rules DB, admin UI and compiler (20M page requests, 0.6M redirects)",
+      "monthlyRequestsM": 20,
       "components": [
-        {
-          "name": "CloudFront HTTPS requests",
-          "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 10.0,
-          "assumption": "10M x $0.0100/10k (US) = $10.0. Gross list; always-free tier (10M req/mo) not netted."
-        },
-        {
-          "name": "CloudFront data transfer out",
-          "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 0.43,
-          "assumption": "ASSUMPTION: ~0.5 KB per 301/302 response -> 5.0 GB x $0.085/GB (US, first-10TB tier) = $0.43. Gross; 1 TB/mo always-free not netted."
-        },
-        {
-          "name": "Application Load Balancer",
-          "awsService": "Elastic Load Balancing",
-          "monthlyListUsd": 22.27,
-          "assumption": "1 x (730 h x $0.0225 + 730 h x 1 LCU x $0.008) = $22.27. ASSUMPTION: average 1 LCU (LCU dimensions not modelled)."
-        },
-        {
-          "name": "ECS Fargate redirect/admin service",
-          "awsService": "AWS Fargate",
-          "monthlyListUsd": 18.02,
-          "assumption": "1 region(s) x 2 tasks x 730 h x (0.25 vCPU x $0.04048 + 0.5 GB x $0.004445) = $18.02 (Linux/x86, on-demand). ASSUMPTION: task count/size."
-        },
         {
           "name": "DynamoDB rules table (on-demand)",
           "awsService": "Amazon DynamoDB",
-          "monthlyListUsd": 0.02,
-          "assumption": "ASSUMPTION: 20k rule writes/mo x 1 WRU x $0.625/1M = $0.01 + ~0.01 GB x $0.25 = ~$0.00; reads only on cache refresh (negligible). Total $0.02"
+          "monthlyListUsd": 0.01,
+          "assumption": "ASSUMPTION: 20k rule writes/month x 1 WRU x $0.625/1M = $0.0125; ~2 MB (2,000 rules x 1 KB) = 0.002 GB x $0.25 = $0.0005; total $0.013, shown as $0.01. Reads only at compile time (negligible). 20M page requests x 3% = 0.6M redirects."
+        },
+        {
+          "name": "S3 snapshot + compiler job",
+          "awsService": "Amazon S3",
+          "monthlyListUsd": 0.0,
+          "assumption": "ASSUMPTION: a snapshot of a few MB, a few hundred PUT/GET requests a month: cents at S3 list prices, shown as $0.00. S3 prices were not re-verified in this pass. The compiler runs in existing CI or a small scheduled job: ASSUMPTION, not priced."
         }
       ]
     },
     {
       "id": "l2",
-      "label": "L2 · Edge KV (CloudFront Function + KeyValueStore)",
-      "monthlyRequestsM": 50.0,
+      "label": "L2 · Edge evaluation, CloudFront Function + KVS (100M page requests, 3M redirects)",
+      "monthlyRequestsM": 100,
       "components": [
         {
-          "name": "CloudFront HTTPS requests",
+          "name": "CloudFront Function invocations",
           "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 50.0,
-          "assumption": "50M x $0.0100/10k (US) = $50.0. Gross list; always-free tier (10M req/mo) not netted."
+          "monthlyListUsd": 10.0,
+          "assumption": "100M page requests x $0.10/1M = $10.00. Generated responses are not cached, so the function runs on every request including cache hits. ASSUMPTION: attached to the page behaviour only (static assets excluded)."
         },
         {
-          "name": "CloudFront data transfer out",
+          "name": "KeyValueStore reads",
           "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 2.13,
-          "assumption": "ASSUMPTION: ~0.5 KB per 301/302 response -> 25.0 GB x $0.085/GB (US, first-10TB tier) = $2.13. Gross; 1 TB/mo always-free not netted."
+          "monthlyListUsd": 3.0,
+          "assumption": "ASSUMPTION: exact path keys only at L2, so 1 read per request: 100M x 1 = 100M reads x $0.03/1M = $3.00 of reads across 100M requests; 3M of them are redirects (100M x 3%). Missing-key reads assumed billed like hits (not verified). The query signature read and the prefix walk arrive at L3."
         },
         {
-          "name": "CloudFront Functions invocations",
+          "name": "KeyValueStore API calls (UpdateKeys)",
           "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 5.0,
-          "assumption": "50M x $0.10/1M = $5.0 (one viewer-request invocation per redirect)."
+          "monthlyListUsd": 0.2,
+          "assumption": "ASSUMPTION: 200 calls/month (publishes, ETag lookups, bulk loads) x $1/1,000 calls = $0.20. Each call carries up to 50 keys or 3 MB."
         },
         {
-          "name": "CloudFront KeyValueStore edge reads",
-          "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 1.5,
-          "assumption": "50M x $0.03/1M = $1.5 (ASSUMPTION: one kvs.get per request)."
-        },
-        {
-          "name": "KeyValueStore API (UpdateKeys/PutKey)",
-          "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 1.0,
-          "assumption": "ASSUMPTION: 1,000 API calls/mo (UpdateKeys batches up to 50 keys) x $1/1,000 = $1.0."
-        },
-        {
-          "name": "Application Load Balancer (admin plane only)",
-          "awsService": "Elastic Load Balancing",
-          "monthlyListUsd": 22.27,
-          "assumption": "1 x (730 h x $0.0225 + 730 h x 1 LCU x $0.008) = $22.27. ASSUMPTION: average 1 LCU (LCU dimensions not modelled)."
-        },
-        {
-          "name": "ECS Fargate redirect/admin service (admin + KVS sync)",
-          "awsService": "AWS Fargate",
-          "monthlyListUsd": 9.01,
-          "assumption": "1 region(s) x 1 tasks x 730 h x (0.25 vCPU x $0.04048 + 0.5 GB x $0.004445) = $9.01 (Linux/x86, on-demand). ASSUMPTION: task count/size."
-        },
-        {
-          "name": "DynamoDB rules table (system of record)",
+          "name": "DynamoDB rules table (on-demand)",
           "awsService": "Amazon DynamoDB",
-          "monthlyListUsd": 0.03,
-          "assumption": "ASSUMPTION: 50k writes/mo x $0.625/1M = $0.03; storage negligible."
+          "monthlyListUsd": 0.01,
+          "assumption": "Carried from L1: ASSUMPTION 20k writes x $0.625/1M + 0.002 GB x $0.25 = $0.013, shown as $0.01."
+        },
+        {
+          "name": "S3 snapshot + compiler job",
+          "awsService": "Amazon S3",
+          "monthlyListUsd": 0.0,
+          "assumption": "ASSUMPTION: a snapshot of a few MB, a few hundred PUT/GET requests a month: cents at S3 list prices, shown as $0.00. S3 prices were not re-verified in this pass."
         }
       ]
     },
     {
       "id": "l3",
-      "label": "L3 · Bloom-filter miss guard + DynamoDB",
-      "monthlyRequestsM": 300.0,
+      "label": "L3 · Patterns, query modes and rewrites (100M page requests, 5M redirects)",
+      "monthlyRequestsM": 100,
       "components": [
         {
-          "name": "CloudFront HTTPS requests",
+          "name": "CloudFront Function invocations",
           "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 300.0,
-          "assumption": "300M x $0.0100/10k (US) = $300.0. Gross list; always-free tier (10M req/mo) not netted."
+          "monthlyListUsd": 10.0,
+          "assumption": "100M page requests x $0.10/1M = $10.00. Generated responses are not cached, so the function runs on every request including cache hits. ASSUMPTION: attached to the page behaviour only (static assets excluded)."
         },
         {
-          "name": "CloudFront data transfer out",
+          "name": "KeyValueStore reads",
           "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 12.75,
-          "assumption": "ASSUMPTION: ~0.5 KB per 301/302 response -> 150.0 GB x $0.085/GB (US, first-10TB tier) = $12.75. Gross; 1 TB/mo always-free not netted."
+          "monthlyListUsd": 15.9,
+          "assumption": "ASSUMPTION: a request that matches nothing still walks the tiers sequentially: 1 path read + 0.3 signature read (30% carry a query string) + prefix walk to the compiler-known maximum prefix depth (3 assumed) + 1 pattern bucket = 5.3 reads x 100M = 530M x $0.03/1M = $15.90. Sequential gets cannot be parallelized. 100M x 5% (migration traffic) = 5M redirects."
         },
         {
-          "name": "CloudFront Functions invocations",
+          "name": "KeyValueStore API calls (UpdateKeys)",
           "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 30.0,
-          "assumption": "300M x $0.10/1M = $30.0 (one viewer-request invocation per redirect)."
+          "monthlyListUsd": 0.2,
+          "assumption": "ASSUMPTION: 200 calls/month (publishes, ETag lookups, bulk loads) x $1/1,000 calls = $0.20. Each call carries up to 50 keys or 3 MB."
         },
         {
-          "name": "CloudFront KeyValueStore edge reads",
-          "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 9.0,
-          "assumption": "300M x $0.03/1M = $9.0 (ASSUMPTION: one kvs.get per request)."
-        },
-        {
-          "name": "KeyValueStore API (hot-set sync)",
-          "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 2.0,
-          "assumption": "ASSUMPTION: 2,000 API calls/mo x $1/1,000 = $2.0."
-        },
-        {
-          "name": "Application Load Balancer",
-          "awsService": "Elastic Load Balancing",
-          "monthlyListUsd": 28.11,
-          "assumption": "1 x (730 h x $0.0225 + 730 h x 2 LCU x $0.008) = $28.11. ASSUMPTION: average 2 LCU (LCU dimensions not modelled)."
-        },
-        {
-          "name": "ECS Fargate redirect/admin service with in-memory Bloom filter",
-          "awsService": "AWS Fargate",
-          "monthlyListUsd": 108.12,
-          "assumption": "1 region(s) x 3 tasks x 730 h x (1 vCPU x $0.04048 + 2 GB x $0.004445) = $108.12 (Linux/x86, on-demand). ASSUMPTION: task count/size."
-        },
-        {
-          "name": "DynamoDB lookups (eventually consistent, <=4 KB)",
+          "name": "DynamoDB rules table (on-demand)",
           "awsService": "Amazon DynamoDB",
-          "monthlyListUsd": 1.93,
-          "assumption": "ASSUMPTION: 60% served from KVS hot set, 30% of all requests are misses (bot scans). Origin sees 120M; Bloom (1% FP) passes 0.9M of 90M misses + 30M long-tail hits = 30.9M reads x 0.5 RRU = 15.45M RRU x $0.125/1M = $1.93."
+          "monthlyListUsd": 0.01,
+          "assumption": "Carried from L1: ASSUMPTION 20k writes x $0.625/1M + 0.002 GB x $0.25 = $0.013, shown as $0.01."
         },
         {
-          "name": "DynamoDB rule writes",
-          "awsService": "Amazon DynamoDB",
-          "monthlyListUsd": 0.63,
-          "assumption": "ASSUMPTION: 1M writes/mo x 1 WRU (<=1 KB) x $0.625/1M = $0.63."
-        },
-        {
-          "name": "DynamoDB storage",
-          "awsService": "Amazon DynamoDB",
-          "monthlyListUsd": 0.5,
-          "assumption": "ASSUMPTION: 10M rules x ~200 B = 2 GB x 1 replica(s) x $0.25/GB-mo = $0.5. Gross; 25 GB free tier not netted."
+          "name": "S3 snapshot + compiler job",
+          "awsService": "Amazon S3",
+          "monthlyListUsd": 0.0,
+          "assumption": "ASSUMPTION: a snapshot of a few MB, a few hundred PUT/GET requests a month: cents at S3 list prices, shown as $0.00. S3 prices were not re-verified in this pass."
         }
       ]
     },
     {
       "id": "l4",
-      "label": "L4 · Async click attribution",
-      "monthlyRequestsM": 600.0,
+      "label": "L4 · Bloom filter + Lambda@Edge tail (100M page requests, 6M redirects)",
+      "monthlyRequestsM": 100,
       "components": [
         {
-          "name": "CloudFront HTTPS requests",
+          "name": "CloudFront Function invocations",
           "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 600.0,
-          "assumption": "600M x $0.0100/10k (US) = $600.0. Gross list; always-free tier (10M req/mo) not netted."
+          "monthlyListUsd": 10.0,
+          "assumption": "100M page requests x $0.10/1M = $10.00. Generated responses are not cached, so the function runs on every request including cache hits. ASSUMPTION: associated with the default behaviour and the /p/*, /pdp/* behaviours (page traffic only, static assets excluded)."
         },
         {
-          "name": "CloudFront data transfer out",
+          "name": "KeyValueStore reads",
           "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 25.5,
-          "assumption": "ASSUMPTION: ~0.5 KB per 301/302 response -> 300.0 GB x $0.085/GB (US, first-10TB tier) = $25.5. Gross; 1 TB/mo always-free not netted."
+          "monthlyListUsd": 15.9,
+          "assumption": "Same walk as L3: 5.3 reads x 100M = 530M x $0.03/1M = $15.90. 100M x 6% = 6M redirects, ASSUMPTION 40% (2.4M) answered from the KVS hot set and 60% (3.6M) from the tail."
         },
         {
-          "name": "CloudFront Functions invocations",
+          "name": "KeyValueStore API calls (UpdateKeys)",
           "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 60.0,
-          "assumption": "600M x $0.10/1M = $60.0 (one viewer-request invocation per redirect)."
+          "monthlyListUsd": 0.2,
+          "assumption": "ASSUMPTION: 200 calls/month (publishes, ETag lookups, bulk loads) x $1/1,000 calls = $0.20. Each call carries up to 50 keys or 3 MB."
         },
         {
-          "name": "CloudFront KeyValueStore edge reads",
-          "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 18.0,
-          "assumption": "600M x $0.03/1M = $18.0 (ASSUMPTION: one kvs.get per request)."
-        },
-        {
-          "name": "KeyValueStore API (hot-set sync)",
-          "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 2.0,
-          "assumption": "ASSUMPTION: 2,000 API calls/mo x $1/1,000 = $2.0."
-        },
-        {
-          "name": "Application Load Balancer",
-          "awsService": "Elastic Load Balancing",
-          "monthlyListUsd": 39.79,
-          "assumption": "1 x (730 h x $0.0225 + 730 h x 4 LCU x $0.008) = $39.79. ASSUMPTION: average 4 LCU (LCU dimensions not modelled)."
-        },
-        {
-          "name": "ECS Fargate redirect/admin service with in-memory Bloom filter",
-          "awsService": "AWS Fargate",
-          "monthlyListUsd": 144.16,
-          "assumption": "1 region(s) x 4 tasks x 730 h x (1 vCPU x $0.04048 + 2 GB x $0.004445) = $144.16 (Linux/x86, on-demand). ASSUMPTION: task count/size."
-        },
-        {
-          "name": "DynamoDB lookups (eventually consistent, <=4 KB)",
-          "awsService": "Amazon DynamoDB",
-          "monthlyListUsd": 3.86,
-          "assumption": "ASSUMPTION: 60% served from KVS hot set, 30% of all requests are misses (bot scans). Origin sees 240M; Bloom (1% FP) passes 1.8M of 180M misses + 60M long-tail hits = 61.8M reads x 0.5 RRU = 30.90M RRU x $0.125/1M = $3.86."
-        },
-        {
-          "name": "DynamoDB rule writes",
-          "awsService": "Amazon DynamoDB",
-          "monthlyListUsd": 0.63,
-          "assumption": "ASSUMPTION: 1M writes/mo x 1 WRU (<=1 KB) x $0.625/1M = $0.63."
-        },
-        {
-          "name": "DynamoDB storage",
-          "awsService": "Amazon DynamoDB",
-          "monthlyListUsd": 0.5,
-          "assumption": "ASSUMPTION: 10M rules x ~200 B = 2 GB x 1 replica(s) x $0.25/GB-mo = $0.5. Gross; 25 GB free tier not netted."
-        },
-        {
-          "name": "CloudFront real-time logs",
-          "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 6.0,
-          "assumption": "600M log lines x $0.01/1M = $6.0."
-        },
-        {
-          "name": "Kinesis Data Streams (on-demand)",
-          "awsService": "Amazon Kinesis Data Streams",
-          "monthlyListUsd": 47.2,
-          "assumption": "ASSUMPTION: ~250 B/line -> 150 GB in x $0.08 + 150 GB read x $0.04 + 730 stream-h x $0.04 = $47.2."
-        },
-        {
-          "name": "Data Firehose (KDS source -> S3)",
-          "awsService": "Amazon Data Firehose",
-          "monthlyListUsd": 87.0,
-          "assumption": "Per-record 5 KB rounding: 600M records x 5 KB = 3,000 GB x $0.029/GB = $87.0. ASSUMPTION: rounding applies per log record; aggregate records upstream to cut this ~20x."
-        },
-        {
-          "name": "S3 click-event lake",
-          "awsService": "Amazon S3",
-          "monthlyListUsd": 3.61,
-          "assumption": "ASSUMPTION: compressed objects ~30% of raw (Firehose format conversion at $0.018/GB not included), 3-month retention -> 135 GB x $0.023 + 100k PUTs x $0.005/1k = $3.61."
-        },
-        {
-          "name": "Athena attribution queries",
-          "awsService": "Amazon Athena",
+          "name": "Lambda@Edge requests",
+          "awsService": "AWS Lambda@Edge",
           "monthlyListUsd": 15.0,
-          "assumption": "ASSUMPTION: 3 TB scanned/mo x $5/TB = $15.0 (10 MB minimum per query)."
+          "assumption": "ASSUMPTION: 25% CloudFront cache miss rate x 100M = 25M origin-request invocations x $0.60/1M = $15.00. A deliberately high bound (the all-query-string cache key applies to legacy-only /p/* and may raise its miss rate; not modelled. /pdp/* keeps the site's normal cache key): the trigger is attached only to the tail-namespace behaviour (/p/*, /pdp/*), a subset of page traffic. Runs on cache misses only."
+        },
+        {
+          "name": "Lambda@Edge duration",
+          "awsService": "AWS Lambda@Edge",
+          "monthlyListUsd": 1.14,
+          "assumption": "ASSUMPTION: 25M invocations; 91.9% (Bloom filter says no exact tail key) finish in ~2 ms, whether they pass through or are answered by an in-memory demoted pattern (a microsecond-scale comparison, ~0 extra, no DynamoDB read); 8.1% (2.03M) also read DynamoDB, half near the table's Region at ~10 ms and half cross-Region at ~120 ms (~67 ms on average incl. 2 ms filter work). Average 7.28 ms at 128 MB: 25M x 0.00728 s x 0.125 GB = 22,750 GB-s x $0.00005001 = $1.14 (1 ms granularity, no free tier)."
+        },
+        {
+          "name": "CloudFront invalidations (changed tail paths)",
+          "awsService": "Amazon CloudFront",
+          "monthlyListUsd": 10.0,
+          "assumption": "ASSUMPTION: 3,000 changed tail paths a month that were live and cached (the other ~47k serving-table writes are new or never-cached keys). First 1,000 paths free, then $0.005 per path: 2,000 x $0.005 = $10.00 [pricing page]. Quota is 150 paths per second; a bulk batch can use one wildcard path instead."
+        },
+        {
+          "name": "DynamoDB authoring rules + serving table",
+          "awsService": "Amazon DynamoDB",
+          "monthlyListUsd": 0.21,
+          "assumption": "ASSUMPTION: tail lookups reaching Lambda = 3.6M x 50% cache hit = 1.8M (an upper bound for DynamoDB reads: demoted-pattern answers are in memory and read nothing), plus Bloom false positives 1% x (25M - 1.8M) = 0.232M: 2.032M eventually consistent GetItem reads x 0.5 RRU x $0.125/1M = $0.127; writes (50k serving-table + 20k authoring) x 1 WRU x $0.625/1M = $0.044; storage (300k x ~0.5 KB serving items + rules) ~0.152 GB x $0.25 = $0.038; total $0.209, shown as $0.21. A KVS entry is ~180 B; a DynamoDB item is ~0.5 KB (attribute names, version, metadata), still one 4 KB read unit. Without the filter all 25M misses would read: 25M x 0.5 x $0.125/1M = $1.56, so the filter saves about $1.44/month."
+        },
+        {
+          "name": "S3 snapshot, Bloom filter + compiler job",
+          "awsService": "Amazon S3",
+          "monthlyListUsd": 0.0,
+          "assumption": "ASSUMPTION: Bloom filter 300,000 x 9.585 bits = 2.88 Mbit = ~0.36 MB per version, a few retained versions plus the snapshot: cents at S3 prices, shown as $0.00. S3 storage and PUT prices were not re-verified in this pass."
+        },
+        {
+          "name": "S3 Bloom filter version checks",
+          "awsService": "Amazon S3",
+          "monthlyListUsd": 0.88,
+          "assumption": "ASSUMPTION: ~50 warm instances each re-checking a small version object at most every 60 s = 50 x 43,800 minutes = 2.19M GETs x $0.0004/1,000 = $0.88 (S3 GET list price per the pricing page examples). An upper bound: idle instances do not poll."
         }
       ]
     },
     {
       "id": "l5",
-      "label": "L5 · Multi-tenant rule engine, multi-Region",
-      "monthlyRequestsM": 2000.0,
+      "label": "L5 · Governance: shadow replay, rule-hit analytics (100M page requests, 6M redirects)",
+      "monthlyRequestsM": 100,
       "components": [
         {
-          "name": "CloudFront HTTPS requests",
-          "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 2000.0,
-          "assumption": "2,000M x $0.0100/10k (US) = $2000.0. Gross list; always-free tier (10M req/mo) not netted."
-        },
-        {
-          "name": "CloudFront data transfer out",
-          "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 85.0,
-          "assumption": "ASSUMPTION: ~0.5 KB per 301/302 response -> 1,000.0 GB x $0.085/GB (US, first-10TB tier) = $85.0. Gross; 1 TB/mo always-free not netted."
-        },
-        {
-          "name": "CloudFront Functions invocations",
-          "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 200.0,
-          "assumption": "2,000M x $0.10/1M = $200.0 (one viewer-request invocation per redirect)."
-        },
-        {
-          "name": "CloudFront KeyValueStore edge reads",
-          "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 60.0,
-          "assumption": "2,000M x $0.03/1M = $60.0 (ASSUMPTION: one kvs.get per request)."
-        },
-        {
-          "name": "KeyValueStore API (hot-set sync, 40 tenants)",
+          "name": "CloudFront Function invocations",
           "awsService": "Amazon CloudFront",
           "monthlyListUsd": 10.0,
-          "assumption": "ASSUMPTION: 10,000 API calls/mo x $1/1,000 = $10.0."
+          "assumption": "100M page requests x $0.10/1M = $10.00. Generated responses are not cached, so the function runs on every request including cache hits. ASSUMPTION: associated with the default behaviour and the /p/*, /pdp/* behaviours (page traffic only, static assets excluded)."
         },
         {
-          "name": "Application Load Balancer",
-          "awsService": "Elastic Load Balancing",
-          "monthlyListUsd": 119.36,
-          "assumption": "3 x (730 h x $0.0225 + 730 h x 4 LCU x $0.008) = $119.36. ASSUMPTION: average 4 LCU (LCU dimensions not modelled)."
-        },
-        {
-          "name": "ECS Fargate redirect/admin service with in-memory Bloom filter",
-          "awsService": "AWS Fargate",
-          "monthlyListUsd": 432.48,
-          "assumption": "3 region(s) x 4 tasks x 730 h x (1 vCPU x $0.04048 + 2 GB x $0.004445) = $432.48 (Linux/x86, on-demand). ASSUMPTION: task count/size."
-        },
-        {
-          "name": "DynamoDB lookups (eventually consistent, <=4 KB)",
-          "awsService": "Amazon DynamoDB",
-          "monthlyListUsd": 12.88,
-          "assumption": "ASSUMPTION: 60% served from KVS hot set, 30% of all requests are misses (bot scans). Origin sees 800M; Bloom (1% FP) passes 6.0M of 600M misses + 200M long-tail hits = 206.0M reads x 0.5 RRU = 103.00M RRU x $0.125/1M = $12.88."
-        },
-        {
-          "name": "DynamoDB rule writes",
-          "awsService": "Amazon DynamoDB",
-          "monthlyListUsd": 1.25,
-          "assumption": "ASSUMPTION: 2M writes/mo x 1 WRU (<=1 KB) x $0.625/1M = $1.25."
-        },
-        {
-          "name": "DynamoDB storage",
-          "awsService": "Amazon DynamoDB",
-          "monthlyListUsd": 7.5,
-          "assumption": "ASSUMPTION: 50M rules x ~200 B = 10 GB x 3 replica(s) x $0.25/GB-mo = $7.5. Gross; 25 GB free tier not netted."
-        },
-        {
-          "name": "DynamoDB global tables replicated writes",
-          "awsService": "Amazon DynamoDB",
-          "monthlyListUsd": 2.5,
-          "assumption": "ASSUMPTION: 2M writes replicated to 2 other Regions = 4M rWRU x $0.625/1M = $2.5."
-        },
-        {
-          "name": "Inter-Region replication transfer",
-          "awsService": "AWS Data Transfer",
-          "monthlyListUsd": 0.08,
-          "assumption": "ASSUMPTION: 4M x ~1 KB = 4 GB x $0.02/GB (us-east-1 out to other Regions) = $0.08."
-        },
-        {
-          "name": "Route 53 latency routing + health checks",
-          "awsService": "Amazon Route 53",
-          "monthlyListUsd": 9.5,
-          "assumption": "ASSUMPTION: 10M LBR queries x $0.60/1M = $6.00 + 3 AWS-endpoint health checks (basic free up to 50) x $1.00 HTTPS option = $3.00 + 1 hosted zone $0.50 = $9.5."
-        },
-        {
-          "name": "CloudFront real-time logs",
+          "name": "KeyValueStore reads",
           "awsService": "Amazon CloudFront",
-          "monthlyListUsd": 20.0,
-          "assumption": "2,000M log lines x $0.01/1M = $20.0."
+          "monthlyListUsd": 15.9,
+          "assumption": "Unchanged from L4: 5.3 reads x 100M x $0.03/1M = $15.90."
         },
         {
-          "name": "Kinesis Data Streams (on-demand)",
-          "awsService": "Amazon Kinesis Data Streams",
-          "monthlyListUsd": 89.2,
-          "assumption": "ASSUMPTION: ~250 B/line -> 500 GB in x $0.08 + 500 GB read x $0.04 + 730 stream-h x $0.04 = $89.2."
+          "name": "KeyValueStore API calls (UpdateKeys)",
+          "awsService": "Amazon CloudFront",
+          "monthlyListUsd": 0.2,
+          "assumption": "ASSUMPTION: 200 calls/month (publishes, ETag lookups, bulk loads) x $1/1,000 calls = $0.20. Each call carries up to 50 keys or 3 MB."
         },
         {
-          "name": "Data Firehose (KDS source -> S3)",
-          "awsService": "Amazon Data Firehose",
-          "monthlyListUsd": 290.0,
-          "assumption": "Per-record 5 KB rounding: 2,000M records x 5 KB = 10,000 GB x $0.029/GB = $290.0. ASSUMPTION: rounding applies per log record; aggregate records upstream to cut this ~20x."
+          "name": "Lambda@Edge requests",
+          "awsService": "AWS Lambda@Edge",
+          "monthlyListUsd": 15.0,
+          "assumption": "Unchanged from L4: 25M x $0.60/1M = $15.00 (ASSUMPTION 25% miss rate)."
         },
         {
-          "name": "S3 click-event lake",
+          "name": "Lambda@Edge duration",
+          "awsService": "AWS Lambda@Edge",
+          "monthlyListUsd": 1.14,
+          "assumption": "Unchanged from L4: 22,750 GB-s x $0.00005001 = $1.14."
+        },
+        {
+          "name": "DynamoDB authoring rules + serving table",
+          "awsService": "Amazon DynamoDB",
+          "monthlyListUsd": 0.21,
+          "assumption": "Unchanged from L4: $0.127 reads + $0.044 writes + $0.038 storage = $0.21."
+        },
+        {
+          "name": "CloudFront invalidations (changed tail paths)",
+          "awsService": "Amazon CloudFront",
+          "monthlyListUsd": 10.0,
+          "assumption": "Unchanged from L4: 2,000 billable paths x $0.005 = $10.00."
+        },
+        {
+          "name": "S3 Bloom filter version checks",
           "awsService": "Amazon S3",
-          "monthlyListUsd": 10.85,
-          "assumption": "ASSUMPTION: compressed objects ~30% of raw (Firehose format conversion at $0.018/GB not included), 3-month retention -> 450 GB x $0.023 + 100k PUTs x $0.005/1k = $10.85."
+          "monthlyListUsd": 0.88,
+          "assumption": "Unchanged from L4: 2.19M GETs x $0.0004/1,000 = $0.88."
         },
         {
-          "name": "Athena attribution queries",
+          "name": "CloudWatch Logs ingestion (rule-hit lines)",
+          "awsService": "Amazon CloudWatch Logs",
+          "monthlyListUsd": 0.84,
+          "assumption": "ASSUMPTION: function console.log(ruleId) on every matched request the function or Lambda answers (demoted-pattern matches included; Lambda@Edge lines are written in the Regions where it ran, the CloudFront Function's in us-east-1): 2.4M (hot set) + 1.8M (tail, reaches Lambda) = 4.2M requests x ~0.4 KB (START, message and END lines carry a 56-character request id) = 1.68 GB x $0.50/GB = $0.84. The $0.50/GB rate comes from the CloudWatch pricing page examples; confirm the rate for each Region the lines land in. Cached tail hits and no-match requests are not logged here."
+        },
+        {
+          "name": "Athena queries (replay samples, top-404 reports)",
           "awsService": "Amazon Athena",
-          "monthlyListUsd": 50.0,
-          "assumption": "ASSUMPTION: 10 TB scanned/mo x $5/TB = $50.0 (10 MB minimum per query)."
+          "monthlyListUsd": 0.3,
+          "assumption": "ASSUMPTION: CloudFront standard logs to S3 (no additional CloudFront charge) queried with date partitions: 30 queries x ~2 GB scanned = 60 GB = 0.06 TB x $5/TB = $0.30."
+        },
+        {
+          "name": "S3 log storage + replay job",
+          "awsService": "Amazon S3",
+          "monthlyListUsd": 0.0,
+          "assumption": "ASSUMPTION: ~60 GB a month of standard logs (100M requests x ~0.6 KB) and a replay job in existing CI: storage at S3 list price was not verified and is left unpriced, so this tier is understated by roughly a dollar or two. Shown as $0.00."
         }
       ]
     }

@@ -1,14 +1,15 @@
-A brand site with 200 vanity URLs doesn't need a redirect service. Zero-byte S3 redirect objects behind CloudFront are the whole system.
+A product page at /p/<name> was retired. Your SSR origin parses the path anyway, renders a PDP, and returns its own 404.
 
-Start with a config file. Earn every component after that.
+A redirection layer decides before the origin parses the path: 301 to a real equivalent, a rewrite (/p/* to /pdp/* with no client redirect), or a 410 when there is nothing to point to. This is not a URL shortener. It fronts one existing domain.
 
-I wrote up a URL redirection service as six levels, each unlocked by a concrete trigger: marketing wants self-service, APAC p95 slips, a bot scan turns into a 404 storm, growth asks for attribution, 40 brands need pattern rules and Region failover. Every level names what it deliberately defers.
+I wrote it up as six levels, each earned by a trigger: a middleware map, a rules DB with a compiler, edge evaluation, a pattern tier with query modes, a Bloom-filter long tail, and shadow-replay governance.
 
-The finding that reshaped the design: a Bloom filter for 10M slugs at a 1% false-positive rate is about 12 MB. CloudFront KeyValueStore caps a value at 1 KB and a whole store at 5 MB; a CloudFront Function gets 10 KB of code and 2 MB of memory. So the filter guards DynamoDB from inside the regional service, and the edge caches 404s.
+Three design calls:
+- No regex. Exact, longest prefix, then segment patterns with named captures. ReDoS, an opaque edge compute limit and testability all point the same way.
+- Query params are per rule: ignore, exact or subset matching, and forward-all by default so utm and gclid survive.
+- A CloudFront Function runs on every request, cache hits included. At 100M page requests that is $10.00 before any KeyValueStore read: edge cost tracks total traffic, not redirects.
 
-Two more from the cost model: CloudFront request fees are 55–61% of the bill from L2 up, and Firehose rounds every record up to 5 KB, so a raw click line bills at 20× its size.
-
-AWS list prices for us-east-1, every limit linked to the docs, and a lab where you inject failures level by level.
+The Bloom filter for 300k retired PDPs is 0.36 MB but saves only ~$1.44/month. Its case is latency. Lambda@Edge faults become 5xx: give it its own behaviour.
 
 https://sujeet.pro/design-url-redirection-service/
 

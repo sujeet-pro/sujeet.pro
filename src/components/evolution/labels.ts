@@ -21,7 +21,7 @@ export function tierTotal(costModels: CostModel | undefined, tierId: string | un
   return tier ? tier.components.reduce((a, c) => a + c.monthlyListUsd, 0) : undefined;
 }
 
-export const usd = (n: number): string => `$${Math.round(n).toLocaleString('en-US')}`;
+export const usd = (n: number): string => (Math.abs(n) < 100 ? `$${n.toFixed(2)}` : `$${Math.round(n).toLocaleString('en-US')}`);
 
 /** Ladder one-liner: "+ added · − removed" (client/DNS omitted as always-present plumbing). */
 export function headlineDecision(stage: EvolutionStage, topology: Topology): string {

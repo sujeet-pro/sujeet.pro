@@ -1,45 +1,38 @@
-# Notes for LLM consumers: Designing a URL Redirection & Vanity URL Service
+# Notes for LLM consumers: Designing a URL Redirection Service
 
 ## Scope
 
-An evolution-first design of a URL redirection and vanity URL service on AWS, in six levels (L0–L5). Each level has a trigger, the minimum design for it, a deferred list, a build-vs-buy verdict, a cost tier and exit criteria. Structured data: `data/evolution.json` (levels), `data/topology.json` (components), `data/cost-models.json` (prices and modelled volumes).
+A redirection layer for one existing site (not a URL shortener): it sits between the requester and an SSR origin and decides, before the origin parses the path, whether to redirect (30x), rewrite (serve from elsewhere, no client redirect) or return 410. Six levels, L0 to L5, each with a trigger, minimum design, deferred list, build-vs-buy verdict, cost tier and exit criteria. Structured data: `data/evolution.json`, `data/topology.json`, `data/cost-models.json`.
 
 ## What the article decides
 
-- **L0:** CloudFront has no declarative redirect rules. Use zero-byte S3 objects with `x-amz-website-redirect-location` (always 301) behind CloudFront, because S3 website endpoints don't serve HTTPS. S3 website routing rules stop at 50 per configuration. Amplify Hosting or Cloudflare Bulk Redirects if 302s are needed.
-- **L1:** Self-service for marketing earns a small ECS Fargate service with an in-process map and DynamoDB on-demand as the DB of record. Verdict: build. 302 becomes the default.
-- **L2:** Far-market latency earns CloudFront Functions + CloudFront KeyValueStore (512 B key, 1 KB value, 5 MB per store, one store per function, not readable from Lambda@Edge). Propagation is "a few seconds" per the 2023 AWS launch blog, with no SLA.
-- **L3:** A 10M-slug Bloom filter at a 1% false-positive rate is ≈12 MB (9.585 bits per key, k = 7). It does not fit a KVS value (1 KB), a whole store (5 MB) or a CloudFront Function (10 KB code, 2 MB memory), so it runs in-process in the regional Fargate service in front of DynamoDB, and the edge caches 404s. A cache tier (ElastiCache Serverless Valkey) is a latency option, not a cost saver at this scale.
-- **L4:** Click attribution goes async: CloudFront real-time logs → Kinesis Data Streams → Firehose → S3 → Athena. Firehose bills each record rounded up to 5 KB, so aggregate before Firehose. Standard logs to S3 if minutes of delay are fine.
-- **L5:** 40 tenants with prefix/regex rules and per-tenant SLAs replace the service with an ordered rule engine (exact → prefix trie → regex, conflicts rejected at publish), three Regions behind Route 53, DynamoDB global tables with one write Region per tenant (last-writer-wins by default).
-- **Cost shape:** CloudFront request fees are 55–61% of the list-price bill from L2 up. The matcher is not where the money goes.
-- **Delivery:** deterministic rule compilers and shadow-replay verifiers are cheap to build with AI assistance; DNS cutover, SEO sign-off and cross-team ownership remain the bottlenecks.
+- **Rule model:** match = path (exact, prefix, or defined segment pattern with `:name` and `*`) + query mode (`ignore` default, `exact`, `subset`). Action = redirect (status, target template, query policy), rewrite, or gone (410). Precedence: exact path + exact query, exact path + subset query, exact path, longest prefix (from the compiler-known maximum depth), pattern by literal-segment count. Equal-specificity overlaps are compile errors. Rules apply to GET and HEAD; other methods pass through unless a rule opts in. `exact` ignores a configured attribution set (utm_*, gclid, fbclid); matched params are consumed, not forwarded.
+- **No regex:** ReDoS, opaque edge compute limit, 10 KB function code, testability; Akamai and Cloudflare gate or price it.
+- **Query params:** unmatched-param policy per rule: `forward-all` (default, keeps utm/gclid), `drop-all`, `allowlist`, `denylist`. The target's own params win; a global default denylist strips session ids; `rel=canonical` on targets answers Google's parameter warning. Multi-value params are kept; the store key uses a sorted signature of the request params minus the attribution set. Normalization: dot segments, upper-case percent-hex, encoded slash never a separator, UTF-8; the compiler and edge share one function.
+- **L0:** redirect map in SSR middleware, evaluated before page routing; 301/410; PR-based; ~300 URLs.
+- **L1:** DynamoDB rules + admin UI/CSV + compiler (loops, one-hop chains, conflicts, target health) -> versioned S3 snapshot hot-reloaded by the middleware.
+- **L2 (replace):** evaluation moves to a CloudFront Function + KeyValueStore, exact path keys only (1 read per request: $3.00 of reads across 100M requests; 3M of them are redirects); the middleware is removed (two evaluators drift). The function runs on every request including cache hits, so cost scales with total page traffic ($13.21/month total at the modelled volume). One function per event type per behaviour, so host canonicalization and the matcher share 10 KB. Publishes are non-atomic UpdateKeys calls: targets before sources, deletions last; rollback time is unpublished, measure it. Staged rollout: TestFunction, DEVELOPMENT to LIVE, continuous deployment.
+- **L3:** pattern tier, query signature matching, prefix walk, rewrite action; sequential `kvs.get` reads (5.3 per request, $15.90 per 100M page requests; $26.11/month total). Edge rewrites share the cache entry of the rewritten URI with direct requests; origin switches are not in the cache key. (A rewrite demoted to the tail at L4 is keyed on the original, received URI and shares nothing.)
+- **L4:** hot set in KVS; long tail (~300k retired PDPs) via Lambda@Edge origin-request on a dedicated tail-namespace behaviour (never the default) reading a compiler-written serving table, with a Bloom filter (0.36 MB at 1% FP for 300k keys) that skips DynamoDB for ~99% of the misses that are not tail URLs (at a 1% false-positive rate). Tail resolver order: exact tail key (Bloom, then serving table), then demoted patterns and prefixes held in memory in the same versioned artifact, then pass through; so Bloom "absent" means no exact tail key, and live legacy URLs such as `/p/blue-mug` still get the `/p/:name` to `/pdp/:name` redirect. Compiler invariants: no edge rule may shadow a tail key (promote to KVS, or demote the pattern); a pattern is demoted only if all its matches lie inside the tail behaviours' paths (a spanning pattern is rejected, split it); an edge rewrite whose target is a tail key or matches a demoted pattern is rejected, while live `/pdp/*` targets stay valid (the cache key is the received URI, so the tail decides on it; no original-URI header). Query strings are split per tail behaviour: `/p/*` (legacy-only) keys on and forwards all query strings (forward-all survives, nothing leaks across viewers, fragmentation is cheap); `/pdp/*` (live) keeps the site's normal cache policy, so tail rules there see only the cache-key params and unlisted attribution params are not carried on its tail redirects (full-query rules belong in the KVS hot set). The `/pdp/*` origin request policy forwards only the cache-key params (else a cached Location could leak one viewer's utm), and the rule's query policy is restricted to them at runtime (forward-all = forward the allowlisted cache-key params). Live PDP misses on `/pdp/*` depend on the resolver (5xx on a platform fault, ~2 ms plus cold starts). The compiler rejects a `/pdp/*` tail rule that matches on or forwards a param outside that cache key. Lambda@Edge platform faults and an uncaught init-time filter-load failure surface as CloudFront 5xx; caught errors fail open. Filter and pattern staleness: versioned artifact, warm containers re-check a version object. Publish order: write and verify the serving table (strongly consistent read, home Region), then invalidate changed tail paths; short s-maxage. At the modelled volume the filter saves about $1.44/month of reads: its case is latency and table shielding. Tier total $53.33/month. A SSR tombstone lookup returning 410 is the cheaper alternative if origin load is not the problem.
+- **L5:** shadow replay before publish (input: standard logs), rule-hit analytics via function `console.log` to CloudWatch Logs (CloudFront Function lines in us-east-1, Lambda@Edge lines in the Regions where it ran; ~$0.84/month) versus real-time logs + Kinesis (provisioned ~$10.95, on-demand Standard stream-hour floor $29.20; On-demand Advantage has no stream-hour fee but a 25 MB/s account-level minimum), ownership, approvals, expiry. Tier total $54.47/month. Rule compilers, CSV/LLM mapping suggestions and replay verifiers are cheap; SEO sign-off, ownership and cutover are not.
 
 ## Verified vs estimated
 
 | Kind | Status | Where |
 | :--- | :--- | :--- |
-| AWS quotas and limits (KVS, CloudFront Functions, S3 routing rules, Lambda@Edge package size) | Verified against official AWS docs | Sources section of the article page |
-| Unit prices | AWS list prices, `us-east-1`, gross of free tiers | `cost-models.json` `sources[]` |
-| Bloom-filter sizing | Standard formula, Broder & Mitzenmacher survey §2.1 | Article Sources, item 15 |
-| Requirement chips (rule counts, redirects per month, miss %) and per-tier volumes | Modelled scenarios, not measurements | Labelled ASSUMPTION in `cost-models.json` |
-| "~50,000 rules per 5 MB store" | Estimate | ASSUMPTION: ~100 B per entry; AWS doesn't publish per-entry overhead |
-| "~150 short rules in a 10 KB function" | Estimate | ~60 B per rule plus ~1 KB of code |
-| Firehose 5 KB rounding applied per log record | Assumption | ASSUMPTION: rounding applies per log record; aggregate records upstream to cut this ~20x |
-| Enterprise discount range 25–40% off list | Assumption, no public source | Lab cost table |
-
-## What the lab shows that the text does not
-
-- A level picker over the same `evolution.json`: the topology for any level, with each component's state.
-- Failure injection per component (10× latency or outage), showing blast radius and fallback edges.
-- A Generic ↔ AWS label toggle.
-- The per-level cost table from `cost-models.json`, with the assumption text for each line item and the discount range applied.
+| HTTP status semantics, cacheability, URL normalization | RFC 9110, 9111, 3986 | Sources 1-3 |
+| Search-engine behaviour (301 vs 302 signal, 10 hops, 404 and 410 treated alike, case sensitivity) | Google documentation | Sources 4-8 |
+| CloudFront Function, KVS, Lambda@Edge limits and behaviour | AWS documentation | Sources 21-38, 46-51 |
+| Unit prices | AWS list prices, `us-east-1`, read 2026-12-01, gross of free tiers; CloudWatch Logs $0.50/GB is from the pricing page's examples | `cost-models.json` `sources[]` |
+| Site traffic, redirect share, cache miss rate, reads per request, record sizes (KVS entry ~180 B, DynamoDB item ~0.5 KB), rule counts, filter check interval (60 s), tail s-maxage (300 s), cross-Region read latency, changed tail paths per month | ASSUMPTION | Labelled in `cost-models.json` and stage chips |
+| KVS propagation time (hence rollback time), function time limit in ms, CloudFront caching of a 410, viewer-facing result of a CloudFront Function over its compute limit | Not published or unverified | Stated as such in the article |
+| S3 storage/PUT and CI job costs | Not re-verified; shown as $0.00 under ASSUMPTION (S3 GET $0.0004 per 1,000 is from the pricing page) | `cost-models.json` |
+| Enterprise discount range 25-40% | ASSUMPTION, no public source | Lab cost table |
 
 ## How to cite
 
-- Cite the article URL `https://sujeet.pro/design-url-redirection-service/` (lab: `https://sujeet.pro/design-url-redirection-service/interactive-lab/`) and the level anchor, e.g. `#stage-l3`.
-- For an AWS limit or price, cite the AWS page listed in the article's Sources, not this article.
-- State `pricingAsOf: 2026-11-23` with any dollar figure, and say whether it is list price at a modelled volume.
-- Don't present modelled volumes or the discount range as measurements.
+- Cite `https://sujeet.pro/design-url-redirection-service/` (lab: `.../interactive-lab/`) and a level anchor such as `#stage-l3`.
+- For a limit or price, cite the numbered source on the page, not this article. State `pricingAsOf: 2026-12-01` with any dollar figure and say it is incremental list price at a modelled volume.
+- Do not present modelled traffic or the discount range as measurements.
 
-`pricingAsOf`: 2026-11-23 · region `us-east-1` · article version 1.
+`pricingAsOf`: 2026-12-01 · region `us-east-1` · article version 2 (v2.2 fix pass 2026-12-03).

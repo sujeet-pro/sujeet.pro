@@ -16,7 +16,8 @@ export interface CostModelCalculatorProps {
   defaultLevel?: number;
 }
 
-const usd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
+/** Cents below $100 ($0.78, $3.90), whole dollars from $100 up. Keep in sync with the e2e helper. */
+const usd = (n: number) => (Math.abs(n) < 100 ? `$${n.toFixed(2)}` : `$${Math.round(n).toLocaleString('en-US')}`);
 const isAssumption = (s: string) => /^ASSUMPTION:/i.test(s.trim());
 const fmtRequests = (m: number) => (m >= 1000 ? `${(m / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })}B` : `${m}M`);
 
@@ -63,7 +64,7 @@ export default function CostModelCalculator({ slug, costModels, evolution, tierI
         <div>
           <p className="sp-inspector-eyebrow">AWS economics · {model.region}</p>
           <h3 className="sp-cost-title">{tier.label}</h3>
-          <p className="sp-cost-sub">{fmtRequests(tier.monthlyRequestsM)} redirects / month</p>
+          <p className="sp-cost-sub">{fmtRequests(tier.monthlyRequestsM)} page requests / month (modelled)</p>
         </div>
         {!tierId && stages.length > 1 ? (
           <label className="sp-cost-level">

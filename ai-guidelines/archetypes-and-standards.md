@@ -6,6 +6,14 @@ Interview answers jump to the planet-scale design; real companies rarely need it
 
 Source: `.junie/plans/interactive-articles-platform.md` (Editorial thesis, FR 10).
 
+## Start from the production problem, not the textbook system
+
+Owner feedback (2026-12-03, on the URL redirection article): design articles from the **actual use cases a product team brings**, for a concrete deployment (e.g. "one existing site, path and optional query params, in front of an SSR origin"), not from the nearest textbook system. Before the ladder:
+
+- **Name the adjacent system it is not**, and why the difference changes the design (a redirection layer in front of an existing site is not a URL shortener that owns its own domain).
+- **List the product use cases** (e.g. retired page → 301 to an equivalent, bulk path moves, internal rewrites, 410 Gone, time-boxed campaigns, query-aware rules) and the decision each one forces.
+- **Spell out the semantic edge cases a production service must decide**, with the options and the chosen default: e.g. query matching (exact vs subset), what happens to unmatched params (forward / drop / allowlist / denylist), pattern power (defined patterns vs regex), precedence, normalization, status-code semantics.
+
 ## Visual-first explanation
 
 - Write short **key-point bullets paired with figures**. Long prose paragraphs are the exception.

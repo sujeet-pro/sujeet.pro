@@ -1,9 +1,9 @@
 {
   "slug": "design-url-redirection-service",
   "archetype": "design-x",
-  "title": "Designing a URL Redirection & Vanity URL Service",
-  "subtitle": "Start with 200 redirect objects. Earn every component after that.",
-  "summary": "An evolution-first design of a URL redirection and vanity URL service on AWS: from zero-byte S3 redirect objects to an edge KeyValueStore, a regional Bloom-filter miss guard over DynamoDB, async click attribution and a multi-tenant, multi-Region rule engine. Each level has a trigger, deferred work, build-vs-buy and a sourced cost tier.",
+  "title": "Designing a URL Redirection Service",
+  "subtitle": "Decide before the origin parses the path. Earn every component after that.",
+  "summary": "An evolution-first design of a redirection layer for an existing site on AWS: redirects, rewrites and 410s decided before an SSR origin parses the path. From a middleware map to a rules database and compiler, edge evaluation with CloudFront KeyValueStore, a defined-pattern tier with query-parameter modes, a Bloom-filter long tail on Lambda@Edge, and shadow-replay governance. Each level has a trigger, deferred work, build-vs-buy and a sourced cost tier.",
   "phase": "published",
   "primarySeries": "system-design",
   "tags": [
@@ -12,52 +12,58 @@
     "edge",
     "aws",
     "cloudfront",
-    "dynamodb"
+    "seo",
+    "ssr"
   ],
   "concepts": [
+    "redirection-layer",
+    "rewrite",
+    "410-gone",
+    "query-parameters",
+    "rule-precedence",
     "bloom-filter",
-    "vanity-urls",
-    "edge-caching",
-    "negative-caching",
-    "click-attribution",
-    "multi-region"
+    "shadow-replay",
+    "edge-evaluation"
   ],
-  "version": 1,
+  "version": 2,
   "publishedAt": "2026-11-23",
-  "updatedAt": "2026-11-23",
+  "updatedAt": "2026-12-03",
   "quickRead": {
-    "readingMinutes": 3,
-    "tldr": "Six levels, each earned by a concrete trigger: S3 redirect objects behind CloudFront, a Fargate service over DynamoDB, CloudFront Functions + KeyValueStore at the edge, a Bloom filter in the regional service once 10M+ slugs and bot scans arrive, async click attribution, then a multi-tenant rule engine across three Regions.",
+    "readingMinutes": 4,
+    "tldr": "A redirection layer for an existing site is not a URL shortener: it sits in front of an SSR origin and decides, before the origin parses the path, whether to redirect, rewrite or return 410. Six levels, each earned by a trigger: a middleware map, a rules database with a compiler, edge evaluation, a defined-pattern tier with query modes, a Bloom-filter long tail, and governance.",
     "keyTakeaways": [
-      "CloudFront has no declarative redirect rules; start with zero-byte S3 redirect objects (always 301) or Amplify / Cloudflare rules, not a service.",
-      "CloudFront KeyValueStore caps at 5 MB per store and 1 KB per value: roughly 50k typical rules (estimate), plenty for a hot set, nowhere near 10M slugs.",
-      "A 10M-slug Bloom filter at a 1% false-positive rate is ≈12 MB, too big for KVS or CloudFront Functions, so it guards DynamoDB from inside the regional service while the edge caches 404s.",
-      "CloudFront request fees are 55–61% of the bill from L2 up; Firehose's 5 KB per-record rounding is the trap in click tracking.",
-      "Global tables are last-writer-wins by default: give each tenant one write Region. Rule compilers and replay verifiers are cheap now; DNS cutover, SEO sign-off and ownership are not."
+      "Decide before the origin parses the path: a retired /p/<name> should get a 301 or a 410, not an SSR render that ends in a 404.",
+      "Patterns are defined, not regex: exact, then longest prefix, then segment patterns with named captures. ReDoS, an opaque edge compute limit, a 10 KB code cap and testability all point the same way.",
+      "Query parameters are a per-rule choice: match mode ignore, exact or subset, and a policy for unmatched params (forward-all by default, so utm and gclid attribution survives). The target's own params win.",
+      "A CloudFront Function runs on every request, cache hits included, so edge cost scales with total site traffic, not with redirects: $10.00 per 100M page requests before any KeyValueStore read.",
+      "A Bloom filter for ~300k retired PDPs is about 0.36 MB, but at the modelled volume it saves about $1.44 a month of reads: its case is latency and shielding the table. Lambda@Edge goes on a dedicated behaviour, never the default one. SEO sign-off and rule ownership, not tooling, are the slow part."
     ]
   },
-  "thumbnailAlt": "Six-level diagram of a redirect service growing from S3 redirect objects behind a CDN to an edge key-value store, a Bloom filter over DynamoDB, a click pipeline and a multi-Region rule engine.",
-  "features": { "audio": true, "pdf": true },
+  "thumbnailAlt": "Six-level diagram of a redirection layer growing from a middleware map in front of an SSR origin to a compiled rules database, edge evaluation, a pattern tier, a Bloom-filter long tail and a shadow-replay gate.",
+  "features": {
+    "audio": true,
+    "pdf": true
+  },
   "pages": [
     {
-      "title": "Designing a URL Redirection & Vanity URL Service",
+      "title": "Designing a URL Redirection Service",
       "navLabel": "Article",
       "entry": "pages/index.mdx",
-      "summary": "Six evolution levels, L0 to L5: trigger, design, deferred work, build-vs-buy, cost tier and exit criteria, with sources."
+      "summary": "Product use cases, the rule model, then six evolution levels L0 to L5: trigger, design, deferred work, build-vs-buy, cost tier and exit criteria, with sources."
     },
     {
       "slug": "interactive-lab",
       "title": "Interactive Lab",
       "navLabel": "Interactive Lab",
       "entry": "pages/interactive-lab.mdx",
-      "summary": "Pick a level, inject failures into its topology, and read that level's AWS list-price cost model."
+      "summary": "Pick a level, inject failures into its topology, and read that level's AWS list-price cost model, including what a Function costs per page request."
     }
   ],
   "relations": [
     {
       "targetSlug": "bloom-filter-building-block",
       "kind": "uses-building-block",
-      "reason": "Bloom filter guard in front of the redirect store."
+      "reason": "Bloom filter guard in front of the long-tail redirect store (L4)."
     }
   ]
 }

@@ -1,6 +1,6 @@
 /**
  * Stage 5.7 — uniform container (§6.1), overflow, stage layout variant, Image ⇄ Interactive toggle (P27),
- * figure Expand (P15) and the ⌘K "bloom" → #stage-l3 path. Runs on both projects, Light and Dark.
+ * figure Expand (P15) and the ⌘K "bloom" → #stage-l4 path. Runs on both projects, Light and Dark.
  *
  * Variant-specific blocks read `spConfig.layout.stageVariant`; only the shipped arrangement runs. The
  * owner pick is `hybrid` (base `stacked`, `split` from `wideMinPx`), so `split` + `stacked` + Expand run and
@@ -281,24 +281,24 @@ test.describe('stage figures', () => {
   test('Expand in Interactive mode shows the live topology', async ({ page }) => {
     test.skip(!LAYOUT.figureExpand, 'figureExpand is off');
     await page.goto(ART);
-    const fig = page.locator('#stage-l3 figure.sp-figure').first();
+    const fig = page.locator('#stage-l2 figure.sp-figure').first();
     await fig.scrollIntoViewIfNeeded();
-    await waitForHydration(page, '#stage-l3 .sp-fig-frame');
+    await waitForHydration(page, '#stage-l2 .sp-fig-frame');
     await fig.getByRole('button', { name: 'Interactive', exact: true }).click();
     await fig.locator('.sp-fig-expand').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.locator('.sp-topo [data-node-id]').first()).toBeVisible();
-    await expect(dialog.locator('[data-node-ghost]').first()).toBeAttached(); // L3 replaces a node
+    await expect(dialog.locator('[data-node-ghost]').first()).toBeAttached(); // L2 replaces a node (the SSR middleware)
     await page.keyboard.press('Escape');
     await expect(fig.locator('.sp-fig-expand')).toBeFocused();
   });
 });
 
 test.describe('⌘K → stage', () => {
-  test('"bloom" lists the L3 stage under Sections; Enter lands on #stage-l3 in view', async ({ page }) => {
-    const l3 = evolution.stages.find((s) => s.level === 3)!;
-    expect(l3.title).toMatch(/Bloom/);
-    const label = `L3 · ${l3.title}`;
+  test('"bloom" lists the L4 stage under Sections; Enter lands on #stage-l4 in view', async ({ page }) => {
+    const l4 = evolution.stages.find((s) => s.level === 4)!;
+    expect(l4.title).toMatch(/Bloom/);
+    const label = `L4 · ${l4.title}`;
     await page.goto(ART);
     await waitForShortcuts(page);
     await pressKey(page, 'mod+k');
@@ -308,11 +308,11 @@ test.describe('⌘K → stage', () => {
     await expect(row).toBeVisible();
     await row.hover();
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => location.hash === '#stage-l3');
-    await expect(page.locator('#stage-l3')).toBeInViewport();
-    await expect(page.locator('#stage-l3-title')).toHaveText(label);
+    await page.waitForFunction(() => location.hash === '#stage-l4');
+    await expect(page.locator('#stage-l4')).toBeInViewport();
+    await expect(page.locator('#stage-l4-title')).toHaveText(label);
     await expect
-      .poll(() => page.evaluate(() => Math.round(document.getElementById('stage-l3')!.getBoundingClientRect().top)))
+      .poll(() => page.evaluate(() => Math.round(document.getElementById('stage-l4')!.getBoundingClientRect().top)))
       .toBeLessThan(page.viewportSize()!.height / 2);
   });
 });

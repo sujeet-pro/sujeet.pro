@@ -4,10 +4,141 @@ import EvolutionStage from '../../../components/evolution/EvolutionStage.astro';
 
 export const SLUG = 'design-url-redirection-service';
 
-A redirect service looks like one hash lookup. The design work is deciding which component the next trigger has actually earned. Each level below names that trigger, what it adds, changes, removes or defers, what to build versus buy, and when to move up again.
+A product page at `/p/<product-name>` no longer exists. Left alone, the SSR origin parses the path, tries to render a PDP, fetches data for a product that is gone, and returns its own 404. Product wants one of three things instead: a 30x to a similar collection, a rewrite that serves the page from somewhere else with no client redirect (for example every PDP moving from `/p/*` to `/pdp/*`), or a 410 Gone. A redirection layer makes that call before the origin parses the path.
 
-- **Prices:** AWS list prices for `us-east-1` as of 2026-11-23, gross of free tiers. Sources are at the end of the page.
-- **Scenario figures:** rule counts, traffic, miss rates and task sizes are modelled scenarios, not measurements. Anything not taken from a cited page is marked ASSUMPTION or as an estimate.
+This is not a URL shortener. A shortener owns its domain and maps opaque keys, so a redirect object per key works. This layer fronts one existing domain and has to reason about the site's real paths and, sometimes, its query parameters.
+
+| | URL shortener | Redirection layer for an existing site |
+| :--- | :--- | :--- |
+| Domain | Owns a short domain | One existing source domain |
+| Input | Opaque key (`/aB3x`) | Real site paths, optionally query params |
+| Position | Is the origin, or fronts static objects | Between requester and an SSR origin; decides before the origin parses the path |
+| Actions | 301/302 to a long URL | 30x, rewrite, 410, or pass-through when nothing matches |
+| Hard part | Key generation, lookup scale | Precedence, query semantics, no loops, SEO, never breaking a live page |
+
+- **Prices:** AWS list prices for `us-east-1`, read 2026-12-01, gross of free tiers. Sources are numbered at the end of the page and cited as [n].
+- **Scenario figures:** site traffic, redirect share, cache miss rates and rule counts are modelled scenarios, not measurements. Anything not taken from a cited page is marked ASSUMPTION. Cost figures are incremental to the site's own CloudFront and SSR bill.
+
+## Requirements from product
+
+| # | Use case | Behaviour | Why it is not trivial |
+| :--- | :--- | :--- | :--- |
+| U1 | A retired PDP has a close equivalent | 301 to the matching collection | A loosely related target risks soft-404 treatment; Google advises against redirecting removed pages to unrelated pages [6] |
+| U2 | Bulk move `/p/*` to `/pdp/*` | One pattern rule: 301 with the product name carried over | Tens of thousands of URLs, one rule; must not shadow other `/p/` paths |
+| U3 | Serve moved pages without a client redirect | Rewrite: same URL in the browser, content from `/pdp/*` or another origin | Viewer-request only; the matched cache behaviour does not change [27][28] |
+| U4 | A retired PDP has no equivalent | 410 with a small body | Keeps SSR from rendering a page it knows is gone. Google treats 404 and 410 alike [5]; the reason is semantics and origin work |
+| U5 | Campaign link for a fixed window | 302/307 with start and end dates | Temporary statuses send no canonical signal [4]; the compiler must enforce expiry |
+| U6 | Legacy `?id=123` URL, plus tracking junk | Match on a query param, keep `utm_*` and `gclid` | Match modes, a forwarding policy, and a stable cache key (see the rule model) |
+
+## Rule model
+
+One rule has a **match** (path, optionally query) and an **action**. There is no regex: matching is defined by a small set of forms the compiler can enumerate, check for overlap, and test. The reasoning is at L3.
+
+| Part | Options | Notes |
+| :--- | :--- | :--- |
+| Path match | `exact`, `prefix`, `pattern` | Pattern segments: `:name` (one segment, captured), `*` (rest of path); must start with a literal segment |
+| Query match | `ignore` (default), `exact`, `subset` | `exact`: the request's params, after removing the attribution set (`utm_*`, `gclid`, `fbclid`, configured once), equal the rule's. `subset`: all rule params present, extras allowed (duck typing). Matched params are consumed, not forwarded, unless the rule keeps them |
+| Redirect | status 301/302/303/307/308, target template, query policy | `forward-all` (default), `drop-all`, `allowlist`, `denylist` for the params that did not match; the target's own params win |
+| Rewrite | new path, or another origin | No client redirect; viewer-request only [28] |
+| Gone | 410, optional body | For retired URLs with no equivalent |
+| Methods | `GET` and `HEAD` by default | Other methods (POST, OPTIONS preflight) pass through unless a rule opts in; HEAD returns the same status without a body |
+| Metadata | id, owner, start, expiry | Enforced by the compiler, not by convention |
+
+**Precedence** (most specific wins, deterministic):
+
+1. Exact path with exact query signature (from L3; L2 keys are exact paths only)
+2. Exact path with `subset` query rules, more required params first
+3. Exact path, query `ignore`
+4. Longest prefix: start at the deepest prefix depth the compiler knows (the maximum over all prefix rules) and walk up one segment at a time
+5. Segment pattern, more literal segments first
+
+Two rules that can match the same URL at equal specificity are rejected at compile time, not resolved by declaration order. nginx's `location` selection follows a similar ladder: exact match, longest prefix, then regular expressions in order [16].
+
+**Normalization** happens before any lookup:
+
+| Step | Rule | Source |
+| :--- | :--- | :--- |
+| Dot segments | Remove `.` and `..` segments with `remove_dot_segments`, then 301 if the path changed | RFC 3986 §6.2.2.3 [3] |
+| Percent-encoding hex case | Upper-case the hex digits (`%2f` becomes `%2F`) | RFC 3986 §6.2.2.1 [3] |
+| Percent-encoding of unreserved characters | Decode encoded unreserved characters; keep reserved ones encoded | RFC 3986 §6.2.2.2 [3] |
+| Encoded slash | `%2F` is never treated as a segment separator; no rule can match across it | Design decision |
+| Double slashes | Collapse `//` to `/` in the match key and 301 to the canonical form | Design decision |
+| Non-ASCII paths | UTF-8 percent-encoding; the edge receives UTF-8, and ISO-8859-1 input is converted before the function sees it | [46] |
+| Empty path | Treat as `/` | [3] |
+| Trailing slash | One canonical form chosen once; 301 the other | Google: slash and no-slash are different URLs [8] |
+| Case | Do not fold the path; only scheme and host are case-insensitive | [3][7] |
+| Query | Sort names and values to build a signature; do not fold names | Duplicate params arrive as a multi-value array at the edge [27] |
+
+The compiler normalizes every rule key with the same function the edge runs, from one shared module, so a rule is never keyed differently from the request it targets.
+
+**Compile-time validation** on every publish:
+
+| Check | Catches | From |
+| :--- | :--- | :--- |
+| Loops and chains | A to B to A; chains flattened to one hop | L1 |
+| Overlap | Two rules matching one URL at equal specificity | L1 |
+| Live targets | Targets that do not return 200 | L1 |
+| Key size | Keys over the store's 512 B limit | L2 |
+| Expiry | Expired rules fail the compile, not the request | L1 |
+| Wildcard start | Patterns that start with a wildcard | L3 |
+| Pattern ∩ tail key | An edge pattern, prefix or rewrite that would match a long-tail key: the key is promoted to the hot set as an exact entry, or the pattern is demoted to the tail tier (held in memory by the tail resolver) | L4 |
+| Pattern spans tail and non-tail behaviours | A pattern that must be demoted but can match paths outside the tail behaviours' path patterns (for example `/p/*` and `/pdp/*`): reject at publish, split it | L4 |
+| Tail rule on `/pdp/*` uses a param outside its cache key | A tail rule that matches on or forwards a parameter the behaviour's cache key does not include: reject at publish | L4 |
+| Edge rewrite target is a tail key or matches a demoted pattern | The tail would answer it: reject. Retired targets are already caught by live targets; a rewrite to a live `/pdp/blue-mug` stays valid. The tail decides on the URI it received, which is also the cache key | L4 |
+
+```ts
+type QueryMode = 'ignore' | 'exact' | 'subset';
+type QueryPolicy =
+  | { kind: 'forward-all' } // default: keeps utm_*, gclid
+  | { kind: 'drop-all' }
+  | { kind: 'allowlist'; params: string[] }
+  | { kind: 'denylist'; params: string[] };
+
+interface Rule {
+  id: string;
+  owner: string;
+  methods?: ('GET' | 'HEAD' | 'POST' | 'OPTIONS')[]; // default GET and HEAD; others pass through
+  startsAt?: string; // ISO 8601, enforced by the compiler
+  expiresAt?: string;
+  match: {
+    path: { exact: string } | { prefix: string } | { pattern: string }; // '/p/:name'
+    query?: { mode: QueryMode; params?: Record<string, string | string[] | '*'> }; // exact ignores the attribution set
+  };
+  action:
+    | { type: 'redirect'; status: 301 | 302 | 303 | 307 | 308; target: string; query?: QueryPolicy; keepMatched?: boolean } // matched params consumed unless true
+    | { type: 'rewrite'; path?: string; originId?: string }
+    | { type: 'gone'; body?: string }; // 410
+}
+```
+
+## Query parameters
+
+The request `/product?id=123&utm_source=mail&color=red` against a rule whose params are `{ id: 123 }`:
+
+| Mode | Matches? | Why |
+| :--- | :--- | :--- |
+| `ignore` | Yes | The query is not looked at; every `/product` hit gets this rule |
+| `exact` | No | After removing the attribution set, `{ id, color }` is not `{ id }`: `color` is not attribution. Without `color`, `/product?id=123&utm_source=mail` would match |
+| `subset` | Yes | `id=123` is present; extras are allowed |
+
+Matched params are consumed: when the rule above redirects to `/pdp/blue-mug`, `id` is not forwarded (set `keepMatched` or reference it in the target template to keep it). `exact` is keyed in the store by path plus a sorted signature of the request's params minus the attribution set (`/product?id=123`). `subset` cannot be keyed that way, because extras are allowed, so the path record lists its subset rules and the function checks them in code. Duplicate params (`tag=a&tag=b`) keep both values in the signature.
+
+For `/p/blue-mug?utm_source=mail&sessionid=abc&ref=nav&src=ad` redirected to `/pdp/blue-mug?src=legacy`, the unmatched-param policy decides what survives. The target's own `src` always wins over the request's. A global default denylist (`sessionid`, `sid`, `token` and similar) is applied on top of every policy, so session identifiers never travel to a target.
+
+| Policy | Result | Use when |
+| :--- | :--- | :--- |
+| `forward-all` (default) | `/pdp/blue-mug?ref=nav&src=legacy&utm_source=mail` | Attribution (utm, gclid) must survive; the default |
+| `drop-all` | `/pdp/blue-mug?src=legacy` | Params are meaningless at the target, or a canonical URL is wanted |
+| `allowlist` (`utm_*`) | `/pdp/blue-mug?src=legacy&utm_source=mail` | Only known-good params may pass |
+| `denylist` (`ref`) | `/pdp/blue-mug?src=legacy&utm_source=mail` | Forward most, strip the ones you name |
+
+Forward-all sits awkwardly with Google's warning that parameters can create "unnecessarily high numbers of URLs" [7]. The mitigations are a `rel=canonical` on every target page that points at the parameter-free URL, and the default denylist above. Without them, attribution would multiply crawlable URLs.
+
+Why query support is the expensive feature: a rule on `exact` needs one store entry per combination; every extra parameter value Google sees can create "unnecessarily high numbers of URLs" [7]; and a custom cache policy lists at most 10 query strings by default, adjustable [21]. A Lambda@Edge origin-request function sees the query string only if the cache policy or origin request policy forwards All query strings [46]; the L4 `/p/*` tail behaviour does exactly that. Keep `ignore` the default and use `exact` and `subset` for the few legacy URLs that need them.
+
+## Patterns, not regex
+
+A pattern is a literal first segment, then `:name` and `*` segments [20]. That is enough for `/p/:name` to `/pdp/:name`. Regex was considered and rejected: ReDoS needs only nested repetition or overlapping alternation, for example `(a+)+$` [18]; the edge's time limit is an opaque compute utilization figure [30]; and an unbounded matcher cannot be exhaustively tested against 100k URLs. Linear-time engines such as RE2 remove the backtracking risk but not the overlap and testing problem [19]. Vendors price or gate the feature the same way: Akamai says regex is often 100 times more expensive [14], and Cloudflare restricts it to Business and Enterprise plans [13].
 
 <EvolutionLadder slug={SLUG} />
 
@@ -19,115 +150,138 @@ A redirect service looks like one hash lookup. The design work is deciding which
 
 **Cutover and ownership**
 
-- **Shadow first.** The function computes its answer while the origin still serves, and logs every mismatch. Flip only when the mismatch count is zero.
-- **SEO sign-off.** Status codes and targets must not change at cutover. A 302 that turns into a 301 is a behaviour change for search engines and for browser caches.
-- **Ownership.** The platform team owns the function and the publish path; marketing owns the rules. Write that split down before the first incident, not during it.
+- **Shadow first.** The function computes its answer while SSR still serves, and logs every mismatch. Flip only when mismatches are explained.
+- **SEO sign-off.** Statuses and targets must not change at cutover. A 302 that turns into a 301 changes what search engines treat as canonical [4].
+- **Staged rollout.** Test with `TestFunction` against saved events and watch compute utilization; promote the function from DEVELOPMENT to LIVE [50]. For the distribution change, CloudFront continuous deployment routes a weighted share, or requests carrying an `aws-cf-cd-` header, to a staging distribution; it does not share a cache with the primary [51].
+- **Cache headers.** Set an explicit `Cache-Control` on every generated response. Generated responses are not cached by CloudFront (Functions [26]; Lambda@Edge viewer-request responses likewise [36]), but browsers and downstream caches still read the headers.
+- **Publish and rollback.** Writes go targets and exceptions first, sources next, deletions last. Rollback is a publish of the previous snapshot and takes as long as a publish; AWS does not publish propagation time [24], so measure both before cutover.
+- **Ownership.** The platform team owns the function and the publish path; merchandising owns the rules. Write that split down before the first incident.
 
 </EvolutionStage>
 
-<EvolutionStage slug={SLUG} level={3}>
+<EvolutionStage slug={SLUG} level={3} />
+
+<EvolutionStage slug={SLUG} level={4}>
 
 <ArticleRef slug="bloom-filter-building-block" />
 
-**Where can a ≈12 MB filter live?** (10M slugs, 1% false-positive rate)
+**Where can a ~0.36 MB filter live?** (300,000 retired PDPs, 1% false-positive rate, 9.585 bits per key [45])
 
 - KVS value, 1 KB: no.
-- Whole KeyValueStore, 5 MB: no (2.4× over).
-- CloudFront Function, 10 KB code / 2 MB memory: no.
-- Lambda@Edge, 50 MB package: yes, at $0.60 vs $0.10 per 1M requests, plus duration, and no KVS access.
-- Fargate task memory, in-process: yes. Chosen.
+- Whole KeyValueStore, 5 MB: it fits in chunks, but a lookup touches k = 7 bit positions, so up to 7 more sequential `kvs.get` calls on every request, not only on misses [25].
+- Inside a CloudFront Function, 10 KB of code: no [21].
+- Lambda@Edge origin-request, 50 MB package: yes, loaded at cold start and refreshed by a version check [38]. Chosen.
 
-```ts
-import { DynamoDBClient, GetItemCommand } from '@aws-sdk/client-dynamodb';
+The tail resolver evaluates, in order: the exact tail key (the filter says definitely absent, or maybe present and one read of the serving table decides); then the demoted patterns and prefixes held in memory, compiled into the same versioned artifact as the filter; then pass through to SSR. "Absent" means "no exact tail key", not "go to SSR": SSR has had no map since L2, so a live legacy URL such as `/p/blue-mug` would otherwise never get its redirect. The filter skips DynamoDB for about 99% of the misses that are not tail URLs, at a 1% false-positive rate; a demoted-pattern match is an in-memory comparison and costs no read. Query strings differ per behaviour: `/p/*` (legacy-only) keys on all of them, `/pdp/*` (live) keeps the site's normal cache key, and tail rules there see only those params.
 
-// Rebuilt from the table on a schedule; writes are added live.
-interface BloomFilter {
-  ready: boolean;
-  mightContain(slug: string): boolean;
-}
+**Why the tier is built this way**
 
-const ddb = new DynamoDBClient({});
-
-// Regional service: the Bloom filter guards DynamoDB, not the edge.
-// 10M slugs at a 1% false-positive rate ≈ 12 MB (9.585 bits/key, k = 7).
-export async function resolve(
-  bloom: BloomFilter,
-  slug: string,
-): Promise<string | null> {
-  // No false negatives: "absent" is final; the edge caches the 404.
-  // Fail open while the filter (re)loads.
-  if (bloom.ready && !bloom.mightContain(slug)) return null;
-
-  // "Maybe": ~1% of misses still land here (1% false-positive rate).
-  const { Item } = await ddb.send(
-    new GetItemCommand({
-      TableName: 'redirects',
-      Key: { slug: { S: slug } },
-      ConsistentRead: false,
-    }),
-  );
-  return Item?.target?.S ?? null;
-}
-```
+| Decision | Reason |
+| :--- | :--- |
+| Lambda@Edge on a dedicated behaviour (`/p/*`, `/pdp/*`), never the default | Platform faults surface as 5xx for every request that reaches the trigger [47]; pages outside these behaviours never depend on it, but live PDP cache misses on `/pdp/*` do: a fault is a 5xx there and each miss pays the resolver's extra ~2 ms plus cold starts |
+| Compiler-written serving table | The authoring rules table never serves requests; the serving table is versioned and rebuildable |
+| Edge rule may not shadow a tail key | Edge viewer-request runs before the tail's origin-request; shadowed keys are promoted to KVS or the pattern is demoted to the tail, and only if every match lies inside the tail behaviours' paths |
+| Edge rewrites may not target a tail key or demoted pattern | The cache key is the received URI, so the tail decides on that URI; a rewrite never lands on a path the tail would answer, while live `/pdp/*` targets stay valid. No original-URI header is needed |
+| `/p/*` keys on all query strings | Legacy-only after the migration: the origin-request function sees the query, demoted redirects keep forward-all (utm and gclid survive), and a cached answer cannot leak one viewer's parameters to another. Fragmentation is cheap because only legacy traffic hits it [34][46] |
+| `/pdp/*` forwards only its cache-key params | The origin request policy there forwards only the params in the cache key; otherwise the resolver would see params outside the key and a cached Location could leak one viewer's utm to others. At runtime the rule's query policy is restricted to those params: forward-all becomes "forward the allowlisted cache-key params". See the next row |
+| `/pdp/*` keeps the site's normal cache policy | It is the live PDP namespace, so utm and gclid must not fragment it. Tail rules there see only the cache-key params (for example an allowlist of the PDP's own): a retired `/pdp/x` is decided on path plus those params, and unlisted attribution params are not carried on its tail redirects. Rules needing full query semantics on a live namespace belong in the KVS hot set, which sees the full query at viewer-request |
+| Demoted rewrites share no cache entry with direct requests | A rewrite at the tail changes the origin-request URI or origin; its cache key is the original, received URI. Only edge rewrites share an entry with direct requests |
+| Write and verify the serving table, then invalidate changed tail paths; short `s-maxage` | Origin-request responses are cached [36]. Invalidating first lets a miss re-cache the old answer. A strongly consistent read in the home Region confirms the write; eventually consistent reads can still lag it [54] |
 
 </EvolutionStage>
-
-<EvolutionStage slug={SLUG} level={4} />
 
 <EvolutionStage slug={SLUG} level={5}>
 
 **Cutover runbook**
 
-- **Shadow-replay.** Replay a day of logged paths per tenant through the old and new matchers; block cutover on any unexplained diff. A compiler that rejects overlapping rules at publish time catches conflicts before replay has to.
-- **DNS cutover.** Lower record TTLs ahead of the move, shift traffic in weighted steps, and keep the old path serving until the old TTL has fully drained.
-- **SEO sign-off.** Each tenant domain signs off on status codes and canonical targets before its switch.
-- **Ownership.** Each tenant names an owner for its rules. The platform team owns precedence semantics and the compiler. Cheaper tooling doesn't shorten these conversations.
+- **Shadow-replay.** Replay a day of sampled real paths through the live and candidate rulesets; block publish on any unexplained diff. A compiler that rejects overlaps catches conflicts before replay has to.
+- **Cutover.** Move one rule family at a time (for example `/p/*` first), watch Search Console crawl stats and 404/410 counts, keep the old rules live until the new ones have run clean.
+- **SEO sign-off.** Permanent redirects need an approver from SEO. Chains over 10 hops are not followed by Googlebot [5], and a chain is a bug anyway.
+- **Ownership.** Each rule family has a named owner. The platform team owns precedence semantics and the compiler. Cheaper tooling does not shorten these conversations.
 
 </EvolutionStage>
 
+## Production checklist
+
+| Concern | Decision |
+| :--- | :--- |
+| Loops and chains | Compiler rejects loops and flattens chains to one hop; nightly job re-resolves every target against the live site |
+| Method semantics | 301/302 allow clients to switch POST to GET; use 307/308 where the method must survive [1]. Rules apply to GET and HEAD; POST and OPTIONS preflight pass through unless a rule opts in |
+| Fragments | Not sent to the server; a 3xx without a fragment inherits the original's [1] |
+| Scheme and host | HTTP to HTTPS and `www` canonicalization belong in the CDN, not the rule set. At the edge they run in the same viewer-request function as the matcher (one function per event type [46]), so they share its 10 KB and compute budget |
+| Cache headers | Explicit `Cache-Control` on every generated response; CloudFront's default for an origin redirect is 24 h [33] |
+| Rollback | Every publish is a versioned snapshot; rollback is re-publishing the previous one. KVS propagation time is unpublished [24]: measure rollback time |
+| Observability | Rule id in every log line from L5; before that, status and path in CloudFront logs |
+| Testing | Golden-file tests per rule; the replay verifier at L5 |
+| Expiry | Campaign rules carry an end date; expired rules fail the compile, not the request |
+| Failure mode | Errors the edge function catches fail open to the origin: an SSR 404 for retired URLs during the fault. Platform faults (compute limit, Lambda@Edge throttling) and an uncaught init-time filter-load failure surface as 5xx for requests that reach the trigger [47]; a caught load failure fails open (pass through) |
+
+## Status code cheat sheet
+
+| Code | Use when | Notes | Source |
+| :--- | :--- | :--- | :--- |
+| 301 | Permanent move with a real equivalent | Clients may change POST to GET; heuristically cacheable; Google treats it as a canonical signal | [1][4] |
+| 302 | Temporary move (campaign) | Clients may change POST to GET; not heuristically cacheable; no canonical signal | [1][4] |
+| 303 | Client retrieves the Location with GET/HEAD; the new URI is not equivalent to the original. Primarily used to redirect after a POST | Rare on a storefront: form/checkout flows, never for retired pages | [1] |
+| 307 | Temporary, method must be kept | Must not change the method | [1] |
+| 308 | Permanent, method must be kept | Method-preserving counterpart of 301 | [1] |
+| 410 | Gone, no equivalent | Heuristically cacheable; Google treats 4xx alike, so it is not faster than 404 | [1][5] |
+
 ## Sources
 
-Read 2026-11-23. Pricing is `us-east-1` list. The enterprise discount range in the lab (25–40% off list) is an ASSUMPTION with no public source.
+Read 2026-12-01. AWS prices are `us-east-1` list. The enterprise discount range in the lab (25-40% off list) is an ASSUMPTION with no public source. Invalidation pricing ($0.005 per path after 1,000 free) is on the CloudFront pricing page [39]; the CloudWatch Logs rate of $0.50 per GB is taken from the pricing page's examples [52], S3 GET price from [53].
 
-**L0 · Static redirect map**
-
-1. [Amazon S3: configuring a webpage redirect (object redirects, 50 routing rules per configuration)](https://docs.aws.amazon.com/AmazonS3/latest/userguide/how-to-page-redirect.html)
-2. [Amazon S3: website endpoints (no HTTPS)](https://docs.aws.amazon.com/AmazonS3/latest/userguide/WebsiteEndpoints.html)
-3. [CloudFront quotas: function size 10 KB, memory 2 MB, KeyValueStore limits](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html)
-4. [AWS Amplify Hosting: redirects and rewrites](https://docs.aws.amazon.com/amplify/latest/userguide/redirects.html)
-5. [Cloudflare: URL forwarding availability (Bulk Redirects per plan)](https://developers.cloudflare.com/rules/url-forwarding/)
-6. [Bitly pricing](https://bitly.com/pages/pricing)
-
-**L1 · DB of record + cached service**
-
-7. [Rebrandly pricing (plan limits)](https://www.rebrandly.com/pricing)
-8. [AWS Price List: Fargate (us-east-1)](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/us-east-1/index.json)
-9. [AWS Price List: Elastic Load Balancing (us-east-1)](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/us-east-1/index.json)
-
-**L2 · Push the map to the edge**
-
-10. [CloudFront: choosing between CloudFront Functions and Lambda@Edge](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html)
-11. [CloudFront: KeyValueStore with CloudFront Functions (JavaScript runtime 2.0)](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions.html)
-12. [AWS News Blog: introducing CloudFront KeyValueStore (propagation “in a few seconds”, 2023)](https://aws.amazon.com/blogs/aws/introducing-amazon-cloudfront-keyvaluestore-a-low-latency-datastore-for-cloudfront-functions/)
-13. [CloudFront pay-as-you-go pricing (requests, Functions, KVS, logs)](https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/)
-14. [Cloudflare Workers KV: how KV works (propagation)](https://developers.cloudflare.com/kv/concepts/how-kv-works/)
-
-**L3 · Bloom-filter miss guard**
-
-15. [Broder & Mitzenmacher, “Network Applications of Bloom Filters: A Survey”, §2.1](https://www.eecs.harvard.edu/~michaelm/postscripts/im2005b.pdf)
-16. [Amazon DynamoDB on-demand pricing](https://aws.amazon.com/dynamodb/pricing/on-demand/)
-17. [Amazon DynamoDB (“single-digit millisecond performance at any scale”)](https://aws.amazon.com/dynamodb/)
-18. [Amazon ElastiCache pricing (Serverless Valkey)](https://aws.amazon.com/elasticache/pricing/)
-
-**L4 · Async click attribution**
-
-19. [Amazon Data Firehose pricing (5 KB record rounding)](https://aws.amazon.com/firehose/pricing/)
-20. [Amazon Athena pricing ($5 per TB scanned, 10 MB minimum)](https://aws.amazon.com/athena/pricing/)
-21. [AWS Price List: Kinesis Data Streams (us-east-1)](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonKinesis/current/us-east-1/index.json)
-22. [AWS Price List: Amazon S3 (us-east-1)](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.json)
-
-**L5 · Multi-tenant rule engine**
-
-23. [DynamoDB global tables: how they work (last writer wins, replication timing)](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html)
-24. [Amazon Route 53 pricing (latency routing, health checks)](https://aws.amazon.com/route53/pricing/)
-25. [AWS Price List: data transfer (us-east-1)](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/us-east-1/index.json)
+1. [RFC 9110: HTTP Semantics (redirection §15.4, 410 §15.5.11, cacheability §15.1)](https://www.rfc-editor.org/rfc/rfc9110.html)
+2. [RFC 9111: HTTP Caching (heuristic freshness)](https://www.rfc-editor.org/rfc/rfc9111.html)
+3. [RFC 3986: URI Generic Syntax (§6.2.2.1-6.2.2.3 normalization, case sensitivity)](https://www.rfc-editor.org/rfc/rfc3986.html)
+4. [Google Search Central: redirects and Google Search](https://developers.google.com/search/docs/crawling-indexing/301-redirects)
+5. [Google Search Central: HTTP status codes, network and DNS errors (10 redirect hops, 4xx treated alike)](https://developers.google.com/search/docs/crawling-indexing/http-network-errors)
+6. [Google Search Central: troubleshoot crawling errors (removed pages)](https://developers.google.com/search/docs/crawling-indexing/troubleshoot-crawling-errors)
+7. [Google Search Central: URL structure (case sensitivity, parameters)](https://developers.google.com/search/docs/crawling-indexing/url-structure)
+8. [Google Search Central blog: to slash or not to slash](https://developers.google.com/search/blog/2010/04/to-slash-or-not-to-slash)
+9. [Next.js: redirects in next.config.js](https://nextjs.org/docs/app/api-reference/config/next-config-js/redirects)
+10. [Next.js: guide to redirecting](https://nextjs.org/docs/app/guides/redirecting)
+11. [Cloudflare: Bulk Redirects parameters](https://developers.cloudflare.com/rules/url-forwarding/bulk-redirects/reference/parameters/)
+12. [Cloudflare: URL forwarding availability](https://developers.cloudflare.com/rules/url-forwarding/)
+13. [Cloudflare: ruleset engine operators (regex plans, wildcard)](https://developers.cloudflare.com/ruleset-engine/rules-language/operators/)
+14. [Akamai: Edge Redirector cost limit](https://techdocs.akamai.com/cloudlets/docs/cost-limit)
+15. [Akamai: Edge Redirector match rules](https://techdocs.akamai.com/cloudlets/reference/match-rules)
+16. [nginx: ngx_http_core_module, location matching order](https://nginx.org/en/docs/http/ngx_http_core_module.html#location)
+17. [nginx: ngx_http_rewrite_module](https://nginx.org/en/docs/http/ngx_http_rewrite_module.html)
+18. [OWASP: Regular expression Denial of Service](https://community.owasp.org/attacks/Regular_expression_Denial_of_Service_-_ReDoS)
+19. [RE2 (linear-time matching)](https://github.com/google/re2)
+20. [WHATWG URL Pattern Standard](https://urlpattern.spec.whatwg.org/)
+21. [CloudFront quotas: Functions, KeyValueStore, Lambda@Edge concurrency, invalidations, cache-policy query strings](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html)
+22. [CloudFront: create a key value store (S3 import at creation)](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions-create.html)
+23. [CloudFront: import key-value pairs from S3](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions-create-s3-kvp.html)
+24. [CloudFront: KeyValueStore with Functions](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions.html)
+25. [CloudFront Functions: helper methods for KeyValueStore](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/functions-custom-methods.html)
+26. [CloudFront Functions: choose a purpose (generated responses are not cached)](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/function-code-choose-purpose.html)
+27. [CloudFront Functions: event structure (query string, multiValue)](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/functions-event-structure.html)
+28. [CloudFront Functions: origin modification helpers](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/helper-functions-origin-modification.html)
+29. [CloudFront Functions: JavaScript runtime 2.0](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/functions-javascript-runtime-20.html)
+30. [CloudFront Functions: restrictions (compute utilization)](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-function-restrictions.html)
+31. [CloudFront: real-time logs (sampling, custom log data)](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/real-time-logs.html)
+32. [CloudFront: how HTTP status codes are cached](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HTTPStatusCodes.html)
+33. [CloudFront: request and response behaviour for custom origins (redirect caching)](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/RequestAndResponseBehaviorCustomOrigin.html)
+34. [CloudFront: cache policies (query strings)](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cache-key-understand-cache-policy.html)
+35. [Lambda@Edge: trigger events (origin-request runs on misses)](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/lambda-cloudfront-trigger-events.html)
+36. [Lambda@Edge: generating HTTP responses](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/lambda-generating-http-responses.html)
+37. [CloudFront: choosing between Functions and Lambda@Edge](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html)
+38. [Lambda@Edge: function restrictions](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/lambda-at-edge-function-restrictions.html)
+39. [CloudFront pay-as-you-go pricing](https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/)
+40. [DynamoDB on-demand capacity mode](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html)
+41. [DynamoDB on-demand pricing](https://aws.amazon.com/dynamodb/pricing/on-demand/)
+42. [Kinesis Data Streams pricing (on-demand and provisioned)](https://aws.amazon.com/kinesis/data-streams/pricing/)
+43. [Amazon Data Firehose pricing](https://aws.amazon.com/firehose/pricing/)
+44. [Amazon Athena pricing](https://aws.amazon.com/athena/pricing/)
+45. [Broder & Mitzenmacher, "Network Applications of Bloom Filters: A Survey"](https://www.eecs.harvard.edu/~michaelm/postscripts/im2005b.pdf)
+46. [CloudFront: restrictions on all edge functions (one function per event type, query strings, URI, UTF-8 encoding)](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-function-restrictions-all.html)
+47. [Lambda@Edge: test and debug (execution errors, throttling, replication time)](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/lambda-edge-testing-debugging.html)
+48. [CloudFront: edge function logs (CloudWatch Logs Regions, console.log, result-type fields)](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-logs.html)
+49. [DynamoDB: read and write operations (eventually consistent read = 0.5 RRU)](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/read-write-operations.html)
+50. [CloudFront Functions: test functions (TestFunction, compute utilization)](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/test-function.html)
+51. [CloudFront: continuous deployment (staging distribution)](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/understanding-continuous-deployment.html)
+52. [Amazon CloudWatch pricing (Logs ingestion)](https://aws.amazon.com/cloudwatch/pricing/)
+53. [Amazon S3 pricing (GET requests)](https://aws.amazon.com/s3/pricing/)
+54. [DynamoDB: read consistency (eventually and strongly consistent reads)](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html)

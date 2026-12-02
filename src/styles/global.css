@@ -814,3 +814,13 @@ a.sp-action-btn { display: inline-flex; align-items: center; text-decoration: no
 a.sp-action-btn:hover { border-color: var(--sp-accent-border); color: var(--sp-ink); text-decoration: none; }
 
 .sp-card-audio { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+
+/* ---- Prose tables (moved from the flagship MDX) ---- */
+.sp-prose table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;font-size:.9rem;line-height:1.5;margin:1rem 0}
+.sp-prose th,.sp-prose td{padding:8px 12px;border-top:1px solid var(--sp-border);text-align:left;vertical-align:top}
+.sp-prose thead th{background:var(--sp-surface-subtle);font-size:.78rem;font-weight:600;color:var(--sp-ink-secondary)}
+.sp-prose table code{white-space:normal;overflow-wrap:anywhere}
+
+
+/* Inline code in prose may carry long tokens (headers, URLs): let it wrap; code blocks keep their own scrolling */
+.sp-prose :not(pre) > code { overflow-wrap: anywhere; }

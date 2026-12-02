@@ -24,7 +24,7 @@ const abs = (path: string): string => new URL(path, spConfig.siteUrl).href;
 export const llmsFullPath = (slug: string): string => `/${slug}/llms-full.txt`;
 export const llmsFullUrl = (slug: string): string => abs(llmsFullPath(slug));
 
-const money = (n: number): string => `$${Math.round(n).toLocaleString('en-US')}`;
+const money = (n: number): string => (Math.abs(n) < 100 ? `$${n.toFixed(2)}` : `$${Math.round(n).toLocaleString('en-US')}`);
 
 // ---------------------------------------------------------------------------
 // Evolution text

@@ -240,6 +240,12 @@ const current = (p: string) => (p === '/' ? path === '/' : path.startsWith(p)) ?
       import { cycleScheme } from '../lib/prefs.ts';
 
       installDispatcher((href) => navigate(href), () => cycleScheme());
+      // The View Transitions API rejects with InvalidStateError when the viewport changes mid-transition
+      // (e.g. mobile browser chrome resizing). The navigation still completes; swallow only that rejection.
+      window.addEventListener('unhandledrejection', (ev) => {
+        const r = ev.reason as { name?: string; message?: string } | undefined;
+        if (r?.name === 'InvalidStateError' && /Transition was aborted/i.test(r.message ?? '')) ev.preventDefault();
+      });
       document.addEventListener('click', (ev) => {
         const t = ev.target as Element | null;
         if (t?.closest('[data-sp-open-palette]')) openPalette('');

@@ -178,3 +178,8 @@
 .sp-range { width: 100%; accent-color: var(--sp-accent); }
 .sp-cost-sources { font-size: 0.78rem; color: var(--sp-ink-muted); }
 .sp-cost-sources a { color: var(--sp-accent); }
+
+/* 390px: long tier labels in the level <select> must not widen the page */
+.sp-cost, .sp-cost > *, .sp-cost-head > * { min-width: 0; max-width: 100%; }
+.sp-cost-level { grid-template-columns: minmax(0, 1fr); }
+.sp-cost-level select { width: 100%; text-overflow: ellipsis; }

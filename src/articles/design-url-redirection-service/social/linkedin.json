@@ -1,11 +1,19 @@
 {
   "status": "drafted",
-  "syncedArticleVersion": 1,
+  "syncedArticleVersion": 2,
   "cardPath": "social/linkedin-card.png",
   "revisions": [
     {
       "date": "2026-11-23",
       "note": "First draft of linkedin.md against article version 1 (six levels, pricingAsOf 2026-11-23). Not posted."
+    },
+    {
+      "date": "2026-12-03",
+      "note": "Rewritten for version 2: reframed from a vanity-URL service to a redirection layer in front of an SSR origin (rules, query modes, no regex, edge cost by total traffic). pricingAsOf 2026-12-01. Not posted."
+    },
+    {
+      "date": "2026-12-03",
+      "note": "v2.1 review fixes: Bloom filter saving restated as ~$1.44/month and Lambda@Edge dedicated-behaviour note. Not posted."
     }
   ]
 }

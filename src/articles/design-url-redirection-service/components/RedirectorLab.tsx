@@ -5,7 +5,7 @@ import type { CostModel, Evolution, Topology } from '../../../lib/articles/schem
 export interface RedirectorLabProps {
   /** Which part of the lab this island renders. Parts on one page share level + label state. */
   section?: 'all' | 'topology' | 'cost';
-  /** Level shown until the reader picks one (v2 opens on L3, the Bloom guard). */
+  /** Level shown until the reader picks one (opens on L4, the Bloom-filter long tail). */
   defaultLevel?: number;
   evolution?: Evolution;
   topology?: Topology;
@@ -15,7 +15,7 @@ export interface RedirectorLabProps {
 const SLUG = 'design-url-redirection-service';
 
 /** Flagship lab: level picker + topology (lab mode) and the per-level AWS cost calculator. */
-export default function RedirectorLab({ section = 'all', defaultLevel = 3, evolution, topology, costModels }: RedirectorLabProps) {
+export default function RedirectorLab({ section = 'all', defaultLevel = 4, evolution, topology, costModels }: RedirectorLabProps) {
   return (
     <div className="sp-lab" data-section={section}>
       {section !== 'cost' ? (

@@ -5,12 +5,12 @@ import costModels from '../data/cost-models.json';
 
 ## Topology simulator
 
-Pick a level to see the components that stage earns, and switch between generic building blocks and their AWS services. Select any component, then inject a 10× slowdown or an outage to see its blast radius and the fallback path. "Show changes" overlays what the level added, changed or removed versus the one before.
+Pick a level to see the components that stage earns, and switch between generic building blocks and their AWS services. Select any component, then inject a 10× slowdown or an outage to see its blast radius and the fallback path. Try the edge function at L2 or later: errors it catches fail open to the origin, so retired URLs get the SSR 404 while live pages keep serving. At L4 try the tail resolver: a Lambda@Edge platform fault surfaces as a 5xx for cache misses on the tail behaviour only, never for ordinary pages. "Show changes" overlays what the level added, changed or removed versus the one before. L2 removes the middleware: it is the one level that replaces the evaluator.
 
 <RedirectorLab client:visible section="topology" evolution={evolution} topology={topology} costModels={costModels} />
 
 ## Cost economics
 
-The table follows the level picked above. Unit prices are AWS `us-east-1` list prices as of 2026-11-23, linked under the table; usage volumes (traffic, task sizes, miss rates, log sizes) are modelled and marked ASSUMPTION. The enterprise range (25–40% off list) is also an ASSUMPTION: AWS publishes no discount schedule.
+The table follows the level picked above and shows cost incremental to the site's own CloudFront and SSR bill. Unit prices are AWS `us-east-1` list prices read on 2026-12-01, linked under the table. Traffic is modelled and marked as an assumption: 100M page requests a month from L2 up, 3–6% of them redirects or 410s. Amounts under $100 show cents. The CloudFront Function runs on every page request, cache hits included, so from L2 the largest line items track total traffic, not redirects. The enterprise range (25–40% off list) is also an assumption: AWS publishes no discount schedule.
 
 <RedirectorLab client:visible section="cost" evolution={evolution} costModels={costModels} />

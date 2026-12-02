@@ -1,105 +1,507 @@
 {
-  "subject": "URL Redirection & Vanity URL Service",
+  "subject": "URL Redirection Service for an Existing Site",
   "stages": [
     {
-      "id": "l0-static-map", "level": 0, "title": "Static redirect map", "mode": "baseline",
-      "trigger": { "kind": "launch", "headline": "One marketing site, ~200 vanity URLs", "scenario": "A single brand site needs a couple of hundred campaign links. Engineers own every change, and a reviewed PR per link is still tolerable." },
-      "requirements": [{ "label": "rules", "value": "~200" }, { "label": "redirects/mo", "value": "1M" }, { "label": "origin Regions", "value": "1" }, { "label": "miss %", "value": "~0" }],
-      "keyPoints": [
-        "CloudFront has no declarative redirect rules. Store each link as a zero-byte S3 object with x-amz-website-redirect-location (S3 answers 301) and put CloudFront in front, because S3 website endpoints don't serve HTTPS.",
-        "S3 website routing rules stop at 50 per configuration; past that, AWS points you to per-object redirects. ~200 links = ~200 objects.",
-        "Object redirects are always 301, which browsers may cache. If campaigns get repointed, use Amplify Hosting rules (301/302) or Cloudflare Bulk Redirects instead.",
-        "A CloudFront Function with the map inlined is the code route, but function code is capped at 10 KB: roughly 150 short rules (estimate: ~60 B per rule plus ~1 KB of code).",
-        "The redirects file lives in the repo and IaC creates the objects. A PR is the admin UI: no database, no service, no analytics."
+      "id": "l0-ssr-middleware-map",
+      "level": 0,
+      "title": "Redirect map in SSR middleware",
+      "mode": "baseline",
+      "trigger": {
+        "kind": "launch",
+        "headline": "Replatform launch: ~300 legacy URLs",
+        "scenario": "The storefront moves to a new SSR framework. About 300 legacy URLs (old PDPs, category pages, a few campaign paths) must answer correctly on day one. Without a rule the framework treats /p/<product-name> as a page route, tries to render a PDP, and returns its own 404."
+      },
+      "requirements": [
+        {
+          "label": "legacy URLs",
+          "value": "~300"
+        },
+        {
+          "label": "rule types",
+          "value": "exact + few prefixes"
+        },
+        {
+          "label": "statuses",
+          "value": "301 / 410"
+        },
+        {
+          "label": "change path",
+          "value": "PR"
+        }
       ],
-      "decision": { "add": ["client", "dns", "cdn", "cfg"], "change": [], "remove": [], "defer": [{ "item": "database", "until": "non-engineers need self-service" }, { "item": "admin UI", "until": "L1" }, { "item": "click analytics", "until": "growth asks for attribution (L4)" }] },
-      "buildVsBuy": { "verdict": "configure", "options": ["S3 redirect objects behind CloudFront", "Amplify Hosting redirects (301/302 rules)", "Cloudflare Bulk Redirects (10,000 URL redirects on Free)", "CloudFront Function with an inlined map (10 KB code cap)", "Bitly Free (5 links/mo)"], "rationale": "Nothing to run: object metadata or a hosting rules file is the whole system. SaaS shorteners price on links created per month and serve from their own domain; a 200-link brand site doesn't need either. Spend the review effort on slug naming." },
+      "keyPoints": [
+        "Put the map in the SSR framework's middleware, evaluated before page routing. The decision is made before any data fetch or render: a retired /p/<name> gets a 301 or a 410, not a rendered 404 page. Next.js documents the same ordering for its redirects: they run before the proxy layer [9][10].",
+        "Match on a normalized path: remove dot segments, upper-case percent-encoding hex, decode encoded unreserved characters, one canonical trailing-slash form (301 the other, per Google's guidance), and no case folding. RFC 3986 treats paths as case-sensitive and Google treats /APPLE and /apple as different URLs [3][7][8]. Rules apply to GET and HEAD; other methods pass through.",
+        "Three behaviours only: 301 for a permanent move, 410 when there is no real successor, and a few prefixes for whole retired sections. Google treats 404 and 410 the same [5]; 410 is chosen for its semantics and because SSR never renders a page it already knows is gone, not for faster de-indexing.",
+        "Set Cache-Control on every generated response. CloudFront caches an origin redirect with a 24-hour default TTL when none is given [33], and 301/308/410 are heuristically cacheable by browsers and shared caches [1], so a wrong 301 outlives its fix.",
+        "300 rules do not justify a vendor feature. Next.js redirects() cannot return 410 and is capped at 1,024 redirects on Vercel [9][10]; Cloudflare Bulk Redirects and Akamai Edge Redirector only help if that vendor is already your CDN [11][14]."
+      ],
+      "decision": {
+        "add": [
+          "client",
+          "dns",
+          "cdn",
+          "ssr",
+          "mw"
+        ],
+        "change": [],
+        "remove": [],
+        "defer": [
+          {
+            "item": "Self-service editing, bulk CSV, scheduled campaigns",
+            "until": "more than 10 open redirect-change requests wait on engineering review, or one campaign start is missed for lack of a deploy (assumed threshold)"
+          },
+          {
+            "item": "Edge evaluation (CloudFront Function + KeyValueStore)",
+            "until": "redirects and 410s answered by SSR exceed 5% of origin requests, or far-Region redirect p95 is 2x the home-Region p95 (assumed thresholds)"
+          },
+          {
+            "item": "Pattern rules, rewrites and query-aware rules",
+            "until": "a migration needs thousands of URLs mapped by one transformation, or a legacy URL's meaning lives in a query parameter"
+          }
+        ]
+      },
+      "buildVsBuy": {
+        "verdict": "configure",
+        "options": [
+          "Middleware map in the repo, reviewed as code (chosen)",
+          "Framework redirect config (Next.js redirects(): permanent gives 308, otherwise 307; no 410; 1,024 cap on Vercel [10])",
+          "CDN-native bulk redirects (Cloudflare Bulk Redirects, Akamai Edge Redirector): only if that vendor already fronts the site"
+        ],
+        "rationale": "A few hundred rules and a PR flow need no new infrastructure. Configure what the framework already runs. The 410 requirement alone rules out redirect-only config."
+      },
       "costTierId": "l0",
-      "figures": [{ "visual": "stage-l0", "alt": "Client, DNS and CloudFront in front of zero-byte S3 redirect objects.", "interactive": "stage" }],
-      "exitCriteria": ["Non-engineers need to add links without a PR and a deploy.", "Links get repointed often enough that 301-only objects or per-link deploys become real friction."]
+      "figures": [
+        {
+          "visual": "stage-l0",
+          "alt": "Client resolves through DNS to CloudFront, which forwards to the SSR origin; the middleware map is evaluated inside the origin before page routing.",
+          "interactive": "diff"
+        }
+      ],
+      "exitCriteria": [
+        "More than 10 redirect-change requests are open, or a campaign start was missed because a deploy was the only way to publish (assumed threshold).",
+        "One retirement batch of 1,000+ URLs arrives as a spreadsheet and cannot be reviewed line by line in a PR (assumed threshold)."
+      ]
     },
     {
-      "id": "l1-db-service", "level": 1, "title": "DB of record + cached service", "mode": "extend",
-      "trigger": { "kind": "business", "headline": "Marketing wants links without a deploy", "scenario": "Marketing wants to create and edit links themselves, several times a day. A PR per link now blocks campaigns, so the rules need a home outside the repo." },
-      "requirements": [{ "label": "rules", "value": "~20K" }, { "label": "redirects/mo", "value": "10M" }, { "label": "origin Regions", "value": "1" }, { "label": "miss %", "value": "low" }],
-      "keyPoints": [
-        "A small ECS Fargate service holds the whole rule set in an in-process map and reloads it on every write. DynamoDB on-demand is the DB of record.",
-        "The admin UI validates before save: duplicate slugs, redirect loops, targets on blocked domains. 302 becomes the default; 301 only for permanent moves.",
-        "Backfill once: a script imports the ~200 S3 objects and replays every old path against the new service before the objects are deleted. AI assistance makes the script cheap; the replay makes it safe.",
-        "Fixed costs dominate this tier: ALB ≈ $22/mo and two small Fargate tasks ≈ $18/mo of a ≈ $51/mo list total."
+      "id": "l1-rules-db-compiler",
+      "level": 1,
+      "title": "Rules DB, admin UI and compiler",
+      "mode": "extend",
+      "trigger": {
+        "kind": "business",
+        "headline": "Merchandising needs self-service",
+        "scenario": "Merchandisers retire products every week, want to upload a CSV of discontinued SKUs, and schedule a campaign redirect to start Friday at midnight. Every one of those goes through an engineer and a deploy. A hand-edited map also makes loops and chains easy to introduce."
+      },
+      "requirements": [
+        {
+          "label": "rules",
+          "value": "~2k-5k"
+        },
+        {
+          "label": "authors",
+          "value": "merchandising"
+        },
+        {
+          "label": "statuses",
+          "value": "301/302/307/410"
+        },
+        {
+          "label": "publish",
+          "value": "minutes"
+        }
       ],
-      "decision": { "add": ["svc", "db", "hashmap", "admin"], "change": ["cdn"], "remove": ["cfg"], "defer": [{ "item": "edge lookups", "until": "far-market p95 hurts (L2)" }, { "item": "Bloom filter", "until": "misses threaten the store (L3)" }, { "item": "click tracking", "until": "L4" }] },
-      "buildVsBuy": { "verdict": "build", "options": ["Build: Fargate service + DynamoDB + admin UI", "Bitly Growth ($29/mo billed annually, 500 links/mo)", "Bitly Premium ($199/mo billed annually, 3,000 links/mo)", "Rebrandly Essentials (250 links/mo, 10,000 tracked clicks/mo)"], "rationale": "SaaS shorteners price on links created and serve from a short domain. Vanity paths on your own domain, your slug rules and your click data stay yours if you build, and at this size the service is small; slug governance is the real work. Buy if branded short links are all you need." },
+      "keyPoints": [
+        "Split authoring from serving. DynamoDB holds rules (match, action, owner, start, end); the admin UI and CSV import write to it; nothing serves requests from it, at this level or any later one. Request paths read compiled artifacts only.",
+        "The compiler is the product. On every publish it rejects loops (A to B to A), flattens chains to one hop (Googlebot follows about 10 hops [5], but each hop is a full request), rejects overlapping rules, and fetches every target to confirm it returns 200. Output: one versioned, immutable snapshot in S3.",
+        "Middleware hot-reloads the newest snapshot on a timer and keeps the previous good one if the new file fails to load. A bad publish is a rollback to the prior version, not an incident.",
+        "Permanent moves use 301/308; campaigns use 302/307 with start and end dates. Google reads 301/308 as a canonical signal and 302/307 as not [4]; 307/308 preserve the request method, 301/302 allow clients to switch POST to GET [1].",
+        "Redirecting a removed PDP to a loosely related collection risks being treated as a soft 404; Google advises against redirecting removed pages to unrelated pages such as the home page [6]. When no real equivalent exists the compiler proposes 410."
+      ],
+      "decision": {
+        "add": [
+          "rulesdb",
+          "admin",
+          "compiler",
+          "snapshot"
+        ],
+        "change": [
+          "mw"
+        ],
+        "remove": [],
+        "defer": [
+          {
+            "item": "Edge evaluation",
+            "until": "middleware-served redirects and 410s exceed 5% of SSR requests, or far-Region redirect p95 is 2x home-Region p95 (assumed thresholds)"
+          },
+          {
+            "item": "Pattern rules, rewrites and query modes",
+            "until": "a catalogue migration needs one transformation across thousands of URLs"
+          },
+          {
+            "item": "Shadow replay and rule-hit analytics",
+            "until": "more than one team publishes rules, or SEO asks for pre-publish proof"
+          }
+        ]
+      },
+      "buildVsBuy": {
+        "verdict": "build",
+        "options": [
+          "DynamoDB rules + admin UI on an existing internal-tools stack + compiler (chosen)",
+          "Rules in the SSR app's existing relational database (fine if one already exists)",
+          "Cloudflare Bulk Redirects: a static list, no regex, query string dropped unless preserve_query_string is set; needs Cloudflare as the CDN [11]"
+        ],
+        "rationale": "The compiler's invariants (no loops, one hop, no overlaps, live targets) are specific to this site's URL space and nothing off the shelf validates against your catalogue. Buy the store, build the compiler."
+      },
       "costTierId": "l1",
-      "figures": [{ "visual": "stage-l1", "alt": "CloudFront in front of a Fargate service with an in-memory map, DynamoDB as the DB of record and an admin UI; the S3 redirect objects are retired.", "interactive": "diff" }],
-      "exitCriteria": ["Launches in markets far from the origin Region push their redirect p95 past target.", "The rule set outgrows what every task should reload on each write."]
+      "figures": [
+        {
+          "visual": "stage-l1",
+          "alt": "Admin UI and CSV write to the rules database; the compiler validates and writes a versioned snapshot to S3 that the SSR middleware hot-reloads.",
+          "interactive": "diff"
+        }
+      ],
+      "exitCriteria": [
+        "Redirects and 410s answered by the SSR fleet exceed 5% of origin requests, or far-Region redirect p95 is 2x the home-Region p95 (assumed thresholds).",
+        "A corrected rule keeps serving the old target to some viewers because CloudFront or browsers cached the earlier 301."
+      ]
     },
     {
-      "id": "l2-edge-kv", "level": 2, "title": "Push the map to the edge", "mode": "extend",
-      "trigger": { "kind": "scale", "headline": "Launch in 3 markets; APAC p95 too slow", "scenario": "Traffic goes global while the origin stays in us-east-1. Every APAC redirect crosses an ocean to answer a lookup that rarely changes." },
-      "requirements": [{ "label": "rules", "value": "~50K" }, { "label": "redirects/mo", "value": "50M" }, { "label": "origin Regions", "value": "1" }, { "label": "miss %", "value": "low" }],
-      "keyPoints": [
-        "A CloudFront Function (JavaScript runtime 2.0) reads CloudFront KeyValueStore and answers at the edge. The origin only sees misses and admin traffic.",
-        "KVS limits: 512 B key, 1 KB value, 5 MB per store, one store per function, readable from CloudFront Functions only (not Lambda@Edge).",
-        "5 MB holds roughly 50,000 typical rules (ASSUMPTION: ~100 B per entry; AWS doesn't publish per-entry overhead).",
-        "Writes land in DynamoDB first; the service pushes them with UpdateKeys (up to 50 keys per call). AWS describes propagation as “a few seconds” (2023 launch blog, no SLA), so the admin UI says “live within seconds”, not “instant”.",
-        "Edge cost per redirect: $0.10 per 1M function invocations + $0.03 per 1M KVS reads, on top of the $0.0100 per 10k HTTPS request fee, which is ~55% of this tier's bill."
+      "id": "l2-edge-evaluation",
+      "level": 2,
+      "title": "Edge evaluation (replace: evaluator moves from SSR to the edge)",
+      "mode": "replace",
+      "trigger": {
+        "kind": "scale",
+        "headline": "Crawlers and scanners hammer retired URLs",
+        "scenario": "Crawlers re-check old PDPs and scanners probe for paths. Each unique URL or query-string variant that misses the CDN cache runs the middleware in the home Region, and far-Region viewers pay that round trip. A corrected rule can also be shadowed by redirects that CloudFront already cached."
+      },
+      "requirements": [
+        {
+          "label": "page requests/mo",
+          "value": "100M (assumed)"
+        },
+        {
+          "label": "redirect share",
+          "value": "3% (assumed)"
+        },
+        {
+          "label": "rules",
+          "value": "<5 MB store"
+        },
+        {
+          "label": "answered at",
+          "value": "edge"
+        }
       ],
-      "decision": { "add": ["edgekv"], "change": ["cdn", "svc"], "remove": [], "defer": [{ "item": "Bloom filter", "until": "misses threaten the store (L3)" }, { "item": "click tracking", "until": "L4" }, { "item": "multi-Region origin", "until": "a tenant SLA needs Region failover (L5)" }] },
-      "buildVsBuy": { "verdict": "configure", "options": ["CloudFront Functions + KeyValueStore", "Cloudflare Workers KV (changes may take 60 s or more to appear elsewhere)", "Lambda@Edge ($0.60 per 1M requests, cannot read KVS)"], "rationale": "The edge store is a managed primitive: configure it, don't build one. The engineering is the publish path from DynamoDB to KVS and a reconciler that proves both agree." },
+      "keyPoints": [
+        "A CloudFront viewer-request Function reads CloudFront KeyValueStore and answers 301/302/410 itself, from exact path keys only. The L0/L1 prefixes are expanded by the compiler into exact keys from the legacy URL inventory; an unknown URL under a retired prefix still reaches SSR until L3. A generated response is returned without checking the cache or contacting the origin and is not cached [26], so a rule change is live once the store update lands. Rules apply to GET and HEAD; other methods pass through, and HEAD gets the same status without a body.",
+        "The cost shape flips: the Function runs on every request, cache hits included, so the bill scales with total page traffic, not redirects. At 100M page requests: $10.00 of invocations plus $3.00 of reads across 100M requests (one path-key read each; 3M of them are redirects) [39]. Attach it to the page behaviour only, not static assets. A cache behaviour has one function per event type [46]: host canonicalization (www and apex), cache-key normalization and any other viewer logic share this function's 10 KB and compute budget.",
+        "Limits: key 512 B, value 1 KB, store 5 MB, 50 keys or 3 MB per update call, one store per function, 10 KB of code [21]. S3 import works only when the store is created [22][23]; later changes use UpdateKeys, so a publish is many calls and not atomic. Order the writes: targets and exceptions before sources, deletions last. A versioned key prefix with one pointer key flipped last is atomic, but needs about 2x the store headroom against 5 MB and one more read per request (+$3.00 per 100M); adopt it only if a half-published state is unacceptable. AWS does not publish propagation time [24]: measure publish and rollback time with a canary key before cutover.",
+        "Replace, and remove the middleware rather than keep it as a fail-safe: two evaluators for one rule language drift, and from L3 the edge does things the origin cannot. The function wraps kvs.get in try/catch (it throws on a missing key [25]) and returns the request unchanged on error, so SSR answers with its own 404 during a store fault. A function that exceeds its compute limit most likely surfaces as a CloudFront 5xx (assumed): AWS expresses the limit only as a 0-100 utilization figure [30], and above 70 CloudFront is likely to throttle it [50]. The S3 snapshot stays as audit, rollback and rebuild source.",
+        "Normalization is one shared function: the compiler normalizes every rule key with the same code the edge runs, so a rule can never be keyed differently from the request it targets. Non-ASCII paths arrive UTF-8 encoded (ISO-8859-1 input is converted) [46]; rules are stored percent-encoded."
+      ],
+      "decision": {
+        "add": [
+          "edgefn"
+        ],
+        "change": [
+          "cdn",
+          "compiler",
+          "snapshot"
+        ],
+        "remove": [
+          "mw"
+        ],
+        "defer": [
+          {
+            "item": "Pattern tier, query match modes and rewrites",
+            "until": "a migration or locale move needs one transformation across thousands of URLs"
+          },
+          {
+            "item": "Long-tail store outside KVS",
+            "until": "the compiled rule set passes 70% of the 5 MB store (assumed threshold)"
+          },
+          {
+            "item": "Rule-hit analytics and shadow replay",
+            "until": "more than one team publishes rules"
+          }
+        ]
+      },
+      "buildVsBuy": {
+        "verdict": "configure",
+        "options": [
+          "CloudFront Functions + KeyValueStore (chosen)",
+          "Lambda@Edge viewer-request: $0.60 vs $0.10 per 1M requests, no KeyValueStore [39][37]",
+          "Cloudflare Workers/Bulk Redirects or Akamai Edge Redirector when that vendor is the CDN (Akamai: up to 5,000 rules; over 1,000 typically exceeds the cost limit [14])"
+        ],
+        "rationale": "The edge store is a managed primitive; configure it. The engineering is the compiler's publish path to UpdateKeys and a reconciler that proves store and snapshot agree."
+      },
       "costTierId": "l2",
-      "figures": [{ "visual": "stage-l2", "alt": "CloudFront Function reading KeyValueStore at the edge; the Fargate service publishes rule changes to it with UpdateKeys.", "interactive": "diff" }],
-      "exitCriteria": ["The rule set approaches the 5 MB store (≈50k typical rules).", "Miss traffic, not hits, starts reaching the origin in volume."]
+      "figures": [
+        {
+          "visual": "stage-l2",
+          "alt": "CloudFront Function reads KeyValueStore at the edge and answers redirects itself; the compiler publishes changes with UpdateKeys; the SSR middleware is gone.",
+          "interactive": "diff"
+        }
+      ],
+      "exitCriteria": [
+        "A catalogue migration or locale move must map thousands of URLs by one transformation, which exact keys would turn into thousands of entries.",
+        "Product asks for rewrites (serve from elsewhere, no client redirect) or rules that depend on query parameters beyond an exact signature.",
+        "The function's 10 KB and compute budget is spent: host canonicalization, cache-key normalization and the matcher share one viewer-request function, and compute utilization trends above 70 [50]."
+      ]
     },
     {
-      "id": "l3-bloom-guard", "level": 3, "title": "Bloom-filter miss guard", "mode": "replace",
-      "trigger": { "kind": "incident", "headline": "Bot path-scans cause a 404 storm", "scenario": "User-generated links push the table past 10M slugs, far beyond one 5 MB store. Then a bot scans random paths: every miss falls through the edge and the service to DynamoDB, and the read bill tracks attacker traffic." },
-      "requirements": [{ "label": "rules", "value": "10M+" }, { "label": "redirects/mo", "value": "300M" }, { "label": "origin Regions", "value": "1" }, { "label": "miss %", "value": "~30 (bots)" }],
-      "keyPoints": [
-        "The Bloom filter lives in each Fargate task, in front of DynamoDB. At a 1% false-positive rate it rejects ~99% of misses; 10M slugs need ≈12 MB (9.585 bits per key, k = 7).",
-        "It can't live at the edge: ≈12 MB is ~12,000× one KVS value (1 KB), 2.4× a whole store (5 MB), and far past the 10 KB code and 2 MB memory limits of CloudFront Functions.",
-        "The edge keeps the KVS hot set (≤ ~50k links) and caches 404s for a short TTL (negative caching). WAF rate rules are the next lever if scans persist.",
-        "Every write is added to each task's filter; a scheduled rebuild from the table clears deleted slugs. While a filter loads, the service fails open to DynamoDB.",
-        "DynamoDB on-demand serves the long tail (“single-digit millisecond performance”, AWS's wording): ≈ $1.93/mo of reads here vs ≈ $122.64/mo just to store a 2 GB hot set in Valkey Serverless. A cache tier is a latency option, not a cost saver."
+      "id": "l3-pattern-tier",
+      "level": 3,
+      "title": "Patterns, query modes and rewrites",
+      "mode": "extend",
+      "trigger": {
+        "kind": "business",
+        "headline": "Catalogue migration: /p/* moves to /pdp/*",
+        "scenario": "All PDPs move from /p/<name> to /pdp/<name> and the locale prefix changes. External links, sitemaps and email campaigns keep the old forms. Some legacy URLs carry the product in a query (?id=123&ref=nav) and add tracking parameters you must not lose."
+      },
+      "requirements": [
+        {
+          "label": "legacy URLs",
+          "value": "100k+ (assumed)"
+        },
+        {
+          "label": "pattern rules",
+          "value": "~20 (assumed)"
+        },
+        {
+          "label": "actions",
+          "value": "redirect / rewrite / gone"
+        },
+        {
+          "label": "regex",
+          "value": "none"
+        }
       ],
-      "decision": { "add": ["bloom"], "change": ["cdn", "edgekv", "db"], "remove": ["hashmap"], "defer": [{ "item": "WAF rate-based rules", "until": "negative caching + the filter still leave scan traffic on the bill" }, { "item": "ElastiCache / Valkey", "until": "DynamoDB latency, not cost, misses an SLO" }, { "item": "click tracking", "until": "L4" }] },
-      "buildVsBuy": { "verdict": "build", "options": ["Build: in-process Bloom filter + rebuild job", "Lambda@Edge holding the filter (50 MB package fits it, at 6× the per-request price and no KVS access)", "ElastiCache Serverless Valkey as a hot cache"], "rationale": "No managed negative cache fits this shape. A Bloom filter plus its rebuild job is a small, well-understood build. Buy the store (DynamoDB), build the guard." },
+      "keyPoints": [
+        "Three matching tiers with fixed precedence: exact (path plus optional query signature), then longest prefix, then segment patterns with named captures (:name, *), URLPattern-style [20]. The prefix walk starts at the deepest prefix depth the compiler knows (the maximum over all prefix rules) and climbs one segment at a time. Patterns must start with a literal segment so the compiler can bucket them per first segment; two patterns that can match one URL at equal specificity are a compile error. Exact query-signature matching and the prefix walk arrive here, at their cost.",
+        "Three actions: redirect (status, target template, query policy), rewrite, gone. Rewrite changes request.uri, or selects another origin with cf.updateRequestOrigin / selectRequestOriginById, viewer-request only [28]. The client sees no redirect. For an edge rewrite the cache key uses the rewritten URI, so rewritten and direct requests share one entry; changing the URI does not change which cache behaviour or origin was matched [27]. A rewrite demoted to the tail at L4 behaves differently (see there). The origin switch is not in the cache key: invalidate the affected paths when an origin-switch rule changes. The SSR page at the new path emits rel=canonical; the edge cannot edit bodies.",
+        "Query support is per rule: match mode ignore (default), exact or subset, and an unmatched-parameter policy of forward-all (default), drop-all, allowlist or denylist. Matched parameters are consumed, not forwarded; exact compares the request's parameters after removing the attribution set (utm_*, gclid, fbclid). The target's own parameters win on conflict. Detail and examples are in the section above the ladder.",
+        "No regex, by design. ReDoS comes from nested repetition and overlapping alternation [18]; the edge exposes only an opaque compute utilization limit [30] and the runtime has no documented backtracking guard [29]; 10 KB of code [21]; overlap and shadowing cannot be checked cheaply. Akamai calls regex often 100 times more expensive [14]; Cloudflare gates regex to Business and Enterprise [13].",
+        "Sequential reads are the price: kvs.get calls cannot be parallelized [25]. Path, a signature read for requests that carry a query, the prefix walk to the maximum prefix depth (3, assumed) and a pattern bucket average 5.3 reads (assumed): $15.90 per 100M page requests vs $3.00 at L2."
+      ],
+      "decision": {
+        "add": [],
+        "change": [
+          "edgefn",
+          "compiler",
+          "rulesdb",
+          "admin"
+        ],
+        "remove": [],
+        "defer": [
+          {
+            "item": "Regex matching",
+            "until": "more than 2% of rules still cannot be written as literal segments plus named captures after review (assumed threshold)"
+          },
+          {
+            "item": "First-segment index key (one read for most requests)",
+            "until": "KVS reads or function compute utilization become the largest line item or nearest limit"
+          },
+          {
+            "item": "Long-tail store outside KVS",
+            "until": "the compiled rule set passes 70% of the 5 MB store (assumed threshold)"
+          },
+          {
+            "item": "Shadow replay and rule-hit analytics",
+            "until": "more than one team publishes rules"
+          }
+        ]
+      },
+      "buildVsBuy": {
+        "verdict": "build",
+        "options": [
+          "Own matcher: exact, prefix, named-capture patterns compiled into KVS buckets (chosen)",
+          "nginx-style location selection (exact, longest prefix, then regex in order) [16][17]: wrong runtime, right precedence",
+          "Cloudflare Single Redirects: wildcard with ${1} replacement, 10 to 300 rules per zone by plan [13]"
+        ],
+        "rationale": "No CDN rule language offers this precedence with query modes and a rewrite action on CloudFront. The matcher is small and fully enumerable, which is what makes it testable. Build it, and keep it regex-free."
+      },
       "costTierId": "l3",
-      "figures": [{ "visual": "stage-l3", "alt": "Topology diff: in-process Bloom filter added in front of DynamoDB, in-memory map removed, edge store reduced to the hot set.", "interactive": "diff" }],
-      "exitCriteria": ["Growth asks for click attribution and campaign reporting."]
+      "figures": [
+        {
+          "visual": "stage-l3",
+          "alt": "Same topology as L2: the edge function now runs exact, prefix and pattern tiers; the compiler and rules database gain pattern and query rules; admin gets a rule tester.",
+          "interactive": "diff"
+        }
+      ],
+      "exitCriteria": [
+        "The compiled rule set passes 70% of the 5 MB store (assumed threshold), because retired PDPs must each be listed.",
+        "Retired PDPs number in the hundreds of thousands: a set that no pattern can describe."
+      ]
     },
     {
-      "id": "l4-click-attribution", "level": 4, "title": "Async click attribution", "mode": "extend",
-      "trigger": { "kind": "feature-request", "headline": "Growth wants click attribution", "scenario": "Marketing needs per-link clicks and campaign attribution, with dashboards that keep up during launches, without adding latency to the redirect." },
-      "requirements": [{ "label": "rules", "value": "10M+" }, { "label": "redirects/mo", "value": "600M" }, { "label": "origin Regions", "value": "1" }, { "label": "miss %", "value": "~30 (guarded)" }],
-      "keyPoints": [
-        "CloudFront real-time logs ($0.01 per 1M lines) → Kinesis Data Streams → Firehose → S3 → Athena. The redirect never waits on tracking.",
-        "Firehose bills each record rounded up to 5 KB, so a ~250 B click line bills at 20× its size. Aggregate clicks into larger records before Firehose; the cost model shows the unaggregated worst case (≈ $87/mo at 600M clicks).",
-        "If minutes of delay are fine, skip the stream: standard logs to S3 carry no delivery charge (S3 storage still bills).",
-        "Partition by date and campaign. Athena bills $5 per TB scanned, rounded up per MB with a 10 MB minimum per query.",
-        "A tracking outage degrades dashboards, never redirects."
+      "id": "l4-bloom-lambda-tail",
+      "level": 4,
+      "title": "Long tail: Lambda@Edge + Bloom filter",
+      "mode": "extend",
+      "trigger": {
+        "kind": "scale",
+        "headline": "~300k retired PDPs exceed the 5 MB store",
+        "scenario": "Catalogue history leaves about 300k retired PDPs that each need a 410 or a specific redirect. At an assumed ~180 B per KVS entry (key plus value) that is about 54 MB, 10.8x the 5 MB store, and no pattern can express 'these slugs are gone'."
+      },
+      "requirements": [
+        {
+          "label": "retired PDPs",
+          "value": "~300k (assumed)"
+        },
+        {
+          "label": "KVS hot set",
+          "value": "<5 MB"
+        },
+        {
+          "label": "Bloom FP",
+          "value": "1%"
+        },
+        {
+          "label": "cache miss rate",
+          "value": "25% (assumed)"
+        }
       ],
-      "decision": { "add": ["firehose", "s3", "athena"], "change": ["cdn"], "remove": [], "defer": [{ "item": "pattern / regex rules", "until": "L5" }, { "item": "per-tenant isolation", "until": "L5" }] },
-      "buildVsBuy": { "verdict": "configure", "options": ["CloudFront real-time logs → Kinesis → Firehose → S3 → Athena", "CloudFront standard logs → S3 → Athena (minutes of delay)", "Self-run ClickHouse ingestion"], "rationale": "Wiring over managed streaming and query services. Running your own ingestion tier buys nothing until query latency or scan cost says otherwise." },
+      "keyPoints": [
+        "Two tiers. The hot set (patterns, campaign rules, recent retirements, within 5 MB) stays in KVS. The long tail lives in a compiler-written, versioned DynamoDB serving table (the authoring table never serves requests), read by a Lambda@Edge origin-request function, the tail resolver, that runs only on cache misses [35]. Attach it only to dedicated cache behaviours for the tail namespaces (for example /p/* and /pdp/*), never the default behaviour, so pages outside the tail behaviours never depend on it; live PDP cache misses on /pdp/* do (a platform fault is a 5xx there, and each miss pays the resolver's extra ~2 ms plus cold starts); a CloudFront Function and an origin-request Lambda@Edge function can share a behaviour [46]. Its generated responses are cached [36], so publish order matters: write the serving table, verify the write with a strongly consistent read in the table's home Region, and only then invalidate the changed tail paths ($0.005 per path after the first 1,000 a month [39]; quota 150 paths per second [21]). Invalidate first and a miss right after it can re-cache the old answer for the whole s-maxage. Two things still bound the residue: an eventually consistent read (the resolver's default) can lag a completed write [54], and a warm instance keeps its old artifact until its next version check. Hence a short tail s-maxage (300 s, assumed).",
+        "Edge runs before tail, so the compiler enforces three invariants at publish. (1) No edge rule may shadow a tail key: a shadowed key is promoted into KVS as an exact entry (exact beats pattern at the edge). (2) If promotions would exceed the KVS budget, the pattern is demoted to the tail tier. This is the case for /p/:name to /pdp/:name, which shadows ~300k retired /p/ keys. Only a pattern whose matches lie entirely inside the tail behaviours' path patterns (/p/*, /pdp/*) is demoted; one that spans tail and non-tail paths is rejected, so split it. (3) An edge rewrite is rejected if its target is a tail key or matches a demoted pattern; the existing live-targets check covers retired targets, and a rewrite to a live /pdp/* page (for example /pdp/blue-mug) stays valid. So an edge rewrite never lands on a path the tail would answer. The cache key is the URI the behaviour received, so the tail decides on exactly that URI and decisions and cached answers stay consistent; no original-URI header is needed. The resolver then evaluates, in order: the exact tail key (Bloom filter, then one serving-table read if the key may be present); the demoted patterns and prefixes, held in memory and compiled into the same versioned artifact as the filter; then pass through to SSR. 'Absent' means 'no exact tail key', not 'send to SSR'. Without the second step, live legacy URLs such as /p/blue-mug would never get the L3 redirect, because SSR has had no map since L2. A pattern match is an in-memory comparison: no read, ~0 extra duration. A rewrite demoted to the tail is an origin-request URI or origin change keyed on the original, received URI, so it shares no cache entry with direct requests to the target; the L3 sharing claim holds for edge rewrites only.",
+        "The Bloom filter lets the function skip DynamoDB for ~99% of the misses that are not tail URLs (at a 1% false-positive rate): 300,000 keys x 9.585 bits = 2.88 Mbit, about 0.36 MB, k = 7 [45]. No false negatives for the keys it was built from. It fits Lambda@Edge (128 MB viewer, up to 10,240 MB origin, 50 MB package [37][38]) but not a function (10 KB of code) or one KVS value (1 KB) [21]; chunked across KVS it would cost up to 7 more sequential reads on every request. Staleness: each publish writes a new artifact version (filter plus demoted patterns) and a small version object. Warm containers re-check that object at most every 60 s (assumed) and reload; until then 'no exact tail key' is not final for keys published after the load, and a new or changed demoted pattern is not yet live. The hot set answers new retirements meanwhile, and the compiler demotes a key from KVS only after two check intervals. Bundling the filter with the function avoids the polling but costs a new Lambda version and a distribution update per publish, and replication can take up to 15 minutes [47].",
+        "Failure mode. Lambda@Edge platform faults (execution errors, throttling at the Region's concurrency quota, timeouts) and an uncaught filter-load failure at init surface as a CloudFront 5xx for every request that reaches the trigger [47]. Code can only fail open on errors it catches: a caught DynamoDB error or a caught filter-load failure passes the request to SSR, so tail and legacy URLs get SSR's own 404 until the artifact loads. Catch the load, fail open, and alarm on it. Hence the dedicated behaviours: blast radius is the cache misses on /p/* and /pdp/*. Alarm on the Lambda@Edge error and throttle graphs and the result-type fields in the logs [48]. Size against the quotas: 1,000 concurrent executions per Region (adjustable, shared with every function there), each instance up to 10 RPS, 10,000 RPS per Region [21]. A crawler burst of 2,000 cache-missing RPS needs at least 200 concurrent instances.",
+        "Economics and latency. At 25M cache misses a month the filter saves about $1.44 of DynamoDB reads (an eventually consistent GetItem is 0.5 RRU [49]); its case is latency: about 8% of invocations still read DynamoDB, half of them cross-Region at ~120 ms (assumed), so the average duration is ~7.3 ms against ~67 ms without the filter, and it shields the table from crawler bursts: new on-demand tables start at 12,000 reads per second and can throttle past double the previous peak within 30 minutes [40]. Query strings differ per behaviour. /p/* is legacy-only after the migration, so its cache policy keys on and forwards all query strings [34][46]: the origin-request function sees the query, demoted redirects keep forward-all (utm and gclid survive for the /p/:name redirect), a cached response cannot leak one viewer's parameters to another, and fragmentation on attribution parameters is cheap because only legacy traffic (crawlers, old links) hits it. /pdp/* is the live PDP namespace, so it keeps the site's normal cache policy (for example an allowlist of the PDP's own parameters) and live pages are not fragmented by utm or gclid. Tail rules on /pdp/* see only the parameters in that cache key: a retired /pdp/x redirect or 410 is decided on the path plus allowlisted parameters, and unlisted attribution parameters are not carried on /pdp/* tail redirects. That is the trade-off. A rule that needs full query semantics on a live namespace belongs in the KVS hot set, which sees the full query at viewer-request. On /pdp/* the origin request policy must forward only the query params in that behaviour's cache key; otherwise the origin-request function would see params outside the key, and a cached Location could leak one viewer's utm to others. At runtime the resolver applies the rule's query policy restricted to the cache-key params, so forward-all there means forward the allowlisted cache-key params. The compiler rejects, at publish, a tail rule on /pdp/* that matches on or forwards a parameter outside that behaviour's cache key."
+      ],
+      "decision": {
+        "add": [
+          "lae",
+          "tailtbl"
+        ],
+        "change": [
+          "cdn",
+          "edgefn",
+          "compiler",
+          "rulesdb",
+          "snapshot"
+        ],
+        "remove": [],
+        "defer": [
+          {
+            "item": "Counting (deletable) Bloom filter",
+            "until": "full filter rebuild no longer fits inside the publish time you promise authors"
+          },
+          {
+            "item": "Multi-Region replicas of the tail table",
+            "until": "an SLO requires tail lookups to survive loss of the table's Region, or far-Region tail p95 (the cross-Region read on the ~8% DynamoDB path) exceeds the latency budget"
+          },
+          {
+            "item": "Shadow replay and rule-hit analytics",
+            "until": "more than one team publishes rules, or SEO asks for pre-publish proof"
+          }
+        ]
+      },
+      "buildVsBuy": {
+        "verdict": "build",
+        "options": [
+          "Lambda@Edge + DynamoDB + in-memory Bloom filter (chosen)",
+          "SSR tombstone lookup that returns 410 for retired SKUs: no new infrastructure, but SSR does a lookup per request and the work stays at the origin",
+          "Cloudflare Bulk Redirects (10k to 1M entries by plan [11]) or Akamai Edge Redirector (5,000 rules [14]): only when that vendor is the CDN"
+        ],
+        "rationale": "If SSR load is not the problem, the tombstone lookup is the cheaper answer. The tail tier is justified only when the point is keeping retired-URL traffic off the origin. Buy the store, build the tail resolver, and budget for the ongoing invalidation, filter-versioning and promotion logic."
+      },
       "costTierId": "l4",
-      "figures": [{ "visual": "stage-l4", "alt": "Async click pipeline (logs, stream, S3, Athena) added off the redirect hot path.", "interactive": "diff" }],
-      "exitCriteria": ["Brands need prefix or regex rules with precedence.", "Tenants need isolation and their own SLAs."]
+      "figures": [
+        {
+          "visual": "stage-l4",
+          "alt": "Lambda@Edge on the origin-request leg for the tail namespaces holds the Bloom filter and the demoted patterns; it tries the exact tail key against the serving table, then the in-memory demoted patterns, then passes through. The edge function keeps only the hot set.",
+          "interactive": "diff"
+        }
+      ],
+      "exitCriteria": [
+        "At least one rollback in a quarter was caused by rule semantics (a shadowing pattern, a wrong target), not syntax (assumed threshold).",
+        "More than one team holds publish rights, or SEO asks for a top-404 report and a pre-publish diff."
+      ]
     },
     {
-      "id": "l5-rule-engine", "level": 5, "title": "Multi-tenant rule engine", "mode": "replace",
-      "trigger": { "kind": "business", "headline": "40 tenant brands, pattern rules, per-tenant SLAs", "scenario": "The platform now hosts 40 brands. They need prefix and regex rules with precedence, isolation from each other's mistakes, and SLAs that survive a Region loss. A flat exact-match lookup is no longer the product." },
-      "requirements": [{ "label": "rules", "value": "~50M (40 tenants)" }, { "label": "redirects/mo", "value": "2B" }, { "label": "origin Regions", "value": "3" }, { "label": "miss %", "value": "~30 (guarded)" }],
-      "keyPoints": [
-        "Ordered matcher: exact hash (KVS at the edge, Bloom + DynamoDB in the Region) → prefix trie → compiled regex, with explicit precedence and conflict detection at publish time.",
-        "Tenant isolation: per-tenant rule sets, quotas and publish pipelines, so one brand's bad regex can't stall another's redirects.",
-        "Three Regions behind Route 53 latency routing and health checks. Global tables default to last-writer-wins, replicating “typically within a second or less”, so each tenant writes in one home Region; strong-consistency mode only for a tenant that needs zero data loss.",
-        "AI-era lens: deterministic rule compilers and shadow-replay verifiers are now cheap to build. The slow parts haven't moved: DNS cutover, SEO sign-off, cross-team ownership.",
-        "CloudFront request fees are still ~59% of this tier's ≈ $3,401/mo list total; the matcher is not where the money goes."
+      "id": "l5-governance",
+      "level": 5,
+      "title": "Governance: shadow replay and rule analytics",
+      "mode": "extend",
+      "trigger": {
+        "kind": "org",
+        "headline": "Many teams edit rules; SEO risk",
+        "scenario": "Merchandising, localization and campaign teams all publish rules. One shadowing pattern can redirect thousands of URLs wrongly, and the damage shows up weeks later as lost organic traffic. Nobody can say which of the thousands of rules still fire."
+      },
+      "requirements": [
+        {
+          "label": "teams publishing",
+          "value": "3+ (assumed)"
+        },
+        {
+          "label": "rule-hit logging",
+          "value": "all matches"
+        },
+        {
+          "label": "publish gate",
+          "value": "shadow replay"
+        },
+        {
+          "label": "rule owners",
+          "value": "every rule"
+        }
       ],
-      "decision": { "add": ["rules", "tenantcfg", "region2"], "change": ["dns", "db", "edgekv"], "remove": ["svc"], "defer": [{ "item": "strong-consistency global tables", "until": "a tenant contract requires zero data loss" }, { "item": "dedicated KVS per tenant", "until": "one tenant's hot set crowds the shared 5 MB store" }] },
-      "buildVsBuy": { "verdict": "build", "options": ["Build the ordered rule engine + tenancy on managed stores", "Bitly Enterprise (custom pricing)", "Cloudflare Bulk Redirects Enterprise (1,000,000 URL redirects)"], "rationale": "Precedence, conflict detection and per-tenant SLAs are the product now; own them. Buy the stores, the edge and DNS underneath." },
+      "keyPoints": [
+        "Shadow replay before publish: replay sampled real paths through the candidate ruleset and the live one, list every URL whose status or target changes, and block publish on any unexplained difference. Replay input comes from CloudFront standard logs to S3, which carry every request URI at no additional CloudFront charge [39]. Chains and loops are re-checked nightly against live targets.",
+        "Rule-hit analytics, three pipelines. (a) console.log(ruleId) goes to CloudWatch Logs, best-effort [48]. A CloudFront Function's lines always land in us-east-1 whatever the edge location; Lambda@Edge writes log streams in the Regions where it was invoked, in a log group named /aws/lambda/us-east-1.<function> [48], so tail hits must be read per Region. 4.2M matched requests is ~1.7 GB at $0.50/GB (the pricing page's example rate; per-Region rates are not checked), about $0.84 a month [52]. (b) Real-time logs with cf.logCustomData(ruleId) (800 B field) [31] to Kinesis: provisioned, one shard is $0.015 per shard-hour, about $10.95 a month, plus $0.014 per million 25 KB PUT units [42]; on-demand Standard charges $0.040 per stream-hour, a $29.20 a month floor before any data [42]; On-demand Advantage has no stream-hour fee but an account-level minimum charge for 25 MB/s ingested and 25 MB/s retrieved, and the page recommends it from about 10 MB/s of aggregate ingest [42], far above this workload. (c) Standard logs plus Athena, no rule-id field. Lines in (a) are logged only for matches the function or Lambda answers (demoted-pattern matches included); cached tail hits show up in standard logs only.",
+        "Choice, honestly: (a) plus standard logs and Athena. At this volume the stream floor of (b) dwarfs the data it moves, and sampling hides rare rules: a rule with 100 hits a month yields about 1 sampled hit at 1%. Take (b) when you need near-real-time alerting or request-level joins. Logging every match adds compute to a function that already shares 10 KB and a compute budget; load-test it.",
+        "Governance in the data model: owner per rule, SEO approval for permanent redirects, start and expiry enforced by the compiler, and the top 404s turned into rule proposals reviewed in the admin UI. 'No hits' is a reason to propose expiry, not proof the rule is dead.",
+        "AI-era lens: rule compilers, CSV or LLM-assisted mapping suggestions and replay verifiers are cheap to build now (days, not quarters; assumed). SEO sign-off, ownership and cutover timing are not. LLM-suggested targets go through the same compiler, health check and replay as human ones."
+      ],
+      "decision": {
+        "add": [
+          "logs",
+          "shadow"
+        ],
+        "change": [
+          "cdn",
+          "edgefn",
+          "compiler",
+          "lae",
+          "admin"
+        ],
+        "remove": [],
+        "defer": [
+          {
+            "item": "Auto-applying suggested rules",
+            "until": "reviewers accept at least 95% of 200 sampled proposals over two consecutive months (assumed threshold)"
+          },
+          {
+            "item": "Multiple source domains in one rule set",
+            "until": "a second domain onboards with its own owners and statuses"
+          },
+          {
+            "item": "Multi-Region replicas of the tail table",
+            "until": "an SLO requires tail lookups to survive loss of the table's Region, or far-Region tail p95 exceeds the latency budget"
+          }
+        ]
+      },
+      "buildVsBuy": {
+        "verdict": "build",
+        "options": [
+          "Build shadow replay on the compiler; function logs to CloudWatch Logs, standard logs to S3 + Athena (chosen)",
+          "Real-time logs to Kinesis (provisioned about $10.95 a month, on-demand Standard $29.20 stream-hour floor), Firehose, S3, Athena: sampled, request-level, near-real-time [42][43]",
+          "Standard logs to S3 + Athena only: no additional log charge [39] but no documented rule-id field [31]",
+          "Third-party SEO or redirect-monitoring tool (not evaluated)"
+        ],
+        "rationale": "The verifier reuses the compiler's matcher, so it is a thin build. The cheapest rule-level attribution is the function's own log line to CloudWatch Logs; the Kinesis pipelines are configuration of managed services, worth their fixed fee only for alerting or request-level joins."
+      },
       "costTierId": "l5",
-      "figures": [{ "visual": "stage-l5", "alt": "Ordered rule engine replaces the redirect service; tenant isolation and peer Regions added.", "interactive": "diff" }],
+      "figures": [
+        {
+          "visual": "stage-l5",
+          "alt": "Function and standard logs flow to analytics and a replay verifier; the compiler publishes only candidate rulesets that pass the shadow replay gate.",
+          "interactive": "diff"
+        }
+      ],
       "exitCriteria": []
     }
   ]

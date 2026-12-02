@@ -10,7 +10,7 @@ const { pdfUrl, title, canonicalUrl } = Astro.props;
 <section class="sp-print-notice" aria-label="Print notice">
   <div class="sp-print-card">
     <div class="sp-print-brand">sujeet.pro</div>
-    <h1 class="sp-print-title">{title}</h1>
+    <p class="sp-print-title" role="heading" aria-level="2">{title}</p>
     <p style="margin:0 0 10px;line-height:1.6;">
       This article contains interactive simulators and calculators that do not render accurately when printed
       from the browser.

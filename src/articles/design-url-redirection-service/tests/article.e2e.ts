@@ -57,7 +57,7 @@ function expectedDiff(level: number) {
     removed: [...before].filter((id) => !after.has(id)).sort(),
   };
 }
-const usd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
+const usd = (n: number) => (Math.abs(n) < 100 ? `$${n.toFixed(2)}` : `$${Math.round(n).toLocaleString('en-US')}`);
 const sorted = (a: (string | null)[]) => a.map(String).sort();
 
 async function attrs(scope: Locator, sel: string, attr: string) {

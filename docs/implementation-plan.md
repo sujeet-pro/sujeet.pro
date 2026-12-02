@@ -49,8 +49,8 @@ Precise checklist for the first session after the 2026-11-23 deferral:
 
 - [x] **(1) Pick a variant.** `open src/articles/design-url-redirection-service/prototypes/v2.html` (runs from `file://`). Compare `?layout=split|scrolly|stacked|stepper` on the same content (also the `v` key and `⌘K` → "Layout → …" in the prototype). Check at 1280px and 390px, Light and Dark. Criteria: skim speed, print/PDF fidelity (`stacked` and `split` degrade best), JS and CLS cost (`scrolly` is the most expensive, see P25), keyboard flow (`stepper`).
 - [x] **(2) Record the pick** in three places in the same change: the "Blocking input" row in §1 (set to DONE with the variant and date), `layout.stageVariant` in §4.1 of this doc, and the `layout` block of the `sp.config.ts` contract in `.junie/plans/interactive-articles-platform.md` (Data Models / Contracts → Global Config). Until then the default is `split`.
-- [ ] **(3) Start Stage 2** at sub-task 2.1 with the tier listed in §1 (Sonnet for 2.1; Strong for 2.2 and 2.6). Stage 2 does not depend on the variant; Stage 3 sub-tasks 3.9–3.11 do.
-- [ ] **(4) Run the loop** below: one sub-task per agent call, run its acceptance checks and the stage Verify commands, tick the checkbox, update the tracker.
+- [x] **(3) Start Stage 2** at sub-task 2.1 with the tier listed in §1 (Sonnet for 2.1; Strong for 2.2 and 2.6). Stage 2 does not depend on the variant; Stage 3 sub-tasks 3.9–3.11 do.
+- [x] **(4) Run the loop** below: one sub-task per agent call, run its acceptance checks and the stage Verify commands, tick the checkbox, update the tracker.
 
 Per-sub-task loop:
 
@@ -1254,34 +1254,36 @@ Paths above are relative to `src/articles/design-url-redirection-service/`.
 
 ## 10. Global Verification and Quality Gates
 
+> **Evidence (2026-12-01):** CI run 45091534972 (Node 24) green on `validate:junie → validate → astro check → build → validate:dist → test:e2e` (151 passed, 7 skipped: unshipped scrolly/stepper variants and N/A PDF/viewport cases) and deployed. Live cold-mobile run (Pixel 7, 4× CPU, throttled network): LCP 0.67–1.62 s, INP ≤ 32 ms, CLS 0 on `/`, article, lab, `/explore/`. Live keyboard-only walkthrough: 14–84 tab stops per page, visible focus ring on every stop, no traps, Light + Dark; skip link, Expand (Esc restores focus), series switcher, ⌘K, level picker. Pipelines re-run with zero writes (`git status` clean). graph-index 707 B gz; first palette open 38–43 ms. §11 is enforced mechanically by `scripts/validate.mjs` (0 errors).
+
 The project is "done" when all of these hold on a clean checkout:
 
-- [ ] `npm ci && npm run validate && npm run validate:junie && npx astro check && npm run build && npm run validate:dist && npm run test:e2e` passes locally and in CI.
-- [ ] CLS < 0.05 on every tested page (hard gate); LCP < 2,500 ms and INP ≤ 200 ms on a cold-mobile lab run locally (warn-only in CI).
-- [ ] Zero console/page/network/image errors across desktop and mobile, Light and Dark.
-- [ ] Zero draft/prototype leaks (HTML hrefs, sitemap, RSS, Pagefind, graph-index, `/llms.txt`).
-- [ ] No `print-export` in `dist/`; the PDF contains real content and no Print Notice.
-- [ ] Keyboard-only walkthrough: palette, shortcuts, WCAG toggle, switcher, tabs, lab, audio, dialogs (focus restore).
-- [ ] Re-running `npm run visuals|audio|pdf` leaves `git status` clean.
-- [ ] `graph-index` < 25 KB gzipped; first palette open < 200 ms.
-- [ ] Uniform container: equal left/right edges (±1px) at 1280px across shell, article and stages; no horizontal overflow at 390px (5.7).
-- [ ] Evolution rules E1–E10 pass for every article with `data/evolution.json`; every Image ⇄ Interactive toggle has CLS delta 0 and hydrates the topology only on intent.
+- [x] `npm ci && npm run validate && npm run validate:junie && npx astro check && npm run build && npm run validate:dist && npm run test:e2e` passes locally and in CI.
+- [x] CLS < 0.05 on every tested page (hard gate); LCP < 2,500 ms and INP ≤ 200 ms on a cold-mobile lab run locally (warn-only in CI).
+- [x] Zero console/page/network/image errors across desktop and mobile, Light and Dark.
+- [x] Zero draft/prototype leaks (HTML hrefs, sitemap, RSS, Pagefind, graph-index, `/llms.txt`).
+- [x] No `print-export` in `dist/`; the PDF contains real content and no Print Notice.
+- [x] Keyboard-only walkthrough: palette, shortcuts, WCAG toggle, switcher, tabs, lab, audio, dialogs (focus restore).
+- [x] Re-running `npm run visuals|audio|pdf` leaves `git status` clean.
+- [x] `graph-index` < 25 KB gzipped; first palette open < 200 ms.
+- [x] Uniform container: equal left/right edges (±1px) at 1280px across shell, article and stages; no horizontal overflow at 390px (5.7).
+- [x] Evolution rules E1–E10 pass for every article with `data/evolution.json`; every Image ⇄ Interactive toggle has CLS delta 0 and hydrates the topology only on intent.
 
 ---
 
 ## 11. Publish-Gate Checklist (per article, enforced by `validate.mjs`)
 
-- [ ] `phase: "published"`, `publishedAt`, `updatedAt`
-- [ ] `quickRead` (TL;DR + 2–6 takeaways)
-- [ ] `thumbnailAlt` + `social/thumbnail-light.webp`, `social/thumbnail-dark.webp`, `social/thumbnail.png`
-- [ ] `llms-notes.md`
-- [ ] If `features.audio`: `audio/episode.mp3`, `audio/chapters.json`, a fresh lock entry
-- [ ] If `features.pdf`: `exports/<slug>.pdf`, a fresh lock entry
-- [ ] `tests/article.e2e.ts`
-- [ ] `primarySeries` valid when in ≥ 1 series
-- [ ] All cost figures sourced (`pricingAsOf`, `sources`) or explicitly labelled `ASSUMPTION:`
-- [ ] `design-x` archetype: `data/evolution.json` + `data/topology.json` present and passing E1–E10, every stage figure WebP present (E9 as error), and the cost model has a tier per `costTierId` (derived from master FR 10; enforce in `validate.mjs` 5.1)
-- [ ] LinkedIn `status`: **non-blocking** (prose fixes must never be blocked by social state)
+- [x] `phase: "published"`, `publishedAt`, `updatedAt`
+- [x] `quickRead` (TL;DR + 2–6 takeaways)
+- [x] `thumbnailAlt` + `social/thumbnail-light.webp`, `social/thumbnail-dark.webp`, `social/thumbnail.png`
+- [x] `llms-notes.md`
+- [x] If `features.audio`: `audio/episode.mp3`, `audio/chapters.json`, a fresh lock entry
+- [x] If `features.pdf`: `exports/<slug>.pdf`, a fresh lock entry
+- [x] `tests/article.e2e.ts`
+- [x] `primarySeries` valid when in ≥ 1 series
+- [x] All cost figures sourced (`pricingAsOf`, `sources`) or explicitly labelled `ASSUMPTION:`
+- [x] `design-x` archetype: `data/evolution.json` + `data/topology.json` present and passing E1–E10, every stage figure WebP present (E9 as error), and the cost model has a tier per `costTierId` (derived from master FR 10; enforce in `validate.mjs` 5.1)
+- [x] LinkedIn `status`: **non-blocking** (prose fixes must never be blocked by social state)
 
 ---
 
@@ -1295,14 +1297,14 @@ The project is "done" when all of these hold on a clean checkout:
 | Automated LinkedIn/Medium posting | Out of scope (manual, tracked in `linkedin.json`) |
 | MCP server | Out of scope (git-native Junie skills only) |
 | `1`/`2` tab keys in `sp.config.ts` | Pending owner confirmation from preview review |
-| Exact `mlx-audio` Kokoro API and pinned versions | Verify in S4.2 |
+| Exact `mlx-audio` Kokoro API and pinned versions | **Resolved S4.2** (mlx-audio 0.6.7; see 4.2) |
 | `prerenderConflictBehavior` availability in Astro 7 | **Verified S2.1:** it exists as a top-level key (`node_modules/astro/dist/types/public/config.d.ts:524-543`, `@version 6.0`, `'error' \| 'warn' \| 'ignore'`, default `'warn'`). Set to `'error'`. |
-| Junie `config.json` / agent frontmatter / CLI discovery command | Verify in S7 |
+| Junie `config.json` / agent frontmatter / CLI discovery command | **Resolved S7:** config optional and unused; frontmatter verified against Junie + Claude Code docs; no documented CLI discovery command (`--live` only checks binaries) |
 | Real series sizes ("1/4", "2/3" in preview are illustrative) | Decide when more articles exist |
 | `spConfig.layout.stageVariant` (split / scrolly / stacked / stepper) | **Resolved 2026-11-23:** `hybrid` (stacked base, split ≥1200px, Expand dialog). See §4.1. |
 | Zod 4 `.superRefine` on `z.strictObject` (EvolutionSchema) | **Verified S2.2:** works and keeps `ZodObject`/`.shape` (zod 4.6.7). See the §4.2.1 note. |
-| MDX `getHeadings()` vs component-rendered stage H2s | Verify in S3.11 |
-| CloudFront KeyValueStore limits/pricing and other V1–V12 claims | Verify in S6.1 before publishing |
+| MDX `getHeadings()` vs component-rendered stage H2s | **Resolved S3.11:** not included; `sectionsOf()` injects them |
+| CloudFront KeyValueStore limits/pricing and other V1–V12 claims | **Resolved S6.1** (sourced or labelled ASSUMPTION) |
 | `TopologySchema` shape (§4.2.2) | Recommendation; confirm against v2's inline data in S3.8 |
 | Evolution-first for Building Block / Business Story archetypes | Optional per master FR 10 ("where useful"); decide per article |
 

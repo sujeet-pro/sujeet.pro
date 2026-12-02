@@ -101,7 +101,7 @@ test.describe('command palette', () => {
     expect(structural(before).length).toBeGreaterThan(0);
     expect(structural(after)).toEqual(structural(before)); // text, order and position (no jump)
     expect(after.rows.filter((r) => r.group === 'Full-Text Matches').length).toBeGreaterThan(0);
-    expect(after.rows.some((r) => r.group === 'Sections' && /^L3 · Bloom/.test(r.text))).toBe(true);
+    expect(after.rows.some((r) => r.group === 'Sections' && /^L4 · .*Bloom/.test(r.text))).toBe(true);
   });
 
   test('#6 ">" opens Commands only; "dark" selects Theme → Dark first', async ({ page }) => {

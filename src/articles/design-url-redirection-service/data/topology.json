@@ -1,60 +1,341 @@
 {
-  "viewBox": [0, 0, 960, 540],
+  "viewBox": [
+    0,
+    0,
+    960,
+    540
+  ],
   "nodes": [
-    { "id": "client", "label": "Client", "awsLabel": "Browser / Bot", "kind": "client", "x": 16, "y": 236,
-      "failure": { "blastRadius": ["No traffic to serve.", "At 10× latency: client retries add load at the edge."] } },
-    { "id": "dns", "label": "Anycast DNS", "awsLabel": "Route 53", "kind": "dns", "x": 178, "y": 236,
-      "failure": { "blastRadius": ["New sessions cannot resolve; cached answers keep working until their TTL expires.", "At 10× latency: slower first connection; warm connections unaffected."], "fallback": "Resolver caches ride out short outages; from L5, health checks steer traffic away from a failed Region." } },
-    { "id": "cdn", "label": "Edge CDN", "awsLabel": "CloudFront", "kind": "edge", "x": 340, "y": 236,
-      "failure": { "blastRadius": ["A POP outage shifts viewers to other edge locations.", "At 10× latency: every redirect slows; nothing behind the CDN can hide it."], "fallback": "Other edge locations absorb the traffic." } },
-    { "id": "cfg", "label": "Static Redirect Map", "awsLabel": "S3 redirect objects", "kind": "config", "x": 502, "y": 112,
-      "failure": { "blastRadius": ["A missing object returns 404 for that one link.", "A bad IaC apply can delete or repoint many objects at once; review the plan diff."], "fallback": "Re-apply the last good redirects file from the repo." } },
-    { "id": "edgekv", "label": "Edge KV Store", "awsLabel": "CF Function + KVS", "kind": "cache", "x": 340, "y": 112,
-      "failure": { "blastRadius": ["A key absent from the store falls through to the origin.", "Updates reach edges in “a few seconds” (AWS launch blog, no SLA); readers can briefly see the old target."], "fallback": "The origin answers the miss." } },
-    { "id": "svc", "label": "Redirect Service", "awsLabel": "ECS Fargate", "kind": "compute", "x": 502, "y": 236,
-      "failure": { "blastRadius": ["Edge hits keep serving; misses and admin publishes fail.", "At 10× latency: only misses slow down."], "fallback": "The edge store serves every key it holds." } },
-    { "id": "hashmap", "label": "In-Memory Map", "awsLabel": "Process HashMap", "kind": "cache", "x": 664, "y": 236,
-      "failure": { "blastRadius": ["A restarted task answers from the DB until its map reloads.", "At 10× latency: reload contention stalls lookups."], "fallback": "Read-through to the DB of record." } },
-    { "id": "db", "label": "DB of Record", "awsLabel": "DynamoDB", "kind": "store", "x": 816, "y": 236,
-      "failure": { "blastRadius": ["Writes stop; edge-served and cached redirects keep working.", "At 10× latency: misses slow down; throttling surfaces as 5xx on misses only."], "fallback": "Edge hot set plus negatively cached 404s." } },
-    { "id": "admin", "label": "Admin UI", "awsLabel": "Admin UI + API", "kind": "client", "x": 816, "y": 352,
-      "failure": { "blastRadius": ["No new edits; existing redirects keep serving.", "At 10× latency: publishes lag; redirects unaffected."] } },
-    { "id": "bloom", "label": "Bloom Filter Guard", "awsLabel": "In-process Bloom", "kind": "cache", "x": 664, "y": 112,
-      "failure": { "blastRadius": ["Fails open: while the filter is missing or reloading, every miss goes to DynamoDB; valid links never drop.", "A filter that misses a new slug would 404 it, so every write is also added to each task's filter."], "fallback": "Fail open: query DynamoDB directly." } },
-    { "id": "firehose", "label": "Click Stream", "awsLabel": "RT logs → Firehose", "kind": "queue", "x": 340, "y": 456,
-      "failure": { "blastRadius": ["Click events buffer or drop; redirects are unaffected.", "At 10× latency: dashboards lag; redirects unaffected."] } },
-    { "id": "s3", "label": "Object Store", "awsLabel": "Amazon S3", "kind": "store", "x": 502, "y": 456,
-      "failure": { "blastRadius": ["Analytics only; no redirect impact.", "At 10× latency: delivery backs up upstream."] } },
-    { "id": "athena", "label": "Query Engine", "awsLabel": "Amazon Athena", "kind": "analytics", "x": 664, "y": 456,
-      "failure": { "blastRadius": ["Dashboards go stale; redirects unaffected.", "At 10× latency: slow scans delay reports."] } },
-    { "id": "rules", "label": "Rule Engine", "awsLabel": "Ordered Matcher", "kind": "compute", "x": 502, "y": 236,
-      "failure": { "blastRadius": ["Prefix and regex tiers stop matching; the edge hot set keeps serving exact links.", "At 10× latency: regex-heavy tenants slow first."], "fallback": "Exact-match tier from the last good compiled ruleset." } },
-    { "id": "tenantcfg", "label": "Tenant Isolation", "awsLabel": "Per-Tenant Config", "kind": "config", "x": 502, "y": 352,
-      "failure": { "blastRadius": ["One tenant's publishes stall; other tenants unaffected.", "At 10× latency: that tenant's rule changes lag."] } },
-    { "id": "region2", "label": "Peer Regions", "awsLabel": "Global Table Replica", "kind": "store", "x": 816, "y": 112,
-      "failure": { "blastRadius": ["Health checks drain the failed Region; peers serve its traffic.", "Replication is async, “typically within a second or less” (AWS); last writer wins on conflicts."], "fallback": "Route 53 latency routing to healthy Regions." } }
+    {
+      "id": "client",
+      "label": "Client",
+      "awsLabel": "Browser / Bot",
+      "kind": "client",
+      "x": 16,
+      "y": 236,
+      "failure": {
+        "blastRadius": [
+          "No traffic to serve.",
+          "At 10x latency: client retries add load at the edge."
+        ]
+      }
+    },
+    {
+      "id": "dns",
+      "label": "Anycast DNS",
+      "awsLabel": "Route 53",
+      "kind": "dns",
+      "x": 178,
+      "y": 236,
+      "failure": {
+        "blastRadius": [
+          "New sessions cannot resolve; cached answers keep working until their TTL expires.",
+          "At 10x latency: slower first connection; warm connections are unaffected."
+        ],
+        "fallback": "Resolver caches ride out short outages."
+      }
+    },
+    {
+      "id": "cdn",
+      "label": "Edge CDN",
+      "awsLabel": "CloudFront",
+      "kind": "edge",
+      "x": 340,
+      "y": 236,
+      "failure": {
+        "blastRadius": [
+          "A POP outage shifts viewers to other edge locations.",
+          "At 10x latency: every request slows; nothing behind the CDN can hide it."
+        ],
+        "fallback": "Other edge locations absorb the traffic."
+      }
+    },
+    {
+      "id": "ssr",
+      "label": "SSR Origin",
+      "awsLabel": "SSR app (ECS / Lambda)",
+      "kind": "compute",
+      "x": 664,
+      "y": 236,
+      "failure": {
+        "blastRadius": [
+          "Pages stop rendering. Redirects answered at the edge, or from cache, keep working; from L0 to L1 the redirect map is inside this node and fails with it.",
+          "At 10x latency: every page miss slows, and redirect checks that still run here slow with it."
+        ],
+        "fallback": "From L2, edge-answered redirects and 410s survive an origin outage."
+      }
+    },
+    {
+      "id": "mw",
+      "label": "Redirect Map in Middleware",
+      "awsLabel": "SSR middleware map",
+      "kind": "config",
+      "x": 816,
+      "y": 236,
+      "failure": {
+        "blastRadius": [
+          "A bad map or failed load: the middleware serves the last good map; if none is loaded, retired URLs fall through to the framework's own 404.",
+          "At 10x latency: every request that reaches the origin waits, because the lookup runs before page routing."
+        ],
+        "fallback": "Keep the previous good snapshot in memory."
+      }
+    },
+    {
+      "id": "edgefn",
+      "label": "Edge Rule Evaluator",
+      "awsLabel": "CF Function + KVS",
+      "kind": "edge",
+      "x": 340,
+      "y": 16,
+      "failure": {
+        "blastRadius": [
+          "A store or function fault your code catches: the function returns the request unchanged and SSR answers with its own 404 for retired URLs. Live pages keep serving. A platform-level fault (a function over its compute limit) is not caught by your code and is likely a CloudFront 5xx (assumed).",
+          "At 10x latency: runs on every request, cache hits included, so every page view slows.",
+          "AWS does not publish the function's time limit in ms (compute utilization only) or store propagation time; test both."
+        ],
+        "fallback": "Fail open to the origin; the S3 snapshot rebuilds the store."
+      }
+    },
+    {
+      "id": "rulesdb",
+      "label": "Rules Database",
+      "awsLabel": "DynamoDB",
+      "kind": "store",
+      "x": 502,
+      "y": 456,
+      "failure": {
+        "blastRadius": [
+          "Authoring and publishing stop. Serving is unaffected: it runs from the snapshot, the edge store and, from L4, the compiler-written serving table and cached tail responses.",
+          "The authoring table never serves requests; at L4 cache-miss lookups read the serving table, not this one."
+        ],
+        "fallback": "Serve the last published snapshot and edge store."
+      }
+    },
+    {
+      "id": "admin",
+      "label": "Admin UI / CSV Import",
+      "awsLabel": "Admin UI + API",
+      "kind": "client",
+      "x": 340,
+      "y": 456,
+      "failure": {
+        "blastRadius": [
+          "No new edits; existing redirects keep serving.",
+          "At 10x latency: publishes lag; redirects are unaffected."
+        ]
+      }
+    },
+    {
+      "id": "compiler",
+      "label": "Rule Compiler / Validator",
+      "awsLabel": "Compiler job",
+      "kind": "compute",
+      "x": 502,
+      "y": 352,
+      "failure": {
+        "blastRadius": [
+          "No publishes. The last good snapshot and edge store keep serving.",
+          "A compiler bug can publish a wrong ruleset: a gate (and, from L5, shadow replay) exists to stop that."
+        ],
+        "fallback": "Roll back to the previous snapshot version."
+      }
+    },
+    {
+      "id": "snapshot",
+      "label": "Versioned Snapshot",
+      "awsLabel": "S3 snapshot",
+      "kind": "store",
+      "x": 664,
+      "y": 352,
+      "failure": {
+        "blastRadius": [
+          "Middleware keeps its in-memory copy (L1); from L2 the snapshot is only a rollback and rebuild source.",
+          "From L4 it also holds the versioned Bloom filter and demoted patterns (one artifact) and its small version object; a warm function keeps the artifact it loaded, a new instance cannot load one until the bucket is back."
+        ],
+        "fallback": "Keep the last loaded copy."
+      }
+    },
+    {
+      "id": "lae",
+      "label": "Tail Resolver + Bloom Filter",
+      "awsLabel": "Lambda@Edge + Bloom",
+      "kind": "compute",
+      "x": 502,
+      "y": 16,
+      "failure": {
+        "blastRadius": [
+          "Platform faults (LambdaExecutionError, LambdaLimitExceeded throttling, timeouts) and an uncaught init-time filter-load failure surface as a CloudFront 5xx for every request that reaches the trigger. Code can only fail open on errors it catches: a caught DynamoDB error or a caught filter-load failure passes the request to SSR, so tail and legacy URLs get SSR's own 404 until the artifact loads.",
+          "Blast radius is the cache misses on the tail behaviours (for example /p/* and /pdp/*), where /p/* keys on all query strings and /pdp/* on the site's normal cache key. The trigger is never attached to the default behaviour: pages outside the tail behaviours never depend on it, but live PDP cache misses on /pdp/* do (a platform fault is a 5xx there, and each miss pays the resolver's extra ~2 ms plus cold starts). Crawler bursts hit this Region's Lambda@Edge concurrency (1,000 default, shared with every other function in the Region).",
+          "At 10x latency: every cache miss on those behaviours slows; cache hits are unaffected.",
+          "Resolver order: exact tail key (Bloom filter, then the serving table), then demoted patterns held in memory, then pass through. A stale artifact says 'no exact tail key' and lacks demoted patterns published after it loaded; the hot set covers new retirements until it reloads."
+        ],
+        "fallback": "Catch DynamoDB and filter-load errors (including at init) and pass the request to SSR; alarm on Lambda@Edge execution and throttle errors in the logs."
+      }
+    },
+    {
+      "id": "logs",
+      "label": "Hit Logs and Analytics",
+      "awsLabel": "CW Logs + S3 > Athena",
+      "kind": "analytics",
+      "x": 16,
+      "y": 352,
+      "failure": {
+        "blastRadius": [
+          "Rule-hit data and replay samples stop (best-effort delivery); redirects are unaffected.",
+          "At 10x latency: reports and proposals go stale."
+        ]
+      }
+    },
+    {
+      "id": "shadow",
+      "label": "Shadow Replay Verifier",
+      "awsLabel": "Replay verifier (CI job)",
+      "kind": "analytics",
+      "x": 340,
+      "y": 352,
+      "failure": {
+        "blastRadius": [
+          "Publishes are blocked while the gate is down, or run without it if someone bypasses it; serving is unaffected.",
+          "At 10x latency: publishes wait."
+        ],
+        "fallback": "Manual approval with the rule diff."
+      }
+    },
+    {
+      "id": "tailtbl",
+      "label": "Tail Serving Table",
+      "awsLabel": "DynamoDB serving table",
+      "kind": "store",
+      "x": 664,
+      "y": 16,
+      "failure": {
+        "blastRadius": [
+          "Exact tail lookups fail: the Lambda@Edge function still tries the demoted patterns it holds in memory, then passes the request to SSR, which returns its own 404 for retired tail keys. Hot-set rules, demoted patterns, cached tail answers and live pages keep working.",
+          "At 10x latency: the ~8% of misses that read it slow down, more so from far Regions reading cross-Region."
+        ],
+        "fallback": "Pass through to SSR on read errors; the compiler can rebuild the table from the authoring rules."
+      }
+    }
   ],
   "edges": [
-    { "from": "client", "to": "dns", "kind": "request", "label": "resolve" },
-    { "from": "dns", "to": "cdn", "kind": "request", "label": "route" },
-    { "from": "cdn", "to": "cfg", "kind": "request", "label": "origin 301" },
-    { "from": "cdn", "to": "edgekv", "kind": "request", "label": "kvs.get" },
-    { "from": "cdn", "to": "svc", "kind": "request", "label": "miss" },
-    { "from": "svc", "to": "hashmap", "kind": "request", "label": "lookup" },
-    { "from": "hashmap", "to": "db", "kind": "request", "label": "reload" },
-    { "from": "svc", "to": "db", "kind": "fallback", "label": "read-through" },
-    { "from": "admin", "to": "db", "kind": "write", "label": "writes" },
-    { "from": "svc", "to": "edgekv", "kind": "write", "label": "UpdateKeys" },
-    { "from": "svc", "to": "bloom", "kind": "request", "label": "might exist?" },
-    { "from": "bloom", "to": "db", "kind": "request", "label": "GetItem" },
-    { "from": "cdn", "to": "firehose", "kind": "async", "label": "click logs" },
-    { "from": "firehose", "to": "s3", "kind": "async", "label": "batch" },
-    { "from": "s3", "to": "athena", "kind": "request", "label": "query" },
-    { "from": "cdn", "to": "rules", "kind": "request", "label": "miss" },
-    { "from": "rules", "to": "bloom", "kind": "request", "label": "exact tier" },
-    { "from": "rules", "to": "db", "kind": "fallback", "label": "fail open" },
-    { "from": "rules", "to": "edgekv", "kind": "write", "label": "UpdateKeys" },
-    { "from": "tenantcfg", "to": "rules", "kind": "request", "label": "tenant rules" },
-    { "from": "region2", "to": "db", "kind": "async", "label": "replicate" }
+    {
+      "from": "client",
+      "to": "dns",
+      "kind": "request",
+      "label": "resolve"
+    },
+    {
+      "from": "dns",
+      "to": "cdn",
+      "kind": "request",
+      "label": "route"
+    },
+    {
+      "from": "cdn",
+      "to": "ssr",
+      "kind": "request",
+      "label": "forward"
+    },
+    {
+      "from": "ssr",
+      "to": "mw",
+      "kind": "request",
+      "label": "before routing"
+    },
+    {
+      "from": "admin",
+      "to": "rulesdb",
+      "kind": "write",
+      "label": "edit / CSV"
+    },
+    {
+      "from": "rulesdb",
+      "to": "compiler",
+      "kind": "request",
+      "label": "rules"
+    },
+    {
+      "from": "compiler",
+      "to": "snapshot",
+      "kind": "write",
+      "label": "snapshot"
+    },
+    {
+      "from": "snapshot",
+      "to": "mw",
+      "kind": "async",
+      "label": "hot-reload"
+    },
+    {
+      "from": "cdn",
+      "to": "edgefn",
+      "kind": "request",
+      "label": "viewer req"
+    },
+    {
+      "from": "compiler",
+      "to": "edgefn",
+      "kind": "write",
+      "label": "UpdateKeys"
+    },
+    {
+      "from": "edgefn",
+      "to": "ssr",
+      "kind": "fallback",
+      "label": "pass through"
+    },
+    {
+      "from": "cdn",
+      "to": "lae",
+      "kind": "request",
+      "label": "miss"
+    },
+    {
+      "from": "lae",
+      "to": "ssr",
+      "kind": "request",
+      "label": "no match"
+    },
+    {
+      "from": "cdn",
+      "to": "logs",
+      "kind": "async",
+      "label": "access + hit logs"
+    },
+    {
+      "from": "logs",
+      "to": "shadow",
+      "kind": "async",
+      "label": "sampled paths"
+    },
+    {
+      "from": "shadow",
+      "to": "compiler",
+      "kind": "request",
+      "label": "publish gate"
+    },
+    {
+      "from": "logs",
+      "to": "admin",
+      "kind": "async",
+      "label": "404 proposals"
+    },
+    {
+      "from": "compiler",
+      "to": "tailtbl",
+      "kind": "write"
+    },
+    {
+      "from": "lae",
+      "to": "tailtbl",
+      "kind": "request",
+      "label": "GetItem"
+    },
+    {
+      "from": "snapshot",
+      "to": "lae",
+      "kind": "async",
+      "label": "filter"
+    }
   ]
 }
