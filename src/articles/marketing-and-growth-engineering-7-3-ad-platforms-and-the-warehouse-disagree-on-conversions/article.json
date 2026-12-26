@@ -1,0 +1,27 @@
+{
+  "slug": "marketing-and-growth-engineering-7-3-ad-platforms-and-the-warehouse-disagree-on-conversions",
+  "archetype": "business-story",
+  "title": "Ad platforms and the warehouse disagree on conversions",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Ad platforms and the warehouse disagree on conversions. It frames UTMs, click IDs, server-side conversion APIs, dedup between browser and server events as a decision for Northloom and proposes a lab about Event dedup visualizer.",
+  "phase": "idea",
+  "primarySeries": "marketing-and-growth-engineering",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Ad platforms and the warehouse disagree on conversions",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Ad platforms and the warehouse disagree on conversions. It frames UTMs, click IDs, server-side conversion APIs, dedup between browser and server events as a decision for Northloom and proposes a lab about Event dedup visualizer."
+    }
+  ]
+}

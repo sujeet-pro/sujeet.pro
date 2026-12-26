@@ -1,0 +1,27 @@
+{
+  "slug": "identity-privacy-and-pii-8-1-the-same-shopper-is-four-people-in-our-data",
+  "archetype": "standard",
+  "title": "The same shopper is four people in our data",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for The same shopper is four people in our data. It frames Anonymous IDs, login merge, cart and wishlist merge, cross-device, deterministic vs probabilistic identity graphs as a decision for Northloom and proposes a lab about Identity graph that merges as events arrive.",
+  "phase": "idea",
+  "primarySeries": "identity-privacy-and-pii",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "The same shopper is four people in our data",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for The same shopper is four people in our data. It frames Anonymous IDs, login merge, cart and wishlist merge, cross-device, deterministic vs probabilistic identity graphs as a decision for Northloom and proposes a lab about Identity graph that merges as events arrive."
+    }
+  ]
+}

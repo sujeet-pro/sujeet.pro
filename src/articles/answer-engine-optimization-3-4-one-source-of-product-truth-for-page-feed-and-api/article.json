@@ -1,0 +1,27 @@
+{
+  "slug": "answer-engine-optimization-3-4-one-source-of-product-truth-for-page-feed-and-api",
+  "archetype": "standard",
+  "title": "One source of product truth for page, feed, and API",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for One source of product truth for page, feed, and API. It frames Deep schema.org, product feeds to AI shopping surfaces, drift detection as a decision for Northloom and proposes a lab about Page vs feed vs API diff checker.",
+  "phase": "idea",
+  "primarySeries": "answer-engine-optimization",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "One source of product truth for page, feed, and API",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for One source of product truth for page, feed, and API. It frames Deep schema.org, product feeds to AI shopping surfaces, drift detection as a decision for Northloom and proposes a lab about Page vs feed vs API diff checker."
+    }
+  ]
+}

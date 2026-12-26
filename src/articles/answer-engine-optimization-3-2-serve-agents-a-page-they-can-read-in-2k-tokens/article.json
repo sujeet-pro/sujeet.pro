@@ -1,0 +1,27 @@
+{
+  "slug": "answer-engine-optimization-3-2-serve-agents-a-page-they-can-read-in-2k-tokens",
+  "archetype": "standard",
+  "title": "Serve agents a page they can read in 2k tokens",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Serve agents a page they can read in 2k tokens. It frames Semantic HTML or markdown representation, content negotiation, same facts in a different form so it is not cloaking as a decision for Northloom and proposes a lab about Human view vs agent view with token counts.",
+  "phase": "idea",
+  "primarySeries": "answer-engine-optimization",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Serve agents a page they can read in 2k tokens",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Serve agents a page they can read in 2k tokens. It frames Semantic HTML or markdown representation, content negotiation, same facts in a different form so it is not cloaking as a decision for Northloom and proposes a lab about Human view vs agent view with token counts."
+    }
+  ]
+}

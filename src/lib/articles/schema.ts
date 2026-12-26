@@ -33,6 +33,7 @@ export const ArticleManifestBaseSchema = z.strictObject({
   subtitle: z.string().min(1),
   summary: z.string().min(1),
   phase: z.enum(['idea', 'discussing', 'prototyping', 'building', 'review', 'published']).default('idea'),
+  contentStatus: z.enum(['outline', 'developed']).default('outline'),
   // status is derived: phase === 'published' ? 'published' : 'draft'
   primarySeries: Slug.optional(), // validated against series.json memberships (cross-file check in registry + validate.mjs)
   tags: z.array(z.string().min(1)).default([]),
@@ -147,7 +148,15 @@ export const LinkedInMetadataSchema = z.strictObject({ // social/linkedin.json
 });
 
 export const DraftsIndexSchema = z.strictObject({ // dist/drafts-index.json
-  drafts: z.array(z.strictObject({ slug: z.string(), title: z.string(), archetype: z.string(), phase: z.string(), url: z.string() })),
+  drafts: z.array(z.strictObject({
+    slug: Slug,
+    title: z.string(),
+    archetype: z.string(),
+    phase: z.string(),
+    contentStatus: z.enum(['outline', 'developed']),
+    url: z.string(),
+    series: z.array(z.strictObject({ slug: Slug, title: z.string() })),
+  })),
   prototypes: z.array(z.strictObject({ slug: z.string(), version: z.number().int().positive(), latest: z.boolean(), url: z.string() })),
 });
 

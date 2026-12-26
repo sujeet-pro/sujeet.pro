@@ -1,0 +1,403 @@
+import ClockLab from '../components/ClockLab.tsx';
+
+## Core argument
+
+No global wall clock exists in a distributed system. Commodity quartz oscillators drift, network round-trips are unbounded and asymmetric, and NTP adjustments, leap seconds, or VM live-migrations can step wall clocks backward. Treating local `CLOCK_REALTIME` or `Date.now()` reads as a global timeline corrupts last-write-wins merges, breaks duration timeouts, mints duplicate IDs, and lets stale lease holders overwrite live state.
+
+The design rule is simple: **pick the weakest clock primitive that guarantees the invariant your application actually enforces.**
+
+| Approach | Space / event | Detects concurrency (`‖`) | Wall-clock bound | Primary use |
+| :--- | :--- | :--- | :--- | :--- |
+| **Physical only** (NTP / PTP) | `O(1)` | No | Yes (unbounded or tight HW bound) | Logs, metrics, TLS/token validity, TTL display |
+| **Lamport clock** | `O(1)` | No | No | Causal chain ordering, totally ordered logs via tiebreak |
+| **Vector clock** | `O(N)` | **Yes** | No | Multi-master conflict detection, CRDTs, sibling merges |
+| **Hybrid Logical Clock (HLC)** | `O(1)` | Partial (outside `ε`) | Yes (bounded `ε`) | Distributed DB transactions (CockroachDB, YugabyteDB) |
+| **Bounded interval** (TrueTime / ClockBound) | `O(1)` interval | No | Yes (guaranteed `[earliest, latest]`) | External consistency via commit-wait (Spanner) |
+
+**Decision for Northloom (primary outcome lever: `Risk`):**
+
+- **Durations, timeouts, rate limiters:** `CLOCK_MONOTONIC` (or `CLOCK_BOOTTIME` where hosts suspend) exclusively—never wall time.
+- **Order & inventory mutations:** single-primary PostgreSQL monotonic sequence numbers and optimistic `version` columns for conditional updates—never wall-clock `updated_at` last-write-wins.
+- **Distributed leases & worker ownership:** monotonic **fencing tokens** validated at the storage layer so GC pauses and clock jumps cannot allow stale leaders to commit writes.
+- **Cross-region event streams & primary keys:** **UUIDv7** (RFC 9562) for time-sortable entity IDs; reserve **HLC** for multi-region SQL MVCC layers and **vector/version clocks** only for bounded replica sets where concurrent sibling reconciliation is required.
+- **External consistency (`2ε` commit-wait):** deferred until global real-time linearizability across continents is a hard requirement that justifies hardware/cloud time bounds plus write-latency overhead.
+
+## Physical clocks and synchronization
+
+### Quartz drift and oscillator physics
+
+Every host tracks time by counting ticks from a quartz crystal oscillator. Commodity server crystals commonly exhibit **10–100 ppm** (parts per million) frequency tolerance (`ASSUMPTION:` typical range):
+
+```text
+100 ppm × 86,400 s/day = 8.64 seconds/day of drift
+Two nodes drifting 50 ppm in opposite directions: 100 ppm relative = 8.64 s/day divergence
+```
+
+[RFC 5905](https://datatracker.ietf.org/doc/html/rfc5905) uses a 100 ppm frequency difference to illustrate apparent negative round-trip delays between unsynchronized hosts (`−6.4 ms` over a `64 s` interval) and defines two key NTPv4 constants:
+
+- **`PHI = 15e-6` (15 ppm):** default frequency tolerance for a disciplined system clock used to grow dispersion estimates between sync polls.
+- **`MAXFREQ = 500e-6` (500 ppm):** maximum frequency skew NTP accepts before treating the oscillator as defective.
+
+Drift shifts over time from manufacturing variance, ambient temperature changes (32.768 kHz tuning-fork crystals follow a parabolic temperature curve; AT-cut MHz oscillators typical in servers follow a cubic curve), and crystal aging.
+
+### NTP (RFC 5905): offset math, step vs slew, and asymmetry
+
+[NTPv4 (RFC 5905)](https://datatracker.ietf.org/doc/html/rfc5905) synchronizes clocks over UDP in a **stratum** hierarchy (stratum 0 = atomic/GPS reference; stratum 1 = directly attached; each hop down adds uncertainty) using a four-timestamp exchange:
+
+```text
+Client sends at T1  →  Server receives at T2, replies at T3  →  Client receives at T4
+
+Round-trip delay:  δ = (T4 − T1) − (T3 − T2)
+Clock offset:      θ = ((T2 − T1) + (T3 − T4)) / 2
+```
+
+NTP assumes the forward and reverse paths take identical time (`δ / 2`). Asymmetric routing across BGP links, congested queues, or MPLS overlays introduces a **systematic error equal to half the path asymmetry**—no amount of extra polling cancels it.
+
+| Deployment | Typical accuracy | Dominant error source |
+| :--- | :--- | :--- |
+| LAN with dedicated stratum 1/2 | `0.1–1 ms` (`ASSUMPTION:` typical range) | OS scheduling jitter, NIC queuing |
+| Internet, stratum 2 peers | `10–50 ms` (`ASSUMPTION:` typical range) | Asymmetric routing, WAN jitter |
+| Internet, public pool | `50–100 ms` (`ASSUMPTION:` typical range) | Server load, heterogeneous paths |
+
+**Slew vs step (`STEPT` and `PANICT`):**
+
+- **Slew (gradual rate adjustment):** adjusts oscillator frequency slightly so the clock catches up without jumping backward or skipping timestamps. Slow to recover from large offsets.
+- **Step (discontinuous jump):** sets the clock directly to the target time—**can jump backward**. Per [RFC 5905](https://datatracker.ietf.org/doc/html/rfc5905), the default step threshold is **`STEPT = 0.128 s` (128 ms)** and the panic threshold is **`PANICT = 1000 s`**, above which the daemon exits with a diagnostic rather than silently warping the host clock.
+
+### Leap seconds and smearing
+
+UTC tracks solar time (`UT1`) alongside International Atomic Time (`TAI`). Historically, occasional **leap seconds** insert (or theoretically delete) a second (`23:59:60`) to keep `|UT1 − UTC| < 0.9 s`. Under [BIPM CGPM 2022 Resolution 4](https://www.bipm.org/en/cgpm-2022/resolution-4), the maximum tolerated difference `(UT1 − UTC)` will be increased **in, or before, 2035**, effectively pausing future leap-second insertions while standards bodies agree on a replacement.
+
+Until then, existing daemons handle leap seconds in two incompatible ways:
+
+- **Step / repeat (`23:59:59` twice):** `CLOCK_REALTIME` repeats a second or steps backward by `1,000 ms`, breaking naive duration math (`t2 - t1 < 0`).
+- **Smearing:** distributes the extra second smoothly across a window by slowing the clock slightly. [Google's Time Smear](https://developers.google.com/time/smear) recommends a **24-hour linear smear** (noon to noon UTC, **~11.6 ppm** frequency slowdown) so clocks never step backward.
+- **Mixing smear and non-smear sources breaks hosts:** during the 24-hour window, a smeared clock diverges from true UTC by up to **500 ms**. Never mix smeared NTP servers with unsmeared peers in the same `chrony` ([FAQ](https://chrony-project.org/faq.html): `leapsecmode` / `smoothtime`) or `ntpd` pool.
+
+### PTP (IEEE 1588) and AWS Time Sync Service
+
+[IEEE 1588 Precision Time Protocol (PTP)](https://standards.ieee.org/ieee/1588/6825/) eliminates OS scheduling jitter by timestamping packets directly inside NIC hardware and accounting for switch residence time via PTP-aware boundary/transparent clocks, reaching **sub-microsecond** LAN accuracy. It carries real CapEx and topology requirements and is standard where regulators or physics mandate it (high-frequency trading, telecom fronthaul).
+
+On AWS, the [Amazon Time Sync Service](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html) provides two interfaces:
+
+- **Link-local NTP (`169.254.169.123` / `fd00:ec2::123`):** satellite-disciplined reference fleet, default on Amazon AMIs, **smeared** during leap seconds.
+- **EC2 Nitro Precision Hardware Clock (PHC, `/dev/ptp0`):** launched [November 2023](https://aws.amazon.com/blogs/compute/its-about-time-microsecond-accurate-clocks-on-amazon-ec2-instances/) (setup in the [EC2 Time Sync configuration guide](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configure-ec2-ntp.html)), exposing microsecond-level accuracy over ENA driver `>= 2.10.0`. Unlike NTP, **PHC does not smear leap seconds**. Because Linux PHC devices do not pass error bounds directly into `chronyd`, compute the true bound from `chronyc tracking` (taking `abs(SYSTEM_TIME)` because `chrony` reports a signed offset) plus the sysfs PHC bound:
+
+```text
+CLOCK_ERROR_BOUND = abs(SYSTEM_TIME) + (0.5 * ROOT_DELAY) + ROOT_DISPERSION + PHC_ERROR_BOUND
+# PHC_ERROR_BOUND read from: /sys/devices/pci0000:00/0000:00:05.0/phc_error_bound
+```
+
+The open-source [`ClockBound`](https://github.com/aws/clock-bound) daemon automates this interval calculation over shared memory and exposes a TrueTime-shaped `[earliest, latest]` API on EC2.
+
+### Monotonic vs wall clocks (`clock_gettime(2)`)
+
+Per the Linux [`clock_gettime(2)` manual](https://man7.org/linux/man-pages/man2/clock_gettime.2.html), choosing the wrong POSIX clock ID creates subtle production bugs:
+
+| Clock ID | Jumps backward? | Freq-adjusted by NTP? | Counts suspend time? | Correct use |
+| :--- | :--- | :--- | :--- | :--- |
+| **`CLOCK_REALTIME`** | **Yes** (NTP step, admin, leap sec) | Yes | Yes | Wall-clock timestamps for display, logs, durable DB dates |
+| **`CLOCK_MONOTONIC`** | **No** (nonsettable) | Yes (slewed) | No | Timeouts, latency histograms, rate limiters, retry backoff |
+| **`CLOCK_MONOTONIC_RAW`** | **No** | No (raw HW ticks) | No | Low-level frequency/jitter calibration only |
+| **`CLOCK_BOOTTIME`** | **No** | Yes | **Yes** | Lease/expiry intervals on hosts or VMs that suspend |
+| **`CLOCK_TAI`** | **No** (leap-second free) | Yes | Yes | Scientific / telecom timing where UTC offset is tracked separately |
+
+**Runtime rule:** in JavaScript/Node.js use `performance.now()` or `process.hrtime.bigint()`, never `Date.now()` for elapsed durations. In Go, `time.Now()` carries an attached monotonic reading (since Go 1.9) for `t2.Sub(t1)` unless serialized/parsed. In Java, use `System.nanoTime()`, never `System.currentTimeMillis()`. In Python, use `time.monotonic_ns()`.
+
+## Why wall clocks cannot order events across nodes
+
+Consider three nodes processing one update chain with typical NTP skew:
+
+```text
+Node B (clock accurate, 0 ms):   write(x = v1) at wall ts = 1000 ms
+Node A (clock fast, +50 ms):     receives B's write, writes x = v2 at wall ts = 1055 ms
+Node C (clock slow, -80 ms):     receives A's write, writes x = v3 at wall ts = 980 ms
+```
+
+True causal order is `v1 → v2 → v3`. Sorting by wall-clock timestamp yields **`v3 (980) → v1 (1000) → v2 (1055)`**. A replicated store using **Last-Write-Wins (LWW)** picks `v2` and **silently deletes `v3`**, even though `v3` explicitly observed `v2` before writing.
+
+## Happens-before (`→`), concurrency (`‖`), and logical clocks
+
+### Happens-before (Lamport, 1978)
+
+[Lamport (1978)](https://lamport.azurewebsites.net/pubs/time-clocks.pdf) defines **happens-before (`A → B`)** without any physical clock:
+
+1. `A` and `B` occur on the same process and `A` precedes `B` in program order.
+2. `A` is `send(m)` on one process and `B` is the corresponding `receive(m)` on another.
+3. Transitivity: if `A → C` and `C → B`, then `A → B`.
+
+If neither `A → B` nor `B → A`, the events are **concurrent (`A ‖ B`)**—meaning *causally unrelated*, not "simultaneous in real time." Happens-before is a **partial order**; flattening it into a single sortable number invents ordering that never existed.
+
+### Lamport timestamps (`O(1)` space)
+
+Every process maintains one integer counter `L` initialized to `0`:
+
+```text
+on local event:       L = L + 1
+on send(m):           L = L + 1; attach L to m
+on receive(m, T):     L = max(L, T) + 1
+```
+
+- **Soundness:** `A → B` strictly implies `L(A) < L(B)`.
+- **No converse:** `L(A) < L(B)` does **not** imply `A → B`. Concurrent events can have unequal counters (or ties broken arbitrarily via `(L, nodeId)`).
+- **Trade-off:** constant `O(1)` metadata per event, zero ability to distinguish causality from concurrency.
+
+### Vector clocks (`O(N)` space)
+
+Independently formalized by **Fidge (1988)** and [Mattern (1989)](https://www.vs.inf.ethz.ch/publ/papers/VirtTimeGlobStates.pdf), every process `i` in a system of `N` nodes maintains an array `V[0..N-1]` initialized to zeroes:
+
+```text
+on local event:       V[i] = V[i] + 1
+on send(m):           V[i] = V[i] + 1; attach V to m
+on receive(m, U):     for all j: V[j] = max(V[j], U[j]); V[i] = V[i] + 1
+```
+
+Comparison rules (exact **if-and-only-if** isomorphism with happens-before):
+
+- `V(A) < V(B)` iff `V(A)[j] <= V(B)[j]` for all `j` and `V(A) != V(B)` ⇒ **`A → B`**.
+- Neither `V(A) < V(B)` nor `V(B) < V(A)` (nor equal) ⇒ **`A ‖ B`** (concurrent conflict).
+
+**The `O(N)` scaling trap:** vector clocks stay small for `N <= 10` storage replicas (`ASSUMPTION:` practical bound). Letting `10,000` mobile clients each add a slot bloats every timestamp to tens of kilobytes—often larger than the value itself.
+
+Production mitigations and historical lessons:
+
+- **Dynamo's resurrected cart:** [Amazon Dynamo (SOSP 2007)](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf) used vector clocks on replica nodes to keep conflicting writes as siblings; union-merging concurrent carts could resurrect deleted items. Modern [Amazon DynamoDB (USENIX ATC 2022)](https://www.amazon.science/publications/amazon-dynamodb-a-scalable-predictably-performant-and-fully-managed-nosql-database-service) switched to single-leader Multi-Paxos per partition, removing vector-clock sibling resolution from the hot path.
+- **Version vectors:** track only writes, not internal local steps.
+- **Dotted Version Vectors (DVV):** [Preguiça et al. (2010)](https://arxiv.org/abs/1011.5808), used in [Riak](https://docs.riak.com/riak/kv/latest/learn/concepts/causal-context.1.html), pair each sibling with a `(replica, counter)` dot so server-side actors stay bounded even under many clients.
+- **Interval Tree Clocks (ITC):** [Almeida et al. (2008)](https://gsd.di.uminho.pt/members/cbm/ps/itc2008.pdf) allow dynamic fork/join IDs so size tracks active concurrency rather than total lifetime participants.
+
+## Interactive lab: Lamport vs Vector vs Physical Clock Simulator
+
+Drag **Node B's wall-clock skew** from `−500 ms` to `+500 ms` and step through the 3-node trace (`a1`–`b3`). Watch **both** negative skew (`< −40 ms`, inverting `a2 → b1`) and positive skew (`> +125 ms`, inverting `b2 → c2`) break physical-clock LWW, while Vector clocks flag concurrent pairs (`a3 ‖ b2`, `a3 ‖ c2`, `b3 ‖ c2`) that Lamport timestamps silently order.
+
+<ClockLab client:visible />
+
+## Hybrid Logical Clocks (HLC) and TrueTime
+
+### HLC algorithm (Kulkarni et al., 2014)
+
+[Hybrid Logical Clocks (Kulkarni et al., 2014)](https://cse.buffalo.edu/tech-reports/2014-04.pdf) pack a monotonic physical estimate `l` and a logical counter `c` into `O(1)` space—typically **64 bits wall time + 32 bits logical** (`96` bits total):
+
+```text
+on local event or send:
+  l_old = l
+  l = max(l_old, pt.now())
+  c = (l == l_old) ? c + 1 : 0
+  return (l, c)
+
+on receive(l_m, c_m):
+  l_old = l
+  l = max(l_old, l_m, pt.now())
+  if      (l == l_old && l == l_m) c = max(c, c_m) + 1
+  else if (l == l_old)             c = c + 1
+  else if (l == l_m)               c = c_m + 1
+  else                             c = 0
+  return (l, c)
+```
+
+Guaranteed properties:
+
+1. **Monotonic:** `(l, c)` strictly increases even when `pt.now()` jumps backward.
+2. **Bounded drift:** `l − pt.now() <= ε`, where `ε` is the maximum cluster clock skew.
+3. **Causal soundness:** `A → B` ⇒ `HLC(A) < HLC(B)` lexicographically.
+4. **Constant size:** two integers regardless of cluster size.
+
+**What HLC gives up:** concurrency detection within `ε`. Two concurrent events whose physical clocks fall within the cluster skew window get totally ordered by `(l, c)`.
+
+**Production example — CockroachDB:** per [CockroachDB's clock management guide](https://www.cockroachlabs.com/blog/clock-management-cockroachdb/) and [transaction layer docs](https://www.cockroachlabs.com/docs/stable/architecture/transaction-layer), every transaction uses an HLC timestamp with:
+
+- **Default `max-offset`:** **`500 ms`**.
+- **Self-shutdown safety valve:** if a node observes drift exceeding **`80%` of `max-offset` (`400 ms` default)** relative to half of its peer nodes, it shuts itself down rather than risking silent anomaly corruption.
+- **Read uncertainty interval:** a read at `ts` that encounters a value in `(ts, ts + max_offset]` bumps its timestamp and restarts the transaction instead of assuming ordering.
+- **Persistence:** local HLC high-water marks are persisted so restarts cannot regress timestamps.
+- **Trade-off vs Spanner:** [serializability on commodity NTP hardware](https://www.cockroachlabs.com/blog/living-without-atomic-clocks/) in exchange for uncertainty-interval restarts.
+
+### Google Spanner TrueTime and commit-wait
+
+[Corbett et al. (OSDI 2012)](https://www.usenix.org/system/files/conference/osdi12/osdi12-final-16.pdf) invert the usual clock contract: `TT.now()` returns an **interval `[earliest, latest]`** guaranteed to contain true UTC time, with half-width `ε`.
+
+- Each datacenter runs redundant **time masters** backed by GPS receivers and atomic clocks (different failure domains).
+- Per-host slave daemons poll masters (typically every `30 s`), growing `ε` at an assumed worst-case drift of **`200 µs/s`** between polls.
+- Reported `ε` sawtooths between **`1 ms` and `7 ms`** (`~4 ms` typical in the 2012 paper).
+
+**Commit-wait protocol for [external consistency](https://research.google.com/pubs/archive/45855.pdf):**
+
+1. Coordinator assigns transaction `T1` commit timestamp `s = TT.now().latest`.
+2. Coordinator **blocks until `TT.after(s)` is true** (i.e., `s < TT.now().earliest`), waiting roughly **`2ε`** (single-digit ms typical; up to `~14 ms` at peak `ε`).
+3. Only then does `T1` acknowledge the client and release locks.
+
+Any transaction `T2` starting anywhere globally after `T1` is acknowledged is guaranteed `s(T2) > s(T1)` with zero `T1 ↔ T2` coordination, allowing lock-free snapshot reads from any replica. The bill is write-path commit-wait latency plus specialized time hardware (or cloud-provided equivalents like EC2 PHC + `ClockBound`).
+
+## Broadcast ordering hierarchy
+
+When nodes must deliver the same stream of messages, pick the weakest broadcast guarantee the domain tolerates:
+
+| Primitive | Guarantee | Typical mechanism | Fit |
+| :--- | :--- | :--- | :--- |
+| **FIFO broadcast** | Same sender `m1 → m2` delivered in order | Per-sender sequence number | Single-writer CDC, log shipping, per-partition streams |
+| **Causal broadcast** | `send(m1) → send(m2)` delivered in order; concurrent msgs unordered | Vector clock attached to messages + hold-back queue | Chat replies, comment threads, social feeds |
+| **Total order broadcast** | All correct nodes deliver all messages in identical order | Consensus (Paxos / Raft) or sequencer | Replicated state machines, ledgers, lock services |
+
+Total order broadcast is equivalent to consensus (Chandra & Toueg, 1996): no leaderless, fault-tolerant shortcut exists in an asynchronous network.
+
+## Fencing tokens and lease-expiry hazards
+
+Distributed locks implemented with wall-clock lease TTLs (e.g., Redis `SET ... EX 10`) fail **even with perfectly synchronized clocks**. As [Martin Kleppmann (2016)](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html) demonstrates:
+
+1. Client 1 acquires lease with `TTL = 10 s`.
+2. Client 1 hits a **15-second stop-the-world GC pause** (or OS preemption / VM live-migration stall).
+3. At `t = 10 s`, the lease expires. Client 2 acquires the lease and writes `state = B`.
+4. At `t = 15 s`, Client 1 wakes up, believes its lease is still valid (or never checks elapsed monotonic time before the syscall leaves the NIC), and **overwrites `state = A`**.
+
+**Fix — monotonic fencing tokens verified at the storage layer:**
+
+```sql
+-- Lock service hands out a strictly increasing integer token per lease grant:
+-- Client 1 received token = 33; Client 2 received token = 34.
+UPDATE inventory_locks
+SET value = $1, fencing_token = $2
+WHERE sku_id = $3 AND fencing_token < $2;
+-- Client 1's late write (token = 33) updates 0 rows and is rejected safely.
+```
+
+A lease without a storage-checked fencing token is an **efficiency hint** (reduces duplicate work), never a **safety guarantee** (cannot prevent split-brain writes).
+
+## Time-sortable IDs: UUIDv7 (RFC 9562) vs Snowflake vs sequences
+
+Every distributed primary-key format makes an implicit clock bet:
+
+| Scheme | Bits & layout | Sortable in B-tree? | Clock dependency | Coordination | Storage / format |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **DB `BIGSERIAL` / sequence** | 64-bit integer | **Yes** (strictly monotonic) | None | Single sequence owner (DB) | 8 B (`bigint`) |
+| **UUIDv1** | 60b ts + 14b clock seq + 48b node/MAC | Poor (low bits first) | Wall clock | MAC / node ID (privacy leak) | 16 B (`uuid`) |
+| **UUIDv4** | 122b random + 6b ver/var | **No** (random page splits) | None | None | 16 B (`uuid`) |
+| **UUIDv7** ([RFC 9562 §5.7](https://www.rfc-editor.org/rfc/rfc9562.html), May 2024) | `48b unix_ts_ms` + `4b ver (0111)` + `12b rand_a` + `2b var (10)` + `62b rand_b` | **Yes** (big-endian ts prefix) | Wall clock (`ms`) | None | 16 B (`uuid`) |
+| **Snowflake** ([Twitter spec](https://github.com/twitter-archive/snowflake)) | `1b sign (0)` + `41b ts` + `10b machine` + `12b seq` (4,096 IDs/ms/node) | **Yes** (K-sortable) | Wall clock (`ms`, **no rollback**) | 1,024 worker IDs | 8 B (`bigint`) |
+| **Discord Snowflake** ([docs](https://discord.com/developers/docs/reference)) | `42b ts` (epoch `1420070400000`) + `5b worker` + `5b process` + `12b seq` | **Yes** (K-sortable) | Wall clock (`ms`, **no rollback**) | Worker + process IDs | 8 B (`bigint`) |
+| **ULID** ([spec](https://github.com/ulid/spec)) | `48b ts_ms` + `80b random` (Crockford base32 text) | **Yes** (lexicographic) | Wall clock (`ms`) | None | 16 B binary / 26 char text |
+
+**RFC 9562 §6.2 monotonicity methods for UUIDv7:** when generating multiple IDs within one millisecond, implementations use **Method 1** (fixed-length counter inside `rand_a`), **Method 2** (counter overflowing into `rand_b`), or **Method 3** (replacing timestamp increment cleanly when wall time steps backward). [PostgreSQL 18+](https://www.postgresql.org/docs/18/functions-uuid.html) exposes native `uuidv7()` generation alongside `uuidv4()`.
+
+**Rollback hazard for Snowflake-style IDs:** NTP steps, VM live-migration, and manual `hwclock` resets move `CLOCK_REALTIME` backward. Production generators must compare against `last_issued_ms` and either **spin-wait** for short rollbacks (e.g., `<= 5 ms`, `ASSUMPTION:`), increment a reserved **sequence/logical fallback**, or **fail fast** rather than emitting duplicate primary keys.
+
+**Decision shortcut:**
+
+- Single-primary SQL table with no external pre-allocation needed → **`BIGSERIAL` / sequence** or **UUIDv7**.
+- Public, uncoordinated, time-sortable entity IDs (orders, events) → **UUIDv7 (RFC 9562)**.
+- Compact 64-bit timeline pagination key at extreme throughput (e.g., chat messages) → **Snowflake variant** with rollback guard.
+- Cryptographically opaque bearer token or trace ID → **UUIDv4** (never use predictable timestamps for secrets).
+
+## Northloom decision frame (per-minute arithmetic)
+
+Northloom is a fictional direct-to-consumer commerce platform used to size ordering trade-offs. Rates are stated per minute with explicit arithmetic; no production outcome is claimed.
+
+| Metric | Value (per minute) | Derived arithmetic | Basis |
+| :--- | :--- | :--- | :--- |
+| Monthly active users | — | `50M MAU` | Design frame |
+| Average page views | `20,000 / min` | `20,000 × 1,440 = 28.8M / day` | Design frame |
+| Peak page views | `100,000 / min` | `5 × 20,000 = 100,000 / min` | `ASSUMPTION:` (5× avg) |
+| Catalog | — | `20,000 SKUs`, `100,000 variants` | `ASSUMPTION:` |
+| Order creation writes (avg / peak) | `200 / min` avg · `1,000 / min` peak | `20,000 × 1% = 200`; `100,000 × 1% = 1,000` (`≈ 16.7 / sec`) | `ASSUMPTION:` (1% conversion) |
+| Inventory mutation events (~3/order) | `600 / min` avg · `3,000 / min` peak | `200 × 3 = 600`; `1,000 × 3 = 3,000` (`50 / sec`) | `ASSUMPTION:` (reserve, commit/release, ship) |
+| UUIDv7 index storage (1 yr orders) | `200 / min` avg | `200 × 1,440 × 365 = 105.12M rows × 16 B = 1.68 GB (SI)` (`1.57 GiB`) raw keys | `ASSUMPTION:` (raw PK column only) |
+| Vector clock overhead if tracked per client (`N = 10K` active writers) | `1,000 / min` peak | `10,000 × 4 B = 40 KB/event → 40 MB/min` metadata only | `ASSUMPTION:` (4 B counter/slot, unpruned) |
+
+**Three Northloom decisions and why:**
+
+| Workload | Chosen primitive | Rejected alternative | What would change the call |
+| :--- | :--- | :--- | :--- |
+| **Order & inventory state transitions** | Single-primary Postgres `BIGINT version` + monotonic `state` guards (`pending → reserved → paid → shipped`) | Wall-clock `updated_at` LWW or vector clocks | Active-active multi-region writes requiring offline/conflict merges → move to HLC + region-home routing or DVV/CRDTs |
+| **Order / event primary keys** | **UUIDv7 (RFC 9562)** (16 B, B-tree friendly, zero worker-ID registry) | Random UUIDv4 (index fragmentation) or Snowflake (worker-ID ops overhead at `1,000 / min`) | Extreme write throughput needing 8 B `bigint` index width or tight memory footprint → Snowflake with rollback guard |
+| **Background reservation expiry & workers** | `CLOCK_MONOTONIC` local timeouts + Postgres **fencing token** (`fencing_token` checked on `UPDATE`) | Redis TTL lease without fencing token | Single-node in-process queue only (still keep monotonic timeout) |
+
+**Clarifying boundary:** ordering events inside one durable PostgreSQL partition requires **zero** atomic clocks and **zero** vector clocks. Add HLC, bounded uncertainty (`ClockBound` / TrueTime), or causal vectors only when writes genuinely cross independent authorities.
+
+## Failure modes, rollout, rollback, and day-2 observability
+
+### Failure modes and mitigations
+
+| Failure mode | Mechanism | Concrete mitigation |
+| :--- | :--- | :--- |
+| **LWW silent data loss** | Skewed wall clocks stamp a causally-later write earlier; replica overwrites newer state | Replace wall-clock LWW with monotonic `version` / state guards, HLC, or vector/DVV sibling detection |
+| **Leap-second negative delta outage** | Clock steps backward on `23:59:60`; code computing `end - start` panics ([Cloudflare 2017 RRDNS outage](https://blog.cloudflare.com/how-and-why-the-leap-second-affected-cloudflare-dns/): negative delta passed to Go `rand.Int63n()`) | Use `CLOCK_MONOTONIC` / runtime monotonic APIs for every duration; smear uniformly or stay unsmeared uniformly |
+| **`Date.now()` timeout & retry bugs** | NTP step forward fires all timeouts at once; step backward hangs backoff loops indefinitely | Replace wall-clock deadline checks with monotonic clock APIs |
+| **Clock jump breaks TLS, JWT, and signed APIs** | X.509 `NotBefore`/`NotAfter`, JWT `nbf`/`exp`, and [AWS SigV4 request signing](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html) reject requests when host UTC drifts | Sync hosts via `chrony` to a consistent source (e.g., AWS `169.254.169.123`); alert on offset well before token tolerance |
+| **GC-pause stale lease holder** | Pause exceeds lease TTL; woken process still writes over new leader's state | Enforce strictly increasing **fencing token** check (`WHERE token < $new`) in the target store |
+| **Snowflake duplicate ID on rollback** | Backward wall-clock jump replays an already-issued `(timestamp, machine, seq)` tuple | Detect `now < last_ms`; spin-wait short jumps or switch to monotonic fallback; prefer UUIDv7 when 16 B fits |
+| **Vector-clock metadata explosion** | Adding client IDs as vector slots scales timestamps `O(clients)` | Bound actors to replicas (typically `<= 10`, `ASSUMPTION:`), use DVV/ITC, or downgrade to HLC |
+| **Asymmetric NTP skew** | Forward/reverse routing asymmetry fools `θ` estimate persistently | Prefer local AZ time sources (`169.254.169.123` / PHC) and bound uncertainty explicitly |
+
+### Phased rollout and rollback
+
+1. **Audit & lint (Phase 0):** grep and replace wall-clock duration math (`Date.now()`, `System.currentTimeMillis()`, `CLOCK_REALTIME`) in timeouts, circuit breakers, and retry loops with monotonic APIs. Cost: `ASSUMPTION:` ~2–4 eng-days, `$0` infra.
+2. **Time-sync standardization (Phase 1):** point every host/AMI to a single consistent sync plane (e.g., AWS `169.254.169.123` NTP; add PHC `/dev/ptp0` + `ClockBound` only for services needing microsecond bounds). Confirm zero mixing of smeared and unsmeared peers.
+3. **Ordering & fencing invariants (Phase 2):** deploy monotonic `version` guards on inventory/order mutations, `fencing_token` checks on lease-protected writes, and UUIDv7 primary keys for **new** entities behind a dual-read/accept flag (existing UUIDv4 keys remain valid).
+4. **Go / no-go gates:** `0` stale fencing-token writes accepted in chaos pause test (`SIGSTOP` worker past lease TTL); host clock offset p99 `< 10 ms` (`ASSUMPTION:`) across cluster; zero mixed-smear NTP pools.
+5. **Rollback trigger & procedure:** revert ID-generation flag back to prior generator if downstream parsers reject UUIDv7 (`ver = 7`); keep additive `version` and `fencing_token` columns in place—never disable fencing checks under incident pressure.
+
+### Day-2 observability and alerts
+
+| Signal | Alert threshold (`ASSUMPTION:`) | Runbook action | Owner |
+| :--- | :--- | :--- | :--- |
+| Host clock offset (`chronyc tracking` `System time` / `Root delay`) | `> 50 ms` warn · `> 200 ms` page (NTP hosts) | Verify active source (`*`), check asymmetric route or unreachable stratum, check smeared vs unsmeared mismatch | Platform / SRE |
+| EC2 PHC error bound (`phc_error_bound` + chrony terms) | `> 100 µs` warn (PHC hosts) | Confirm ENA driver `>= 2.10.0`, inspect `/dev/ptp0` health, fail traffic off degraded host | Platform / SRE |
+| HLC / CockroachDB cluster skew (`max_offset` headroom) | `> 50%` of `max_offset` (`250 ms`) warn | Investigate NTP daemon freeze before node reaches `80%` (`400 ms`) auto-shutdown | Database / SRE |
+| `fencing_token_rejected_total` | `> 0` sustained or spike `> 5 / min` | Inspect worker GC pause durations, CPU throttling, and lease TTL sizing | Backend / Runtime |
+| `api_clock_skew_reject_total` (JWT `nbf` / SigV4) | `> 1 / min` per service | Check client/container host clock drift and token leeway configuration | Security / Platform |
+| `id_clock_rollback_events_total` (Snowflake generators) | `> 0` (warn) · spin-wait timeout (page) | Inspect VM host migration or NTP step event; verify fallback counter active | Platform |
+
+## Glossary
+
+- **Clock drift:** rate at which a clock gains or loses time relative to a reference, measured in parts per million (`ppm`).
+- **Clock skew:** instantaneous difference between two clocks' readings.
+- **External consistency:** linearizability for distributed transactions—if `T1` commits before `T2` starts in real time, `T2` observes `T1` and receives a higher timestamp.
+- **Fencing token:** strictly increasing integer issued with each lock/lease grant and rejected by the storage layer if stale (`token < current_token`).
+- **Happens-before (`→`):** partial ordering defined by program order, message send→receive, and transitivity (Lamport, 1978).
+- **Concurrent (`‖`):** two events with no causal path (`A ↛ B` and `B ↛ A`).
+- **HLC (Hybrid Logical Clock):** `O(1)` timestamp `(l, c)` combining a bounded physical component `l` with a logical counter `c`.
+- **Leap-second smear:** spreading an inserted UTC second gradually across a window (e.g., 24 hours linear, ~11.6 ppm) to avoid backward clock steps.
+- **Monotonic clock:** nonsettable OS clock (`CLOCK_MONOTONIC`) guaranteed never to jump backward; safe for elapsed-time math.
+- **Slew vs step:** adjusting clock speed gradually (slew) vs jumping directly to target time (step, default `> 128 ms` in RFC 5905).
+- **Stratum:** distance in hops from a stratum-0 reference clock (atomic/GPS) in NTP.
+- **TrueTime:** Google's clock API returning a guaranteed uncertainty interval `[earliest, latest]` rather than a point timestamp.
+- **Vector clock:** array of `N` counters capturing exact causal history (`V(A) < V(B) ⇔ A → B`).
+
+## References
+
+All primary sources checked as of **`2026-12-22`** unless noted.
+
+### Foundational papers
+
+- L. Lamport, ["Time, Clocks, and the Ordering of Events in a Distributed System"](https://lamport.azurewebsites.net/pubs/time-clocks.pdf), *Communications of the ACM* 21(7):558–565, 1978.
+- C. J. Fidge, "Timestamps in Message-Passing Systems That Preserve the Partial Ordering," *Proc. 11th Australian Computer Science Conference*, pp. 56–66, 1988 (print/archival citation; no stable unauthenticated university PDF verified).
+- F. Mattern, ["Virtual Time and Global States of Distributed Systems"](https://www.vs.inf.ethz.ch/publ/papers/VirtTimeGlobStates.pdf), *Proc. International Workshop on Parallel and Distributed Algorithms*, 1989.
+- S. S. Kulkarni, M. Demirbas, D. Madappa, B. Avva, M. Leone, ["Logical Physical Clocks and Consistent Snapshots in Globally Distributed Databases"](https://cse.buffalo.edu/tech-reports/2014-04.pdf), University at Buffalo Tech Report 2014-04, 2014.
+- T. D. Chandra, S. Toueg, "Unreliable Failure Detectors for Reliable Distributed Systems," *Journal of the ACM* 43(2):225–267, 1996 (print/archival citation; total order broadcast equivalence to consensus).
+- P. S. Almeida, C. Baquero, V. Fonte, ["Interval Tree Clocks"](https://gsd.di.uminho.pt/members/cbm/ps/itc2008.pdf), *OPODIS*, 2008.
+- N. Preguiça, C. Baquero, P. S. Almeida, V. Fonte, R. Gonçalves, ["Dotted Version Vectors: Logical Clocks for Optimistic Replication"](https://arxiv.org/abs/1011.5808), arXiv:1011.5808, 2010.
+
+### Production systems & leases
+
+- J. C. Corbett et al., ["Spanner: Google's Globally-Distributed Database"](https://www.usenix.org/system/files/conference/osdi12/osdi12-final-16.pdf), *OSDI*, 2012.
+- E. Brewer, ["Spanner, TrueTime & The CAP Theorem"](https://research.google.com/pubs/archive/45855.pdf), Google, 2017.
+- G. DeCandia et al., ["Dynamo: Amazon's Highly Available Key-value Store"](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf), *SOSP*, 2007.
+- M. Elhemali et al., ["Amazon DynamoDB: A Scalable, Predictably Performant, and Fully Managed NoSQL Database Service"](https://www.amazon.science/publications/amazon-dynamodb-a-scalable-predictably-performant-and-fully-managed-nosql-database-service), *USENIX ATC*, 2022.
+- Cockroach Labs, ["Clock Management in CockroachDB"](https://www.cockroachlabs.com/blog/clock-management-cockroachdb/), ["Living Without Atomic Clocks"](https://www.cockroachlabs.com/blog/living-without-atomic-clocks/), and [Transaction Layer Architecture](https://www.cockroachlabs.com/docs/stable/architecture/transaction-layer).
+- M. Kleppmann, ["How to do distributed locking"](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html), 2016.
+- Riak Docs, ["Causal Context / Dotted Version Vectors"](https://docs.riak.com/riak/kv/latest/learn/concepts/causal-context.1.html).
+
+### Standards, OS docs & cloud time services
+
+- D. Mills et al., [RFC 5905 — Network Time Protocol Version 4](https://datatracker.ietf.org/doc/html/rfc5905), June 2010 (`PHI = 15 ppm`, `MAXFREQ = 500 ppm`, `STEPT = 0.128 s`, `PANICT = 1000 s`).
+- K. Davis, B. Peabody, P. Schulz, [RFC 9562 — Universally Unique IDentifiers (UUIDs)](https://www.rfc-editor.org/rfc/rfc9562.html), May 2024 (UUIDv7 §5.7, monotonicity methods §6.2).
+- IEEE, [IEEE 1588-2019 — Precision Time Protocol (PTP)](https://standards.ieee.org/ieee/1588/6825/).
+- BIPM, [27th CGPM (2022) Resolution 4 — On the use and future development of UTC](https://www.bipm.org/en/cgpm-2022/resolution-4) (leap-second tolerance update in or before 2035).
+- Linux man-pages, [`clock_gettime(2)`](https://man7.org/linux/man-pages/man2/clock_gettime.2.html) & POSIX [`clock_gettime`](https://pubs.opengroup.org/onlinepubs/9699919799/functions/clock_gettime.html).
+- AWS, [Precision clock and time synchronization on EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html), [Set the time reference on EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configure-ec2-ntp.html), [It's About Time: Microsecond-Accurate Clocks on Amazon EC2](https://aws.amazon.com/blogs/compute/its-about-time-microsecond-accurate-clocks-on-amazon-ec2-instances/) (Nov 2023), and [`aws/clock-bound`](https://github.com/aws/clock-bound).
+- Google Developers, [Leap Smear](https://developers.google.com/time/smear) (24-hour linear noon-to-noon smear, ~11.6 ppm).
+- Cloudflare, ["How and why the leap second affected Cloudflare DNS"](https://blog.cloudflare.com/how-and-why-the-leap-second-affected-cloudflare-dns/), 2017.
+- PostgreSQL 18 Docs, [UUID Functions (`uuidv7()`)](https://www.postgresql.org/docs/18/functions-uuid.html).
+- Twitter Engineering Archive, [`twitter-archive/snowflake`](https://github.com/twitter-archive/snowflake).
+- Discord Developer Docs, [Snowflakes](https://discord.com/developers/docs/reference).
+- ULID, [Specification](https://github.com/ulid/spec).
+- Chrony, [Frequently Asked Questions](https://chrony-project.org/faq.html).

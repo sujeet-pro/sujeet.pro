@@ -1,0 +1,27 @@
+{
+  "slug": "foundations-f7-3-deployment-and-progressive-delivery-blue-green-canary-flags",
+  "archetype": "standard",
+  "title": "Deployment and progressive delivery: blue-green, canary, flags",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Deployment and progressive delivery: blue-green, canary, flags. It frames Deployment and progressive delivery: blue-green, canary, flags as a decision for Northloom and proposes a lab about Canary with auto-rollback on a per-minute metric.",
+  "phase": "idea",
+  "primarySeries": "foundations",
+  "tags": [
+    "foundations",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Deployment and progressive delivery: blue-green, canary, flags",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Deployment and progressive delivery: blue-green, canary, flags. It frames Deployment and progressive delivery: blue-green, canary, flags as a decision for Northloom and proposes a lab about Canary with auto-rollback on a per-minute metric."
+    }
+  ]
+}

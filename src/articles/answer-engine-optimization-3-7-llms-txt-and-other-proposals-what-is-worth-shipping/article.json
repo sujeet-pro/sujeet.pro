@@ -1,0 +1,27 @@
+{
+  "slug": "answer-engine-optimization-3-7-llms-txt-and-other-proposals-what-is-worth-shipping",
+  "archetype": "standard",
+  "title": "llms.txt and other proposals: what is worth shipping",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for llms.txt and other proposals: what is worth shipping. It frames Separating standards from proposals, a cheap experiment to test each as a decision for Northloom and proposes a lab about Before/after citation test harness.",
+  "phase": "idea",
+  "primarySeries": "answer-engine-optimization",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "llms.txt and other proposals: what is worth shipping",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for llms.txt and other proposals: what is worth shipping. It frames Separating standards from proposals, a cheap experiment to test each as a decision for Northloom and proposes a lab about Before/after citation test harness."
+    }
+  ]
+}

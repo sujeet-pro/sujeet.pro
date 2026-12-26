@@ -1,0 +1,27 @@
+{
+  "slug": "foundations-f5-2-api-gateways-and-service-discovery",
+  "archetype": "standard",
+  "title": "API gateways and service discovery",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for API gateways and service discovery. It frames API gateways and service discovery as a decision for Northloom and proposes a lab about Request routing walk-through.",
+  "phase": "idea",
+  "primarySeries": "foundations",
+  "tags": [
+    "foundations",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "API gateways and service discovery",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for API gateways and service discovery. It frames API gateways and service discovery as a decision for Northloom and proposes a lab about Request routing walk-through."
+    }
+  ]
+}

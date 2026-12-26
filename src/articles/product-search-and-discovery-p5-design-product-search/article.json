@@ -1,0 +1,27 @@
+{
+  "slug": "product-search-and-discovery-p5-design-product-search",
+  "archetype": "business-story",
+  "title": "Design product search",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Design product search. It frames L0 database LIKE → L1 OpenSearch BM25 → L2 query understanding → L3 re-ranking and LTR → L4 hybrid vector → L5 natural-language shopping as a decision for Northloom and proposes a lab about An evolution-level selector that compares the proposed phases in this ladder; this interaction is not implemented yet..",
+  "phase": "idea",
+  "primarySeries": "product-search-and-discovery",
+  "tags": [
+    "series pillar",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Design product search",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Design product search. It frames L0 database LIKE → L1 OpenSearch BM25 → L2 query understanding → L3 re-ranking and LTR → L4 hybrid vector → L5 natural-language shopping as a decision for Northloom and proposes a lab about An evolution-level selector that compares the proposed phases in this ladder; this interaction is not implemented yet.."
+    }
+  ]
+}

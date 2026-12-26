@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "artifacts": {
+    "exports/foundations-f1-3-core-web-vitals-lab-vs-field.pdf": {
+      "pipeline": "pdf",
+      "inputHash": "129a7e6fa3d4b58a5f515333bbbab25ea8c64e67033d6641f7de58b30fd047b2",
+      "outputHash": "52a992ce275893cb1d03354c302f664ed6416650916fba404b987793951ac39f",
+      "toolVersion": "playwright@1.65.1+chromium@159.0.8154.6+pdf-lib@1.17.1+astro@7.4.13",
+      "generatedAt": "2026-12-22T10:37:38Z"
+    }
+  }
+}

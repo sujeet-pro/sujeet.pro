@@ -8,7 +8,7 @@ import { test, expect, DRAFT, FLAGSHIP, SITE, assertSeo, blurActive, pressKey, w
 const ART = `/${FLAGSHIP}/`;
 
 interface DraftsIndex {
-  drafts: { slug: string; title: string; url: string }[];
+  drafts: { slug: string; title: string; url: string; contentStatus: 'outline' | 'developed'; phase: string; series: { slug: string; title: string }[] }[];
   prototypes: { slug: string; version: number; latest: boolean; url: string }[];
 }
 
@@ -16,6 +16,8 @@ test.describe('drafts tray', () => {
   test('#16 /?drafts=true opens the tray listing drafts and prototypes; closed without the flag', async ({ page, request }) => {
     const idx = (await (await request.get('/drafts-index.json')).json()) as DraftsIndex;
     expect(idx.drafts.some((d) => d.url === `/${DRAFT}/`)).toBe(true);
+    const pilot = idx.drafts.find((d) => d.title.startsWith('LLMs in production pipelines'));
+    expect(pilot?.series.map((series) => series.slug)).toContain('foundations');
 
     await page.goto('/');
     await page.waitForLoadState('networkidle');
@@ -29,10 +31,61 @@ test.describe('drafts tray', () => {
     const tray = page.locator('.sp-drafts-tray');
     await expect(tray).toBeVisible();
     for (const u of unlisted) await expect(tray.locator(`a[href="${u}"]`)).toHaveCount(1);
+
+    const search = tray.getByRole('searchbox', { name: 'Search drafts' });
+    const series = tray.getByLabel('Filter drafts by series');
+    await search.fill('LLMs in production pipelines');
+    await expect(tray.locator('[data-sp-draft-item]')).toHaveCount(1);
+    await expect(tray.locator(`a[href="${pilot!.url}"]`)).toBeVisible();
+    await series.selectOption('catalog-intelligence');
+    await expect(tray.locator('[data-sp-draft-item]')).toHaveCount(0);
+    await search.fill('');
+    await expect(tray.locator('[data-sp-draft-item]')).toHaveCount(8);
+  });
+
+  test('/drafts/ renders the full unlisted catalog without JavaScript and supports filtering', async ({ page, request }) => {
+    const idx = (await (await request.get('/drafts-index.json')).json()) as DraftsIndex;
+    const response = await request.get('/drafts/');
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+    expect(html).toContain(`href="/${DRAFT}/"`);
+    expect(html).toContain('content="noindex, nofollow"');
+    expect(html).not.toContain('data-pagefind-body');
+
+    await page.goto('/drafts/');
+    await assertSeo(page, { canonical: `${SITE}/drafts/`, noindex: true });
+    const catalog = page.locator('.sp-drafts-catalog');
+    await expect(catalog.locator('[data-sp-draft-item]')).toHaveCount(idx.drafts.length);
+    await expect(catalog.locator('[data-sp-prototype-item]')).toHaveCount(idx.prototypes.length);
+
+    await catalog.getByRole('searchbox', { name: 'Search drafts' }).fill('LLMs in production pipelines');
+    await expect(catalog.locator('[data-sp-draft-item]')).toHaveCount(1);
+    await catalog.getByLabel('Filter drafts by series').selectOption('catalog-intelligence');
+    await expect(catalog.locator('[data-sp-draft-item]')).toHaveCount(0);
+
+    const direct = await page.goto(`/${DRAFT}/`);
+    expect(direct?.status()).toBe(200);
+    await assertSeo(page, { canonical: `${SITE}/${DRAFT}/`, noindex: true });
   });
 });
 
 test.describe('draft and prototype pages', () => {
+  test('draft catalog accurately labels remaining outlines and developed drafts', async ({ page, request }) => {
+    const response = await request.get('/drafts-index.json');
+    const idx = (await response.json()) as DraftsIndex;
+
+    await page.goto('/drafts/');
+    const catalog = page.locator('.sp-drafts-catalog');
+    await expect(catalog.locator('[data-sp-draft-item]')).toHaveCount(idx.drafts.length);
+    await expect(catalog.locator('[data-sp-draft-item]').filter({ hasText: 'Developed draft ·' })).toHaveCount(
+      idx.drafts.filter((draft) => draft.contentStatus === 'developed').length,
+    );
+    await expect(catalog.locator('[data-sp-draft-item]').filter({ hasText: 'Outline ·' })).toHaveCount(
+      idx.drafts.filter((draft) => draft.contentStatus === 'outline').length,
+    );
+    await expect(catalog.locator('[data-sp-draft-item]').filter({ hasText: 'Outline · discussing' })).toHaveCount(1);
+  });
+
   test('draft page: noindex, Draft badge, no Copy AI Prompt, no Pagefind body, WIP banner', async ({ page }) => {
     await page.goto(`/${DRAFT}/`);
     await assertSeo(page, { canonical: `${SITE}/${DRAFT}/`, noindex: true });
@@ -120,6 +173,7 @@ test.describe('machine-readable surfaces', () => {
     const locs: string[] = [];
     for (const m of maps) locs.push(...[...(await (await request.get(m)).text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((x) => x[1]));
     expect(locs).toContain(`${SITE}${ART}`);
+    expect(locs).not.toContain(`${SITE}/drafts/`);
     for (const d of draftUrls) expect(locs.filter((u) => new URL(u).pathname.startsWith(d))).toEqual([]);
     expect(locs.filter((u) => u.includes('/prototype/'))).toEqual([]);
   });

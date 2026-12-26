@@ -1,0 +1,56 @@
+{
+  "slug": "foundations-f1-3-core-web-vitals-lab-vs-field",
+  "archetype": "standard",
+  "title": "Core Web Vitals: lab vs field data",
+  "subtitle": "Thresholds, measurement APIs, CrUX vs RUM pipelines, LoAF attribution, sampling math per minute, and why synthetic scores diverge from real Chrome traffic.",
+  "summary": "A self-contained guide to measuring and interpreting Core Web Vitals (LCP, INP, CLS) across synthetic lab tools and real-user field pipelines (CrUX and custom RUM with web-vitals v6), verified against official W3C, Chrome, web.dev, and Lighthouse documentation as of 2026-12-22. Includes an interactive Lab vs Field Diagnostic Explorer and per-minute beacon-rate calculator.",
+  "phase": "published",
+  "contentStatus": "developed",
+  "primarySeries": "foundations",
+  "tags": [
+    "foundations",
+    "performance",
+    "core-web-vitals",
+    "rum",
+    "observability",
+    "web-platform"
+  ],
+  "concepts": [
+    "core-web-vitals",
+    "lcp",
+    "inp",
+    "cls",
+    "crux",
+    "rum",
+    "loaf",
+    "bfcache",
+    "soft-navigations"
+  ],
+  "version": 2,
+  "publishedAt": "2026-12-22",
+  "updatedAt": "2026-12-22",
+  "quickRead": {
+    "readingMinutes": 5,
+    "tldr": "Field data (p75 across real Chrome loads) tells you whether users experience fast, responsive, stable pages; lab data (controlled synthetic runs) tells you why a change moved a metric and reproduces the fix. Pair CrUX for 28-day baseline status with a sampled web-vitals v6 attribution RUM pipeline for root-cause debugging, and never treat a passing Lighthouse run as proof of field compliance.",
+    "keyTakeaways": [
+      "Core Web Vitals are evaluated at the 75th percentile of real page loads: LCP <= 2,500 ms (poor > 4,000 ms), INP <= 200 ms (poor > 500 ms, replacing FID on 2024-03-12), and CLS <= 0.1 (poor > 0.25).",
+      "Lab tools (Lighthouse default: simulated Slow 4G, 150 ms TCP RTT, 1,638.4 Kbps, 4x CPU slowdown) cannot model warm caches, real device diversity, third-party blocking, bfcache restores, or actual user interactions.",
+      "web-vitals is now at v6.2.3 (~3 KB brotli standard, ~1.5 KB extra for attribution). v4+ renamed resourceLoadTime to resourceLoadDuration; v5 removed onFID() and renamed element to target; v6 added soft-navigation reporting (Chromium 151+) and flipped includeProcessedEventEntries to false.",
+      "Use Long Animation Frames (LoAF, stable since Chrome 123) joined with onINP() attribution to pinpoint slow scripts—and add crossorigin=\"anonymous\" plus Timing-Allow-Origin headers or third-party scripts stay opaque.",
+      "Budget RUM ingestion per minute before turning on 100% attribution: at Northloom's fictional 20K avg pv/min baseline (ASSUMPTION: 2 KB batched attribution payload), 100% sampling produces 40 MB/min (1.73 TB/month decimal), whereas 5% stays at 2 MB/min (86.4 GB/month)."
+    ]
+  },
+  "thumbnailAlt": "Split diagnostic diagram comparing controlled synthetic lab traces (Lighthouse simulated Slow 4G) against real-user field distributions (CrUX 28-day p75 and custom RUM attribution beacons feeding LCP, INP, and CLS diagnostics).",
+  "features": {
+    "audio": false,
+    "pdf": true
+  },
+  "pages": [
+    {
+      "title": "Core Web Vitals: lab vs field data",
+      "entry": "pages/index.mdx",
+      "summary": "A self-contained guide to measuring and interpreting Core Web Vitals (LCP, INP, CLS) across synthetic lab tools and real-user field pipelines (CrUX and custom RUM with web-vitals v6), verified against official W3C, Chrome, web.dev, and Lighthouse documentation as of 2026-12-22. Includes an interactive Lab vs Field Diagnostic Explorer and per-minute beacon-rate calculator."
+    }
+  ],
+  "relations": []
+}

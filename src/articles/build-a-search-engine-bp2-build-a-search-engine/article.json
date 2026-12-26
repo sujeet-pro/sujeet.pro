@@ -1,0 +1,27 @@
+{
+  "slug": "build-a-search-engine-bp2-build-a-search-engine",
+  "archetype": "building-block",
+  "title": "Build a search engine",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Build a search engine. It frames 7 planned parts: 1. Tokenizers and analyzers; 2. Inverted index and postings compression; 3. BM25 and top-k with WAND; 4. Segments, merges, near-real-time refresh; 5. Doc values and facets; 6. Term dictionary as an FST; 7. A mini Elasticsearch on top of Lucene: REST API, mappings, shards, scatter-gather as a decision for Northloom and proposes a lab about A part selector that exposes the state and behavior of each built step; no runnable implementation exists yet..",
+  "phase": "idea",
+  "primarySeries": "build-a-search-engine",
+  "tags": [
+    "building-block pillar",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Build a search engine",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Build a search engine. It frames 7 planned parts: 1. Tokenizers and analyzers; 2. Inverted index and postings compression; 3. BM25 and top-k with WAND; 4. Segments, merges, near-real-time refresh; 5. Doc values and facets; 6. Term dictionary as an FST; 7. A mini Elasticsearch on top of Lucene: REST API, mappings, shards, scatter-gather as a decision for Northloom and proposes a lab about A part selector that exposes the state and behavior of each built step; no runnable implementation exists yet.."
+    }
+  ]
+}

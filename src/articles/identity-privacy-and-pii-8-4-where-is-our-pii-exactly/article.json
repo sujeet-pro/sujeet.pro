@@ -1,0 +1,27 @@
+{
+  "slug": "identity-privacy-and-pii-8-4-where-is-our-pii-exactly",
+  "archetype": "standard",
+  "title": "Where is our PII, exactly?",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Where is our PII, exactly?. It frames Data map, schema tagging, lineage, classification with LLMs as a decision for Northloom and proposes a lab about Lineage graph with PII highlighted.",
+  "phase": "idea",
+  "primarySeries": "identity-privacy-and-pii",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Where is our PII, exactly?",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Where is our PII, exactly?. It frames Data map, schema tagging, lineage, classification with LLMs as a decision for Northloom and proposes a lab about Lineage graph with PII highlighted."
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "slug": "foundations-f4-2-event-driven-architecture-and-event-sourcing",
+  "archetype": "standard",
+  "title": "Event-driven architecture and event sourcing",
+  "subtitle": "Separate event-driven integration from append-only storage. Use transactional outboxes and sagas to decouple services, and pay the event-sourcing tax only where audit, replay, or temporal queries earn it.",
+  "summary": "How commands, notifications, and event-carried state transfer differ; choreography vs orchestration sagas; when to stay on CRUD plus an audit log instead of event sourcing; append-only store mechanics, CQRS projections, schema evolution with upcasting, GDPR Article 17 erasure traps, and a Northloom decision frame across orders, inventory, gift cards, and catalog.",
+  "phase": "published",
+  "contentStatus": "developed",
+  "primarySeries": "foundations",
+  "tags": [
+    "foundations",
+    "distributed-systems",
+    "event-driven",
+    "event-sourcing",
+    "cqrs",
+    "sagas",
+    "gdpr"
+  ],
+  "concepts": [
+    "event-driven-architecture",
+    "event-sourcing",
+    "cqrs",
+    "event-carried-state-transfer",
+    "transactional-outbox",
+    "saga-pattern",
+    "optimistic-concurrency",
+    "upcasting",
+    "crypto-shredding",
+    "read-projections"
+  ],
+  "version": 2,
+  "publishedAt": "2026-12-22",
+  "updatedAt": "2026-12-22",
+  "quickRead": {
+    "readingMinutes": 5,
+    "tldr": "Event-driven architecture is an integration pattern; event sourcing is a storage pattern. Use request-driven ACID writes at the user edge plus a transactional outbox for async fan-out, and default to CRUD + audit log unless regulatory history, temporal queries, or replayable state justify event sourcing. For Northloom, keep the product catalog in CRUD + outbox, run gift-card balances and inventory movements as append-only ledgers, and enforce GDPR Article 17 erasure with forgettable payloads or crypto-shredding planned before personal data enters the log.",
+    "keyTakeaways": [
+      "Keep event-driven integration separate from event sourcing: a service can publish domain events via a transactional outbox while storing current state in ordinary mutable rows.",
+      "Name past-tense facts, not imperative commands: passive-aggressive events like SendEmail re-introduce coupling, while Event-Carried State Transfer trades producer callbacks for payload bloat and stale-overwrite risk.",
+      "Default to CRUD + an audit table: adopt event sourcing only when audit integrity, point-in-time queries, or rebuilding divergent read models outweigh schema-evolution, snapshot, and replay costs.",
+      "Apache Kafka is a transport log, not an event store: it lacks cheap per-aggregate stream reads and optimistic concurrency, and log compaction deletes the history event sourcing requires.",
+      "Plan GDPR Article 17 erasure before writing PII: crypto-shredding leaves encrypted ciphertext in the immutable log, so backup-copy keys, KMS retention windows, and cached projections must be handled alongside legal review."
+    ]
+  },
+  "thumbnailAlt": "Diagram showing a command handler appending immutable past-tense domain events with optimistic concurrency to an append-only stream, snapshots accelerating tail replay, upcasters normalizing v1 events to v2, and asynchronous projections feeding separate read stores with PII redacted after key erasure.",
+  "features": {
+    "audio": false,
+    "pdf": true
+  },
+  "pages": [
+    {
+      "title": "Event-driven architecture and event sourcing",
+      "entry": "pages/index.mdx",
+      "summary": "Message taxonomy, choreography vs orchestration sagas, transactional outbox, when not to use event sourcing, append-only concurrency and snapshots, CQRS projections, schema evolution and upcasting, GDPR Article 17 deletion strategies, Northloom domain decisions, failure modes, rollout and observability, and an interactive Event Log, Replay & Projection Explorer."
+    }
+  ],
+  "relations": []
+}

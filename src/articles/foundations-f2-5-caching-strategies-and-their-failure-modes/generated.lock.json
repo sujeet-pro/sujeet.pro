@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "artifacts": {
+    "exports/foundations-f2-5-caching-strategies-and-their-failure-modes.pdf": {
+      "pipeline": "pdf",
+      "inputHash": "5f04db2c3d339618785ed73f0c48b38d0512a91145a574e13ab634560017a49c",
+      "outputHash": "86e8562ac75a7e99a03b1671c633f38dd7617e72acc42ce90dbdf83c87207a1c",
+      "toolVersion": "playwright@1.65.1+chromium@159.0.8154.6+pdf-lib@1.17.1+astro@7.4.13",
+      "generatedAt": "2026-12-22T10:46:00Z"
+    }
+  }
+}

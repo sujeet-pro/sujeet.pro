@@ -1,0 +1,27 @@
+{
+  "slug": "catalog-intelligence-1-5-stop-the-model-from-inventing-claims",
+  "archetype": "business-story",
+  "title": "Stop the model from inventing claims",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Stop the model from inventing claims. It frames Grounding against attributes, regulated claims (“100% cashmere”, “organic”), banned phrases, brand voice as a decision for Northloom and proposes a lab about Generated copy with unsupported claims highlighted.",
+  "phase": "idea",
+  "primarySeries": "catalog-intelligence",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Stop the model from inventing claims",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Stop the model from inventing claims. It frames Grounding against attributes, regulated claims (“100% cashmere”, “organic”), banned phrases, brand voice as a decision for Northloom and proposes a lab about Generated copy with unsupported claims highlighted."
+    }
+  ]
+}

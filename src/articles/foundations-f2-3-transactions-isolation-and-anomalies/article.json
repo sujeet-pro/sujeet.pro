@@ -1,0 +1,57 @@
+{
+  "slug": "foundations-f2-3-transactions-isolation-and-anomalies",
+  "archetype": "standard",
+  "title": "Transactions, isolation, and anomalies",
+  "subtitle": "ACID internals, MVCC and locking mechanics, real-engine isolation gaps, and how to prevent silent write skew without killing throughput.",
+  "summary": "A practical engineering guide to database transactions: WAL, ARIES, and durability knobs; MVCC in PostgreSQL, MySQL InnoDB, SQL Server, and Oracle; ANSI SQL-92 vs Berenson (1995) and Adya (1999) anomaly taxonomies; optimistic vs pessimistic concurrency; SSI retry discipline (SQLSTATE 40001); deadlocks and distributed transaction boundaries; Northloom checkout/inventory/gift-card decisions; and an interactive Anomaly & Isolation Level Simulator.",
+  "phase": "published",
+  "contentStatus": "developed",
+  "primarySeries": "foundations",
+  "tags": [
+    "foundations",
+    "databases",
+    "transactions",
+    "isolation",
+    "concurrency",
+    "distributed-systems"
+  ],
+  "concepts": [
+    "acid-properties",
+    "write-ahead-logging",
+    "mvcc",
+    "isolation-levels",
+    "write-skew",
+    "serializable-snapshot-isolation",
+    "row-level-locking",
+    "deadlocks",
+    "two-phase-commit",
+    "transactional-outbox"
+  ],
+  "version": 2,
+  "publishedAt": "2026-12-22",
+  "updatedAt": "2026-12-22",
+  "quickRead": {
+    "readingMinutes": 6,
+    "tldr": "Default isolation levels optimize throughput, not your business invariants. Understand which anomalies your engine actually permits—especially write skew under Snapshot Isolation (PostgreSQL Repeatable Read, MySQL InnoDB Repeatable Read plain reads, Oracle Serializable)—then match each write path to the cheapest mechanism that guarantees correctness: atomic conditional UPDATE, explicit row locks, or SSI with a bounded SQLSTATE 40001 retry loop.",
+    "keyTakeaways": [
+      "ACID is four separate mechanisms, not one switch: WAL and fsync govern atomicity and durability; DDL constraints plus application code govern consistency; MVCC, locking, and SSI govern isolation.",
+      "ANSI SQL-92 omits dirty writes (P0), lost updates (P4), read skew (A5A), and write skew (A5B), and real engines diverge sharply: PostgreSQL maps READ UNCOMMITTED to READ COMMITTED, PostgreSQL Repeatable Read blocks phantoms but allows write skew, MySQL InnoDB defaults to Repeatable Read with next-key locks on locking reads only, and Oracle Serializable is Snapshot Isolation.",
+      "Snapshot Isolation cannot stop write skew (Fekete et al., 2005): two concurrent transactions reading overlapping state and writing disjoint rows both commit unless guarded by SSI (SQLSTATE 40001), SELECT ... FOR UPDATE on a shared anchor row, or materialized conflict rows.",
+      "Every SERIALIZABLE or Repeatable Read writer needs a bounded retry loop for SQLSTATE 40001 (restarting from BEGIN with idempotent external side effects) and consistent lock ordering to avoid 40P01 deadlocks.",
+      "Avoid synchronous 2PC across services because coordinator crashes block YES-voters holding locks; keep transactions local to one database and bridge external side effects with the transactional outbox, idempotency keys, and sagas with semantic compensations."
+    ]
+  },
+  "thumbnailAlt": "Diagram comparing interleaved database transaction schedules across Read Uncommitted, Read Committed, Repeatable Read (Snapshot Isolation), Serializable (SSI), and Read Committed with FOR UPDATE, highlighting write skew, SQLSTATE 40001 aborts, and lock blocking.",
+  "features": {
+    "audio": false,
+    "pdf": true
+  },
+  "pages": [
+    {
+      "title": "Transactions, isolation, and anomalies",
+      "entry": "pages/index.mdx",
+      "summary": "ACID internals, MVCC and locking mechanics, ANSI SQL-92 vs Berenson/Adya anomaly taxonomy, real-engine isolation matrix, SSI retry discipline, deadlocks, 2PC vs Outbox/Saga, Northloom checkout/inventory/gift-card frame, and an interactive Anomaly & Isolation Level Simulator."
+    }
+  ],
+  "relations": []
+}

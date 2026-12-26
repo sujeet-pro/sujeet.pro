@@ -1,19 +1,9 @@
 import type { APIRoute } from 'astro';
-import { getDraftArticles, getPrototypes } from '../lib/articles/registry';
-import { DraftsIndexSchema } from '../lib/articles/schema';
+import { getDraftIndex } from '../lib/articles/drafts-index';
 
-// Unlisted tier (§3): this file is the ONLY place draft and prototype URLs exist in dist/.
-// It is fetched client-side by <DraftDiscovery /> only when `/?drafts=true`.
+// Unlisted tier (§3): this index and the noindex /drafts/ catalog are the only draft discovery surfaces.
+// The homepage fetches this file only for `/?drafts=true` in production.
 export const GET: APIRoute = () => {
-  const body = DraftsIndexSchema.parse({
-    drafts: getDraftArticles().map((a) => ({
-      slug: a.slug,
-      title: a.manifest.title,
-      archetype: a.manifest.archetype,
-      phase: a.manifest.phase,
-      url: `/${a.slug}/`,
-    })),
-    prototypes: getPrototypes().map((p) => ({ slug: p.slug, version: p.version, latest: p.latest, url: p.url })),
-  });
+  const body = getDraftIndex();
   return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json; charset=utf-8' } });
 };

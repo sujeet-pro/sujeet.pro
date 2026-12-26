@@ -1,0 +1,27 @@
+{
+  "slug": "catalog-intelligence-1-6-keep-content-in-sync-with-the-catalog",
+  "archetype": "business-story",
+  "title": "Keep content in sync with the catalog",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Keep content in sync with the catalog. It frames CDC from the PIM, regeneration triggers, versioning, human overrides that survive regeneration as a decision for Northloom and proposes a lab about Event timeline: price change, material change, override.",
+  "phase": "idea",
+  "primarySeries": "catalog-intelligence",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Keep content in sync with the catalog",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Keep content in sync with the catalog. It frames CDC from the PIM, regeneration triggers, versioning, human overrides that survive regeneration as a decision for Northloom and proposes a lab about Event timeline: price change, material change, override."
+    }
+  ]
+}

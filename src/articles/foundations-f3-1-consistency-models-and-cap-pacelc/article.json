@@ -1,0 +1,57 @@
+{
+  "slug": "foundations-f3-1-consistency-models-and-cap-pacelc",
+  "archetype": "standard",
+  "title": "Consistency models and CAP, PACELC",
+  "subtitle": "CAP constrains behavior during partitions; PACELC governs latency on every normal request. Pick the weakest consistency model that preserves each operation's invariants.",
+  "summary": "From Brewer's conjecture and Gilbert-Lynch's formal CAP proof to Abadi's PACELC trade-off, Kleppmann's critique of CP/AP labels, and the full consistency spectrum from strict serializability to eventual consistency. Maps etcd, ZooKeeper, Spanner, CockroachDB, DynamoDB, Cassandra, and PostgreSQL against real configuration knobs, anchors Northloom's per-operation choices in per-minute math, and includes an interactive Consistency Model & Partition Explorer.",
+  "phase": "published",
+  "contentStatus": "developed",
+  "primarySeries": "foundations",
+  "tags": [
+    "foundations",
+    "distributed-systems",
+    "consistency",
+    "cap-theorem",
+    "pacelc",
+    "databases"
+  ],
+  "concepts": [
+    "linearizability",
+    "strict-serializability",
+    "sequential-consistency",
+    "causal-consistency",
+    "session-guarantees",
+    "eventual-consistency",
+    "cap-theorem",
+    "pacelc",
+    "quorums",
+    "hlc"
+  ],
+  "version": 2,
+  "publishedAt": "2026-12-22",
+  "updatedAt": "2026-12-22",
+  "quickRead": {
+    "readingMinutes": 5,
+    "tldr": "CAP applies only during a network partition and uses strict definitions (linearizability and total availability across every non-failing node). PACELC captures the continuous trade-off: even when the network is healthy, coordination costs latency on every request. Rather than stamping a whole database CP or AP, assign the weakest guarantee per operation—strong/linearizable for Northloom inventory decrements, session guarantees for user profile edits, and eventual consistency for catalog browse.",
+    "keyTakeaways": [
+      "CAP does not mean 'pick two of three': partitions are a fault reality of asynchronous networks, so the partition-time choice is linearizability (C) versus total availability (A).",
+      "CAP's C (linearizability on a single register) is distinct from ACID's C (application invariants across multi-object transactions); strict serializability unifies linearizability with serializability.",
+      "PACELC names the always-on cost: synchronous quorum commits and TrueTime commit-wait add round trips on every write even when zero partitions exist.",
+      "Database-level CP/AP labels mislead: etcd, ZooKeeper, DynamoDB, Cassandra, PostgreSQL, Spanner, and CockroachDB expose different guarantees depending on read mode, commit flag, and quorum configuration.",
+      "Session guarantees (read-your-writes, monotonic reads, writes-follow-reads) and causal consistency eliminate most user-visible anomalies while staying available under partition."
+    ]
+  },
+  "thumbnailAlt": "Diagram comparing the consistency hierarchy from strict serializability and linearizability down through sequential, causal, PRAM, session guarantees, and eventual consistency alongside the PACELC partition and normal-operation trade-off quadrants.",
+  "features": {
+    "audio": false,
+    "pdf": true
+  },
+  "pages": [
+    {
+      "title": "Consistency models and CAP, PACELC",
+      "entry": "pages/index.mdx",
+      "summary": "CAP formal definitions, common misconceptions, PACELC latency-consistency trade-offs, strict-to-relaxed consistency hierarchy, replication and quorum math, Spanner TrueTime vs CockroachDB HLC, real-system matrix, Northloom per-operation choices, failure modes, day-2 observability, and an interactive Consistency Model & Partition Explorer."
+    }
+  ],
+  "relations": []
+}

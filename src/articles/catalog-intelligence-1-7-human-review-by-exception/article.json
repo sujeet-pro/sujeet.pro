@@ -1,0 +1,27 @@
+{
+  "slug": "catalog-intelligence-1-7-human-review-by-exception",
+  "archetype": "business-story",
+  "title": "Human review by exception",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Human review by exception. It frames Confidence routing, review queue design, feeding corrections back into prompts as a decision for Northloom and proposes a lab about Review queue simulator with routing thresholds.",
+  "phase": "idea",
+  "primarySeries": "catalog-intelligence",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Human review by exception",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Human review by exception. It frames Confidence routing, review queue design, feeding corrections back into prompts as a decision for Northloom and proposes a lab about Review queue simulator with routing thresholds."
+    }
+  ]
+}

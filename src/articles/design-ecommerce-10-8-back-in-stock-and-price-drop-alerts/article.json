@@ -1,0 +1,27 @@
+{
+  "slug": "design-ecommerce-10-8-back-in-stock-and-price-drop-alerts",
+  "archetype": "design-x",
+  "title": "Back-in-stock and price-drop alerts",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Back-in-stock and price-drop alerts. It frames Fan-out when 40k people wait on one SKU, fairness, dedup as a decision for Northloom and proposes a lab about An evolution-level selector and failure-injection proposal focused on Fan-out when 40k people wait on one SKU, fairness, dedup; no runnable lab exists yet..",
+  "phase": "idea",
+  "primarySeries": "design-ecommerce",
+  "tags": [
+    "design scenario",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Back-in-stock and price-drop alerts",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Back-in-stock and price-drop alerts. It frames Fan-out when 40k people wait on one SKU, fairness, dedup as a decision for Northloom and proposes a lab about An evolution-level selector and failure-injection proposal focused on Fan-out when 40k people wait on one SKU, fairness, dedup; no runnable lab exists yet.."
+    }
+  ]
+}

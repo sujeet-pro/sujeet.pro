@@ -1,0 +1,27 @@
+{
+  "slug": "foundations-f6-2-oauth-2-0-and-oidc-with-pkce",
+  "archetype": "standard",
+  "title": "OAuth 2.0 and OIDC with PKCE",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for OAuth 2.0 and OIDC with PKCE. It frames OAuth 2.0 and OIDC with PKCE as a decision for Northloom and proposes a lab about Flow step-through with attacker toggles.",
+  "phase": "idea",
+  "primarySeries": "foundations",
+  "tags": [
+    "foundations",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "OAuth 2.0 and OIDC with PKCE",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for OAuth 2.0 and OIDC with PKCE. It frames OAuth 2.0 and OIDC with PKCE as a decision for Northloom and proposes a lab about Flow step-through with attacker toggles."
+    }
+  ]
+}

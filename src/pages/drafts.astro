@@ -1,0 +1,27 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import DraftCatalog from '../components/DraftCatalog';
+import { getDraftIndex } from '../lib/articles/drafts-index';
+
+const catalog = getDraftIndex();
+const developedCount = catalog.drafts.filter((draft) => draft.contentStatus === 'developed').length;
+const outlineCount = catalog.drafts.length - developedCount;
+---
+
+<BaseLayout
+  title="Drafts | sujeet.pro"
+  description="Unlisted developed drafts, article outlines, and prototypes. Drafts are excluded from public listings."
+  canonicalPath="/drafts/"
+  noindex
+>
+  <div class="sp-page-hero">
+    <div class="sp-page-eyebrow"><span>sujeet.pro</span><span class="sp-page-eyebrow-muted">· Unlisted</span></div>
+    <h1>Drafts and prototypes</h1>
+    <p>
+      {developedCount} developed drafts and {outlineCount} planning outlines are available for direct review. All remain
+      unlisted, noindex, and in the idea phase until they pass the article workflow.
+    </p>
+  </div>
+
+  <DraftCatalog client:load data={catalog} className="sp-drafts-tray sp-drafts-catalog" />
+</BaseLayout>

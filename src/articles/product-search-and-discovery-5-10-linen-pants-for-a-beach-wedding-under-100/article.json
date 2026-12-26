@@ -1,0 +1,27 @@
+{
+  "slug": "product-search-and-discovery-5-10-linen-pants-for-a-beach-wedding-under-100",
+  "archetype": "standard",
+  "title": "Linen pants for a beach wedding under $100",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Linen pants for a beach wedding under $100. It frames LLM query to structured filters plus semantic retrieval, multi-turn refinement, latency and cost budgets, caching as a decision for Northloom and proposes a lab about Chat-to-filters demo.",
+  "phase": "idea",
+  "primarySeries": "product-search-and-discovery",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Linen pants for a beach wedding under $100",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Linen pants for a beach wedding under $100. It frames LLM query to structured filters plus semantic retrieval, multi-turn refinement, latency and cost budgets, caching as a decision for Northloom and proposes a lab about Chat-to-filters demo."
+    }
+  ]
+}

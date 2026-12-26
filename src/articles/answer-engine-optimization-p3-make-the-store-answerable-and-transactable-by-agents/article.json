@@ -1,0 +1,27 @@
+{
+  "slug": "answer-engine-optimization-p3-make-the-store-answerable-and-transactable-by-agents",
+  "archetype": "business-story",
+  "title": "Make the store answerable and transactable by agents",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Make the store answerable and transactable by agents. It frames L0 robots policy → L1 agent-readable pages → L2 grounded FAQs → L3 feeds and catalog API → L4 agentic checkout as a decision for Northloom and proposes a lab about An evolution-level selector that compares the proposed phases in this ladder; this interaction is not implemented yet..",
+  "phase": "idea",
+  "primarySeries": "answer-engine-optimization",
+  "tags": [
+    "series pillar",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Make the store answerable and transactable by agents",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Make the store answerable and transactable by agents. It frames L0 robots policy → L1 agent-readable pages → L2 grounded FAQs → L3 feeds and catalog API → L4 agentic checkout as a decision for Northloom and proposes a lab about An evolution-level selector that compares the proposed phases in this ladder; this interaction is not implemented yet.."
+    }
+  ]
+}

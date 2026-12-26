@@ -1,0 +1,27 @@
+{
+  "slug": "experimentation-and-metrics-4-3-assign-users-without-flicker-or-cache-fragmentation",
+  "archetype": "standard",
+  "title": "Assign users without flicker or cache fragmentation",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Assign users without flicker or cache fragmentation. It frames Deterministic hashing, salts, layers and mutual exclusion, anonymous to logged-in, assignment at SSR or the CDN edge as a decision for Northloom and proposes a lab about Bucketing simulator with cache hit ratio.",
+  "phase": "idea",
+  "primarySeries": "experimentation-and-metrics",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Assign users without flicker or cache fragmentation",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Assign users without flicker or cache fragmentation. It frames Deterministic hashing, salts, layers and mutual exclusion, anonymous to logged-in, assignment at SSR or the CDN edge as a decision for Northloom and proposes a lab about Bucketing simulator with cache hit ratio."
+    }
+  ]
+}

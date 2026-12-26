@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "artifacts": {
+    "exports/foundations-f2-1-choosing-storage-sql-document-key-value-wide-column.pdf": {
+      "pipeline": "pdf",
+      "inputHash": "1201cd118c0656fa3953293eab320eec34bb2d8313b92845d39e20638e8568b7",
+      "outputHash": "70384960dd452d1c2f1cce038a1a1f32535ce87cef5ebe270a17d31155bdcac5",
+      "toolVersion": "playwright@1.65.1+chromium@159.0.8154.6+pdf-lib@1.17.1+astro@7.4.13",
+      "generatedAt": "2026-12-22T10:26:48Z"
+    }
+  }
+}

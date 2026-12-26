@@ -1,0 +1,27 @@
+{
+  "slug": "answer-engine-optimization-3-1-ai-crawlers-are-a-growing-share-of-bot-traffic-what-are-they-doing",
+  "archetype": "standard",
+  "title": "AI crawlers are a growing share of bot traffic: what are they doing?",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for AI crawlers are a growing share of bot traffic: what are they doing?. It frames Training vs retrieval crawlers (GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended), robots controls, how citations are chosen as a decision for Northloom and proposes a lab about Bot traffic breakdown from sample logs.",
+  "phase": "idea",
+  "primarySeries": "answer-engine-optimization",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "AI crawlers are a growing share of bot traffic: what are they doing?",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for AI crawlers are a growing share of bot traffic: what are they doing?. It frames Training vs retrieval crawlers (GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended), robots controls, how citations are chosen as a decision for Northloom and proposes a lab about Bot traffic breakdown from sample logs."
+    }
+  ]
+}

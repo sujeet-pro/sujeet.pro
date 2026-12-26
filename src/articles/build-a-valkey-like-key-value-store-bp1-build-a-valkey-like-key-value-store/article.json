@@ -1,0 +1,27 @@
+{
+  "slug": "build-a-valkey-like-key-value-store-bp1-build-a-valkey-like-key-value-store",
+  "archetype": "building-block",
+  "title": "Build a Valkey-like key-value store",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Build a Valkey-like key-value store. It frames 7 planned parts: 1. RESP protocol and a single-threaded event loop; 2. Hash table with incremental rehashing; 3. Data types: skiplist sorted sets, compact encodings; 4. Expiry (lazy and active) and approximate LRU/LFU eviction; 5. Persistence: snapshot via fork and copy-on-write, append-only log and rewrite; 6. Replication and partial resync; 7. Cluster hash slots and resharding as a decision for Northloom and proposes a lab about A part selector that exposes the state and behavior of each built step; no runnable implementation exists yet..",
+  "phase": "idea",
+  "primarySeries": "build-a-valkey-like-key-value-store",
+  "tags": [
+    "building-block pillar",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Build a Valkey-like key-value store",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Build a Valkey-like key-value store. It frames 7 planned parts: 1. RESP protocol and a single-threaded event loop; 2. Hash table with incremental rehashing; 3. Data types: skiplist sorted sets, compact encodings; 4. Expiry (lazy and active) and approximate LRU/LFU eviction; 5. Persistence: snapshot via fork and copy-on-write, append-only log and rewrite; 6. Replication and partial resync; 7. Cluster hash slots and resharding as a decision for Northloom and proposes a lab about A part selector that exposes the state and behavior of each built step; no runnable implementation exists yet.."
+    }
+  ]
+}

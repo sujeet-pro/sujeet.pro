@@ -1,0 +1,27 @@
+{
+  "slug": "seo-at-catalog-scale-p2-seo-platform-for-a-20k-sku-store",
+  "archetype": "business-story",
+  "title": "SEO platform for a 20k-SKU store",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for SEO platform for a 20k-SKU store. It frames L0 hand-written meta → L1 generated meta → L2 facet and crawl control → L3 keyword universe and landing pages → L4 intent-consistent linking → L5 SEO regression CI as a decision for Northloom and proposes a lab about An evolution-level selector that compares the proposed phases in this ladder; this interaction is not implemented yet..",
+  "phase": "idea",
+  "primarySeries": "seo-at-catalog-scale",
+  "tags": [
+    "series pillar",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "SEO platform for a 20k-SKU store",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for SEO platform for a 20k-SKU store. It frames L0 hand-written meta → L1 generated meta → L2 facet and crawl control → L3 keyword universe and landing pages → L4 intent-consistent linking → L5 SEO regression CI as a decision for Northloom and proposes a lab about An evolution-level selector that compares the proposed phases in this ladder; this interaction is not implemented yet.."
+    }
+  ]
+}

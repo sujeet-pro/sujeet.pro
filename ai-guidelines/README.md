@@ -23,6 +23,7 @@ flowchart LR
 | [voice-and-quality.md](voice-and-quality.md) | Writing any prose, UI copy, commit or PR text | Register, banned filler, citation gate, `ASSUMPTION:` labels, UI copy rules |
 | [interactive-ux.md](interactive-ux.md) | Touching layouts, components, keyboard, CSS | Uniform container, `hybrid` stage layout, one keyboard dispatcher, dialogs, WCAG 2.1.4, print guard, CWV budgets |
 | [archetypes-and-standards.md](archetypes-and-standards.md) | Planning or reviewing article content | Four archetypes, evolution-first thesis, "right-size each level", E1–E10, AI-era economics, Generic ↔ AWS |
+| [article-authoring.md](article-authoring.md) | Drafting, outlining or reviewing articles | Staff+ audience, self-contained scope, Northloom as a proposed fictional example, evidence boundaries, phased delivery and interactive lab quality |
 | [commands.md](commands.md) | Running anything | npm scripts, which exist today, dev-server rule, verify chains |
 | [setup/local-audio.md](setup/local-audio.md) | Generating podcast audio | Apple-Silicon MLX + Kokoro setup, `scripts/setup-audio.sh`, troubleshooting |
 
@@ -32,7 +33,7 @@ Each workflow is exposed as a skill with the same name in both tools: `.junie/sk
 
 | Skill | Workflow file | Use for |
 | :--- | :--- | :--- |
-| `article` | [workflows/article.md](workflows/article.md) | Starting or advancing an article through `idea → … → published` |
+| `article` | [workflows/article.md](workflows/article.md) | Starting or advancing an article through `idea → … → published`; consult the shared authoring contract and editorial queue |
 | `article-prototype` | [workflows/article-prototype.md](workflows/article-prototype.md) | Standalone `prototypes/vN.html` previews, multi-variant layout switchers |
 | `article-media` | [workflows/article-media.md](workflows/article-media.md) | Visuals, per-stage WebPs, audio, PDF, lock hashes |
 | `article-social` | [workflows/article-social.md](workflows/article-social.md) | LinkedIn copy + `linkedin.json`, `llms-notes.md` |

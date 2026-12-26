@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "artifacts": {
+    "exports/foundations-f2-2-indexing-and-query-optimization.pdf": {
+      "pipeline": "pdf",
+      "inputHash": "edc7a3681a60f8a31e55217dad5a79f2894216b6dbc4b743f27302a8ed2bce3b",
+      "outputHash": "7f638a47e34a2c571afa15297dfba2bf023b90fd98d57dd04a6726afde32f38e",
+      "toolVersion": "playwright@1.65.1+chromium@159.0.8154.6+pdf-lib@1.17.1+astro@7.4.13",
+      "generatedAt": "2026-12-22T10:37:49Z"
+    }
+  }
+}

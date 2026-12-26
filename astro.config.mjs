@@ -25,6 +25,7 @@ const isListed = (page) => {
 	return (
 		!page.includes('/prototype/') &&
 		!pathname.startsWith('/print-export/') &&
+		!/^\/drafts\/?$/.test(pathname) &&
 		!/^\/404\/?$/.test(pathname) &&
 		!(first && draftSlugs.has(first))
 	);

@@ -1,0 +1,27 @@
+{
+  "slug": "product-search-and-discovery-5-11-give-merchandisers-control-without-code",
+  "archetype": "standard",
+  "title": "Give merchandisers control without code",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Give merchandisers control without code. It frames Pins, boosts, campaigns, a rules engine with LLM-assisted rule authoring as a decision for Northloom and proposes a lab about Rule builder with result preview.",
+  "phase": "idea",
+  "primarySeries": "product-search-and-discovery",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Give merchandisers control without code",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Give merchandisers control without code. It frames Pins, boosts, campaigns, a rules engine with LLM-assisted rule authoring as a decision for Northloom and proposes a lab about Rule builder with result preview."
+    }
+  ]
+}

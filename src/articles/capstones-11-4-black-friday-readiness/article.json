@@ -1,0 +1,27 @@
+{
+  "slug": "capstones-11-4-black-friday-readiness",
+  "archetype": "business-story",
+  "title": "Black Friday readiness",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Black Friday readiness. It frames 7.10, 10.2, 10.4, 10.6, KV store and log mini-series as a decision for Northloom and proposes a lab about An end-to-end phase and metric walkthrough for Peak throughput, error budget held; this is a proposed interaction only..",
+  "phase": "idea",
+  "primarySeries": "capstones",
+  "tags": [
+    "capstone",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Black Friday readiness",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Black Friday readiness. It frames 7.10, 10.2, 10.4, 10.6, KV store and log mini-series as a decision for Northloom and proposes a lab about An end-to-end phase and metric walkthrough for Peak throughput, error budget held; this is a proposed interaction only.."
+    }
+  ]
+}

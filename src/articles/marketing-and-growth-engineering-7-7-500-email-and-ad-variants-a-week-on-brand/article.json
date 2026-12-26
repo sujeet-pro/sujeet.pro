@@ -1,0 +1,27 @@
+{
+  "slug": "marketing-and-growth-engineering-7-7-500-email-and-ad-variants-a-week-on-brand",
+  "archetype": "business-story",
+  "title": "500 email and ad variants a week, on brand",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for 500 email and ad variants a week, on brand. It frames Generated creative, brand voice evals, approval workflow, bandit allocation as a decision for Northloom and proposes a lab about Variant generator with eval scores.",
+  "phase": "idea",
+  "primarySeries": "marketing-and-growth-engineering",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "500 email and ad variants a week, on brand",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for 500 email and ad variants a week, on brand. It frames Generated creative, brand voice evals, approval workflow, bandit allocation as a decision for Northloom and proposes a lab about Variant generator with eval scores."
+    }
+  ]
+}

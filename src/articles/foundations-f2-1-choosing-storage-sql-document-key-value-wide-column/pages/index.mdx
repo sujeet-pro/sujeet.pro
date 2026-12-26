@@ -1,0 +1,334 @@
+import StoragePickerLab from '../components/StoragePickerLab.tsx';
+
+## Decision brief
+
+**"SQL vs NoSQL" is a poor decision frame.** PostgreSQL stores and GIN-indexes binary JSON (`jsonb`), MongoDB executes multi-document ACID transactions across shards, DynamoDB runs 100-item transactional writes, and Cassandra exposes tunable quorum consistency per query. Engine category names no longer tell you what a product guarantees.
+
+Start from **operations, invariants, and storage-engine mechanics** instead. For Northloom's product catalog, start with a **managed relational SQL database** (PostgreSQL) because products, variants, categories, and market prices share multi-entity relationships and require transactional updates; use typed columns for filtered fields and bounded `jsonb` for sparse category attributes. Earn specialized stores—document, key-value, or wide-column—only when a named workload hits a measurable trigger such as write saturation, hot-partition ceilings, or isolation mismatch.
+
+**Primary outcome lever:** **Risk** (preventing unrecoverable modeling mistakes and premature operational sprawl). Guardrails: per-operation p99 latency, correctness invariants (zero silent oversell or partial catalog publishes), migration reversibility, and on-call burden. Engine limits and docs in this article were verified as of **2026-12-22**.
+
+## Workload-first mental model
+
+Five rules before you look at a vendor logo:
+
+1. **Access patterns beat data size.** A 10 TB dataset of primary-key lookups scales more cleanly than a 100 GB dataset serving ad-hoc multi-table joins.
+2. **Model writes and invariants before reads.** List every mutation that must commit atomically and every stale read the business forbids.
+3. **Consistency is per-operation, not per-database.** Most engines let you choose consistency per call—and charge latency, availability, or capacity units for the stronger option.
+4. **Data structures enforce hard tradeoffs.** B-trees favor predictable point/range reads at the cost of page rewrites; LSM-trees absorb sequential appends at the cost of compaction, space amplification, and tombstone scans.
+5. **Operational capacity is a hard constraint.** A theoretically optimal engine your team cannot debug during a compaction storm or failover is the wrong choice.
+
+### Operations and invariants checklist
+
+Before comparing engines, write down four lists:
+
+| Dimension | Questions to answer in writing | Why it constrains storage |
+| :--- | :--- | :--- |
+| **Read paths** | Point lookup by ID? Multi-attribute filter? Full-text search? Time-range scan? Multi-hop traversal? | Unplanned filters break key-value and wide-column models. |
+| **Write paths** | Mostly updates in place, or mostly immutable appends? Expected write-to-read ratio? Peak burst per minute? | Determines B-tree vs LSM-tree amplification fit and WAL pressure. |
+| **Invariants** | Which updates span multiple entities atomically? Can a read see stale data, and for how long? What happens on duplicate retries? | Forces ACID transaction boundaries vs idempotent single-key writes. |
+| **Operations** | Backup/restore RTO & RPO? Schema migration safety? Team debugging depth? Managed vs self-hosted? | Eliminates clusters the team cannot safely run at 03:00. |
+
+**Scope boundary:** This article focuses on the four primary OLTP operational store models—**relational SQL, document, key-value, and wide-column**. It does not prescribe full-text search engines (inverted indexes), analytical warehouses (columnar OLAP), vector indexes, or graph databases; those solve distinct retrieval and traversal problems and usually arrive as derived projections fed from an operational system of record. Distributed consensus engines and NewSQL databases appear briefly where they bridge SQL semantics with horizontal write scale.
+
+## Northloom design frame and traffic arithmetic
+
+Northloom is a fictional direct-to-consumer storefront used for concrete workload reasoning—not a real company or observed benchmark. All traffic rates are kept **per minute** with explicit arithmetic:
+
+| Input | Value | Basis | Derived rate / note |
+| :--- | :--- | :--- | :--- |
+| Monthly active users | 50M MAU | Design-frame input | Context only; does not determine concurrency or write rate. |
+| Average page views | 20,000 / min | Design-frame input | `20,000 / 60 = 333.3 views/s` (`1,200,000 / hr`; `28.8M / day` if flat, though real traffic is diurnal). |
+| Peak page views | 100,000 / min | `ASSUMPTION:` (5× average) | `100,000 / 60 = 1,666.7 views/s` during peak drops. |
+| Catalog size | 20,000 SKUs, 100,000 variants | `ASSUMPTION:` | Small relational footprint in row count; fits comfortably on one primary. |
+| Origin views (if 30% miss CDN) | 6,000 / min avg; 30,000 / min peak | `ASSUMPTION:` (70% edge hit rate) | `20,000 × 0.30 = 6,000/min` (`100/s`); `100,000 × 0.30 = 30,000/min` (`500/s`). |
+| DB reads (if 3 queries/origin view) | 18,000 / min avg; 90,000 / min peak | `ASSUMPTION:` (unmeasured query fan-out) | `6,000 × 3 = 18,000/min` (`300/s`); `30,000 × 3 = 90,000/min` (`1,500/s`). |
+
+Those numbers prove **why sizing starts with access patterns**: 90,000 reads per minute (`1,500/s`) is below DynamoDB's single-partition limit (`3,000` RCU/s = `180,000` reads/min) **only for `<= 4 KB` single-item strongly consistent reads** (`10 KB` items cost `3` RCU each and drop that cap to `60,000` reads/min; range `Query` calls bill by total bytes read before filtering). The same `90,000/min` read rate is modest for a well-indexed PostgreSQL primary plus a read replica. Missing inputs—write rate per minute, row/document payload size, hot-SKU skew, and replication topology—still prevent quoting instance sizes or monthly cloud bills here.
+
+## Storage paradigms in depth
+
+### 1. Relational SQL (with JSONB hybrid)
+
+Relational databases store typed rows in tables, enforce constraints via DDL (`PRIMARY KEY`, `FOREIGN KEY`, `CHECK`, `UNIQUE`), and compile SQL joins, aggregations, and window functions through a cost-based query planner.
+
+- **Concurrency via MVCC:** In [PostgreSQL MVCC](https://www.postgresql.org/docs/current/mvcc-intro.html), readers do not block writers and writers do not block readers; each statement sees a consistent snapshot. Explicit row and table locks remain available for conflict-heavy paths such as stock reservation.
+- **Isolation levels are tunable:** [PostgreSQL Transaction Isolation](https://www.postgresql.org/docs/current/transaction-iso.html) defaults to `Read Committed` (new snapshot per statement). `Repeatable Read` takes a snapshot at the first non-transaction-control statement and prevents phantom reads in PostgreSQL. `Serializable` prevents all listed anomalies, including serialization anomalies, at the cost of retry logic when conflicts abort transactions. (`Read Uncommitted` behaves identically to `Read Committed` in PostgreSQL.)
+- **JSONB hybrid:** [PostgreSQL JSON Types](https://www.postgresql.org/docs/current/datatype-json.html) distinguishes `json` (exact text copy, reparsed on each read) from `jsonb` (decomposed binary format, slightly slower on insert, faster to query, indexable). [GIN indexes](https://www.postgresql.org/docs/current/gin.html) offer two operator classes: `jsonb_ops` (default: supports `@>`, `@?`, `@@`, `?`, `?|`, `?&`) and `jsonb_path_ops` (smaller/faster for `@>`, `@?`, `@@` only).
+- **Verified hard limits ([PostgreSQL Limits](https://www.postgresql.org/docs/current/limits.html)):** max relation size `32 TB` (default `8,192`-byte `BLCKSZ`), max field size `1 GB`, max `1,600` columns per table (dropped columns still count; tuples excluding out-of-line TOAST must fit one `8,192`-byte heap page), max `32` columns per index, max `32,767` `CHECK` constraints per table, max `65,535` query parameters, and `2^32` out-of-line TOAST values per table.
+
+**Fits when:** multi-entity relationships, evolving query shapes, strict referential integrity, ad-hoc reporting, and mixed typed + sparse attributes.  
+**Hurts when:** high-rate immutable append streams saturate single-primary WAL/indexes/autovacuum, or horizontal write sharding becomes unavoidable without middleware (such as Vitess) or NewSQL.
+
+### 2. Document stores
+
+Document engines persist nested JSON/BSON records keyed by an identifier. You embed data read and mutated together to eliminate runtime joins—modeling around **aggregate boundaries** instead of third normal form.
+
+- **Aggregate boundaries decide success:** Embedding a small, fixed set of child items (e.g., an order with its line items) lets one fetch return the full unit. Referencing other collections reintroduces extra round trips.
+- **Unbounded arrays are a classic trap:** [MongoDB Schema Design Anti-Patterns](https://www.mongodb.com/docs/manual/data-modeling/design-antipatterns/unbounded-arrays) explicitly flags arrays that grow forever (such as all product reviews inside a product document). Growth hits the size cap, bloats WiredTiger cache pages, and degrades index updates. Use the **subset pattern** (embed only the latest N items) or the [outlier pattern](https://www.mongodb.com/docs/manual/data-modeling/design-patterns/group-data/outlier-pattern) (overflow extreme records into linked documents).
+- **Schema evolution still needs guardrails:** Flexible documents let teams add optional fields without DDL locks, but unvalidated writes drift into silent bugs. Enforce critical invariants at write time using [`$jsonSchema` validation](https://www.mongodb.com/docs/manual/core/schema-validation/specify-json-schema), which can also combine with query operators such as `$expr`.
+- **Verified limits and transaction caveats ([MongoDB Limits](https://www.mongodb.com/docs/manual/reference/limits), [Parameters](https://www.mongodb.com/docs/manual/reference/parameters), [Transaction Production Considerations](https://www.mongodb.com/docs/manual/core/transactions-production-consideration)):** max BSON document size is **`16 MiB`** (larger blobs require GridFS or external object storage); max nesting depth is **`100` levels**; max writes per single batch command is **`100,000`** (drivers split larger batches). Multi-document transactions default to **`60` seconds** max lifetime (`transactionLifetimeLimitSeconds`, minimum `1` s). MongoDB removed the historical 16 MB total transaction oplog cap by splitting writes across multiple oplog entries, though each individual oplog entry remains capped at `16 MiB`. Uncommitted transactions that put excessive pressure on the WiredTiger cache abort with write conflicts or `TransactionTooLargeForCache`.
+
+**Fits when:** data is read/updated as bounded aggregates, schema varies naturally across record types, and cross-document invariants are rare.  
+**Hurts when:** engineers normalize collections like SQL tables and do application-side joins, or when heavy cross-document transactions trigger long cache pressure.
+
+### 3. Key-value stores
+
+Key-value engines map a primary key (or partition key + sort key) to a value with minimal parsing. The application owns secondary access patterns, serialization, and cache-to-source-of-truth invalidation.
+
+Two distinct operational shapes sit under this label:
+
+- **In-memory data-structure stores** (Redis, Valkey, Memcached): sub-millisecond ephemeral caching, session state, rate limits, leaderboards, and locks. Optional persistence trades latency/memory overhead for crash recovery.
+- **Durable managed key-value / wide-row hybrids** (Amazon DynamoDB): multi-AZ persistence, optional Streams, GSIs, and item collections keyed by `(partition key, sort key)`.
+
+**Verified Amazon DynamoDB limits & economics** (binary units: `1 KB = 1,024` bytes; as of **2026-12-22**):
+
+| Constraint / Knob | Verified value | Operational consequence | Source |
+| :--- | :--- | :--- | :--- |
+| Max item size | `400 KB` (fixed; UTF-8 attr names + values) | Exceeding returns `ValidationException`; compress or spill blobs to S3. | [Constraints](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Constraints.html), [Large items](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-use-s3-too.html) |
+| Key lengths & nesting | PK `1–2,048` B; SK `1–1,024` B; `32` nested levels | Plan composite key encoding early. | [Constraints](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Constraints.html) |
+| Per-partition throughput | `3,000` RCU/s & `1,000` WCU/s (independent) | Adaptive capacity isolates hot keys automatically, but **one single key** cannot exceed this ceiling; it also will not split an item collection with an LSI. | [Partition keys](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html), [Adaptive capacity](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html) |
+| LSI item collection cap | `10 GB` per partition key value (fixed) | Tables with LSIs fail writes with `ItemCollectionSizeLimitExceededException` past `10 GB`. | [BatchWriteItem API](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_BatchWriteItem.html) |
+| Default throughput quotas | `40,000` RRU/WRU per table (on-demand & provisioned, adjustable); `80,000` account (provisioned) | New on-demand tables start with **`12,000` RRU/s & `4,000` WRU/s** warm throughput. | [Service Quotas](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/ServiceQuotas.html), [Warm throughput](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput-scenarios.html) |
+| Secondary indexes | `5` LSIs (fixed), `20` GSIs (adjustable), `100` projected `INCLUDE` attrs combined | Sparse GSIs cut cost; unindexed filters degrade to full scans. | [Service Quotas](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/ServiceQuotas.html) |
+| Read cost per `4 KB` | Eventual `0.5` RCU/RRU · Strong `1` · Transactional `2` | AWS example: a `10 KB` item read costs `1.5` eventual / `3` strong / `6` transactional units. | [DynamoDB Pricing](https://aws.amazon.com/dynamodb/pricing) |
+| Write cost per `1 KB` | Standard `1` WCU/WRU · Transactional `2` | AWS example: a `10 KB` item write costs `10` standard / `20` transactional units. | [DynamoDB Pricing](https://aws.amazon.com/dynamodb/pricing) |
+| `TransactWriteItems` / `TransactGetItems` | Up to `100` distinct items, `4 MB` aggregate (same account & Region) | Idempotent via `ClientRequestToken`; conflicts raise `TransactionCanceledException`. | [Transactions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html) |
+| `BatchWriteItem` | Up to `25` puts/deletes (no updates), `16 MB` request | Non-atomic: partial failures must be retried via `UnprocessedItems`. | [BatchWriteItem API](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_BatchWriteItem.html) |
+
+**Single-table vs multi-table tradeoffs in DynamoDB:** AWS's [modeling guidance](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-modeling-nosql.html) and [foundations guide](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/data-modeling-foundations.html) distinguish the two rather than mandating one:
+
+| Dimension | Single-table design | Multi-table design |
+| :--- | :--- | :--- |
+| **Access correlation** | Best when multiple entity types are always fetched together in one item collection (`PK` locality). | Best when entities have independent access patterns and low correlation. |
+| **Operations & governance** | One backup/throughput unit, harder per-entity RBAC, TTL, and analytics export. | Clean operational, security, and stream boundaries per entity. |
+| **Developer ergonomics** | Overloaded GSIs and mixed item types complicate typed SDK mappers and GraphQL resolvers. | Simpler code, clearer schemas; cross-entity reads use separate calls or `TransactGetItems`. |
+
+**Hot partitions:** Using `date` or a fixed `status` as the sole partition key concentrates all writes onto one logical key. Even with adaptive capacity isolating that key on its own partition, throughput stops at `1,000` WCU/s (`1 KB` items) or `3,000` RCU/s (`4 KB` items). Spread load with composite keys or bounded write-sharding suffixes (`key#0..N`).
+
+### 4. Wide-column stores (LSM-based)
+
+Wide-column databases (Apache Cassandra, ScyllaDB) partition rows by a hashed partition key and order rows within each partition by clustering keys. As [Cassandra's architecture](https://cassandra.apache.org/doc/stable/cassandra/architecture/dynamo.html) documents, they pair Dynamo-style consistent hashing and multi-leader replication with an **LSM-tree** local storage engine.
+
+- **Write path ([Storage Engine](https://cassandra.apache.org/doc/stable/cassandra/architecture/storage-engine.html)):** Writes append sequentially to a durable **CommitLog** and enter an in-memory **Memtable** in sorted order. When memory thresholds fill (`memtable_cleanup_threshold`) or the commit log approaches its limit, the memtable flushes to an immutable **SSTable** (`Data.db`, Bloom filter `Filter.db`, partition/row indexes, `Summary.db`, `Statistics.db`). Background **compaction** merges SSTables over time.
+- **Compaction strategies matter:**
+  - **STCS** (Size-Tiered, legacy default): merges similarly sized SSTables; suited to write-heavy workloads, but major compaction requires substantial free disk space due to space amplification ([STCS docs](https://cassandra.apache.org/doc/stable/cassandra/managing/operating/compaction/stcs.html)).
+  - **LCS** (Leveled): maintains non-overlapping fixed-size runs per level; tighter space amplification and predictable reads, higher write/compaction I/O.
+  - **TWCS** (Time Window): buckets SSTables by time window so expired TTL'd time-series SSTables can be dropped wholesale ([TWCS docs](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/twcs.html)).
+  - **UCS** (Unified Compaction Strategy): stateless, parallelized density-leveled compaction—Cassandra's recommended default for new tables starting in 5.0 ([UCS docs](https://cassandra.apache.org/doc/stable/cassandra/managing/operating/compaction/ucs.html)).
+- **Tombstones are silent latency bombs ([Tombstones docs](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html), [`cassandra.yaml`](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)):** Deletes do not erase bytes in place; they write timestamped markers (**tombstones**) through the write path. Expired TTL data also becomes tombstones. Default safety thresholds abort runaway reads: `tombstone_warn_threshold = 1000` and `tombstone_failure_threshold = 100000`. If a replica stays down longer than `gc_grace_seconds` (default `864000` s / 10 days) before recovering, tombstones can be compacted away and **deleted data can resurrect**. Additional guardrails in Cassandra 4.1+ default configs: `batch_size_warn_threshold = 5KiB`, `batch_size_fail_threshold = 50KiB` (multi-partition batches), and `compaction_large_partition_warning_threshold = 100MiB`.
+- **Query-first modeling:** You design one table per query around `(partition_key, clustering_key)`. Cross-partition joins do not exist; changing query order requires writing a second denormalized table (and keeping it synchronized).
+- **Tunable consistency ([Dynamo](https://cassandra.apache.org/doc/stable/cassandra/architecture/dynamo.html), [Guarantees](https://cassandra.apache.org/doc/stable/cassandra/architecture/guarantees.html), [`cqlsh`](https://cassandra.apache.org/doc/4.1/cassandra/tools/cqlsh.html)):** Levels implement Dynamo-style `R + W > N` without hardcoding replica count: `ONE`, `LOCAL_ONE`, `TWO`, `THREE`, `QUORUM`, `LOCAL_QUORUM` (strong within one DC), `EACH_QUORUM`, and `ALL`. Conditional updates (LWT via Paxos) provide linearizable compare-and-set via `SERIAL` / `LOCAL_SERIAL`. Note the subtle trap: if a conditional write uses learn-phase consistency `ANY`, only a `SERIAL` read is guaranteed to observe it—not even `ALL`.
+- **ScyllaDB's hardware twist:** ScyllaDB implements Cassandra compatibility on a C++ **shard-per-core** architecture via Seastar—one main reactor thread per logical core (plus a helper thread for blocking syscalls), avoiding JVM GC pauses and running compaction independently per shard/table ([ScyllaDB FAQ](https://docs.scylladb.com/manual/stable/faq.html)). Prepared statements enable token-aware routing directly to the owning shard. Recommended production memory is `16 GB` or `2 GB` per lcore, whichever is higher ([System Requirements](https://docs.scylladb.com/manual/stable/getting-started/system-requirements.html)).
+
+**Fits when:** append-heavy event/time-series/message logs, clear single-partition range scans, multi-region availability, and operators prepared to manage compaction, repairs, and tombstones.  
+**Hurts when:** unplanned query patterns, heavy update/delete queue-like datasets, or small teams lacking distributed-systems on-call depth.
+
+### Brief boundary note: Graph and NewSQL
+
+- **Graph databases** (e.g., Neo4j, Amazon Neptune) store edges with index-free adjacency for variable-depth traversals (fraud rings, identity graphs, recommendations). Skip them unless multi-hop path queries dominate.
+- **NewSQL** (e.g., Google Spanner, CockroachDB, TiDB, YugabyteDB) keeps SQL semantics while distributing writes via consensus (Paxos/Raft). You trade single-digit ms writes for cross-shard or cross-region serializability—usually a later step when vertical SQL + replicas actually hit a wall.
+
+## Storage-engine mechanics: B-tree vs LSM-tree
+
+The **RUM Conjecture** (Athanassoulis et al., [EDBT 2016](https://openproceedings.org/2016/conf/edbt/paper-12.pdf)) frames access-method tradeoffs across three overheads—**Read (R)**, **Update (U)**, and **Memory/Storage (M)**: setting upper bounds on any two establishes a lower bound on the third. It is a conjecture, not an absolute wall—modern engines optimize all three up to a point—but it predicts where B-trees and LSM-trees spend disk I/O.
+
+| Property | B-tree (update-in-place) | LSM-tree (append + merge) |
+| :--- | :--- | :--- |
+| **Typical engines** | PostgreSQL, MySQL InnoDB, MongoDB WiredTiger | Apache Cassandra, ScyllaDB, RocksDB |
+| **Write path** | Append WAL + modify target page in buffer pool + flush dirty page later (random I/O at disk). | Append CommitLog + insert into sorted in-memory Memtable + sequential SSTable flush. |
+| **Read path** | Deterministic tree descent to one leaf page (predictable lookup depth). | Check Memtable + Bloom filters across SSTable levels, then merge candidate versions. |
+| **Read amplification** | **Low** — one path to the authoritative page. | **Higher** — multiple SSTables may hold updates or tombstones (mitigated by Bloom filters + LCS/UCS). |
+| **Write amplification** | **Higher for small random updates** — updating one field rewrites an entire page (e.g., `8 KB` in PostgreSQL) plus WAL and secondary indexes. | **Lower on initial ingest**; deferred to background compaction rewrites (total write amp rises with deep leveling). |
+| **Space amplification** | **Moderate** — page fill factor, fragmentation, and MVCC dead tuples (reclaimed by VACUUM). | **Variable** — STCS can spike temporarily during major compaction; LCS/UCS bound extra space more tightly. |
+| **Deletes** | Mark slot dead; background vacuum/page reuse reclaims space. | Insert tombstone marker; space returns only after grace period + non-shadowing compaction. |
+
+Practical rule: **heavy random updates + ad-hoc reads** lean B-tree; **heavy sequential appends + bounded partition scans + TTL expiry** lean LSM-tree.
+
+## Common misconceptions
+
+| Misconception | Reality |
+| :--- | :--- |
+| "NoSQL means no transactions; SQL means no JSON." | False. DynamoDB supports `100`-item / `4 MB` ACID transactions; MongoDB runs multi-document transactions across shards; PostgreSQL supports binary `jsonb` with GIN indexes. |
+| "SQL does not scale past small apps." | Vertical capacity plus read replicas and indexed queries carry far past early growth. When sharding is needed, middleware (e.g., Vitess) or NewSQL extends SQL without rewriting the domain model. |
+| "NoSQL eliminates schema work." | It moves schema validation from DDL into application code and read paths. Without `$jsonSchema` or typed validators, stale document shapes accumulate silently. |
+| "Eventual consistency is always free and safe." | It shifts complexity into the application: read-your-writes bugs, duplicate retries, conflict resolution, and stale-read UX. Pay for strong reads only where invariants demand them. |
+| "Auto-scaling fixes bad partition keys." | Table-level capacity scales across partitions, not inside one hot key. DynamoDB caps a single partition at `3,000` RCU/s and `1,000` WCU/s even with adaptive capacity active. |
+| "A single-table DynamoDB schema is mandatory." | AWS's own modeling guide recommends multi-table when entities have distinct operational boundaries, retention, or low access correlation. |
+
+## Interactive workload storage picker
+
+Use the tool below to test how query shape, transaction scope, write profile, schema stability, and consistency tolerance shift the fit across all four paradigms. Every score is computed offline from fixed heuristic weights—treat close ties (within `6` points) as an operational-familiarity call rather than a winner-take-all verdict.
+
+<StoragePickerLab client:visible />
+
+## Decision matrix and Northloom workload mapping
+
+### Paradigm comparison matrix
+
+| Factor | Relational SQL | Document | Key-Value | Wide-Column |
+| :--- | :--- | :--- | :--- | :--- |
+| **Query flexibility** | High (cost-based SQL, joins, filters) | Medium (nested paths, weak cross-doc joins) | Low (primary key, optional GSI) | Low (partition + clustering scan only) |
+| **Transaction scope** | Multi-table ACID | Single doc strong; multi-doc (60 s default) | Single key; DynamoDB up to 100 items / 4 MB | Single partition; LWT (Paxos) per key |
+| **Schema enforcement** | DDL at write (plus `jsonb` hybrid) | Optional `$jsonSchema` + app versioning | App-owned | Column types declared; sparse rows |
+| **Engine structure** | B-tree + MVCC | B-tree (WiredTiger) | Hash-partitioned / in-memory | LSM-tree |
+| **Write scaling** | Vertical + replicas (shard/NewSQL later) | Sharded primary sets | Native horizontal (watch hot keys) | Native horizontal (watch partitions/tombstones) |
+| **Typical failure mode** | Unindexed scans, lock waits, WAL/vacuum lag | Unbounded arrays, N+1 app joins, cache pressure | Full table scans, hot key throttling, 400 KB cap | Tombstone blowups, wide partitions, compaction lag |
+| **Operational floor** | Low (managed RDS/Aurora/Cloud SQL) | Low–Medium (managed Atlas) | Low (managed DynamoDB/Valkey) | High self-hosted; Medium managed |
+
+### Northloom workload mapping
+
+Do not force one engine to cover every workload at mature scale—and do not spin up four databases on day one. Map each distinct workload to its natural home and trigger:
+
+| Northloom workload | Recommended store | Key modeling choice | Consistency & guardrail | Why not the default alternative? |
+| :--- | :--- | :--- | :--- | :--- |
+| **Product Catalog** (`20K` SKUs, `100K` variants, `ASSUMPTION:`) | **PostgreSQL (SQL + `jsonb`)** | Typed tables for products, variants, categories, market prices; bounded `jsonb` + GIN (`jsonb_path_ops`) for sparse attributes. | `Read Committed` for reads; atomic transactions for publish updates. Keep full-text search as a derived index when needed. | Document loses clean cross-entity pricing/category constraints; KV/wide-column cannot answer arbitrary facet filters. |
+| **Orders & Inventory** | **PostgreSQL (SQL)** | Separate high-contention stock rows from broad catalog reads; row-level locks (`SELECT ... FOR UPDATE`) or conditional atomic `UPDATE`. | Strict: prevent oversell and double-charge; explicit idempotency key on checkout writes. | Eventual consistency allows concurrent oversell; cross-entity refunds/allocations outgrow wide-column LWT. |
+| **Session Store & Hot Cart Pointers** | **Key-Value (Valkey/Redis or DynamoDB)** | Opaque value keyed by `session_id` with explicit TTL expiry. Never store authoritative stock counts in cache. | Read-your-writes for active session mutations; accept cache-miss rebuild for ephemeral reads. | Running short-lived TTL session churn through SQL inflates WAL and autovacuum overhead unnecessarily. |
+| **Clickstream / Telemetry Events** | **Wide-Column (Cassandra/ScyllaDB) or DynamoDB** | Partition key `(entity_id, time_bucket)` + clustering timestamp; **TWCS** compaction for TTL expiration. | Eventual OK (`LOCAL_ONE` / `0.5` RCU eventual); cap partition size and avoid row-level deletes. | High-rate immutable appends compete with OLTP B-tree cache and write I/O on the catalog primary. |
+
+## Real-world tradeoff patterns
+
+### Discord: MongoDB → Cassandra → ScyllaDB
+
+- **Problem:** Trillions of chat messages outgrew MongoDB's working-set/write fit, then grew from **12 Cassandra nodes (2017)** to **177 nodes (early 2022)** averaging `~4 TB` each, creating heavy on-call toil and JVM GC-driven tail latency spikes ([Discord Engineering](https://discord.com/blog/how-discord-stores-trillions-of-messages)).
+- **Approach:** Partitioned messages by `(channel_id, time_bucket)` with sortable Snowflake `message_id` clustering keys. Added a Rust data-services tier to coalesce concurrent hot-key requests, then migrated to **ScyllaDB** (`72` nodes, `~9 TB`/node). Their custom Rust migrator peaked at **`3.2M` messages/s**—and notably stalled at **`99.9999%`** until uncompacted tombstone ranges in Cassandra were manually compacted.
+- **Result & tradeoff:** Historical read p99 improved from `40–125 ms` to `~15 ms`; insert p99 moved from `5–70 ms` to steady `~5 ms`. Accepted tradeoff: no cross-channel queries and eventual consistency across reads.
+- **Lesson:** MongoDB failed on workload mismatch (high-rate append), not product weakness. Wide-column still bit back with hot channels and tombstones.
+
+### Uber: Schemaless → Docstore on MySQL
+
+- **Problem:** Variable-shape trip/payment records, high write volume, and need for change notifications across MySQL clusters ([Uber Engineering Part 1](https://www.uber.com/blog/schemaless-part-one-mysql-datastore)).
+- **Approach:** Built **Schemaless**, an append-only sparse 3D map `(row key UUID, column name, ref key)` sharded over MySQL with triggers and global indexes. Over time, restrictive append-only APIs and lack of strong general transactions pushed Uber to evolve it into **Docstore**: schema-on-write by default with flexible evolution, MySQL transactions replicated via Raft, and strict serializability per partition ([Uber Docstore](https://www.uber.com/blog/schemaless-sql-database)).
+- **Tradeoff:** Custom control-plane engineering in exchange for keeping battle-tested MySQL internals and operational fluency.
+
+### Slack: Sharded MySQL via Vitess
+
+- **Problem:** Rapidly growing messaging workloads overloaded single-workspace MySQL shards ([Slack Engineering](https://slack.engineering/scaling-datastores-at-slack-with-vitess)).
+- **Approach:** Adopted **Vitess** starting in 2017. By 2020 publication, Vitess served **`99%` of Slack's MySQL query load** (`2.3M` QPS), letting teams re-shard along finer keys without abandoning SQL.
+- **Tradeoff & pitfall:** Sharding middleware carries its own operational cost. Slack's [2-22-22 incident](https://slack.engineering/slacks-incident-on-2-22-22) showed how omitting a shard key turns lookups into **scatter queries** that hit every shard in a keyspace and amplify load during traffic spikes.
+
+### Stripe: Online migrations and sorted B-tree imports
+
+- **Problem:** Moving critical financial records between stores or shards without downtime or silent divergence ([Stripe Engineering: Online Migrations](https://stripe.com/blog/online-migrations), [DocDB Migrations](https://stripe.com/blog/how-stripes-document-databases-supported-99.999-uptime-with-zero-downtime-data-migrations)).
+- **Approach:** Four-phase dual-write cutover verified by Scientist-style shadow reads. In their later MongoDB-backed DocDB migration platform, sorting bulk import rows by common index attributes matched B-tree page locality and boosted write throughput by **`10x`**, followed by CDC async replication to catch up live writes.
+
+## Anti-patterns and migration triggers
+
+| Pattern | Symptom / mechanism | Fix or migration trigger |
+| :--- | :--- | :--- |
+| **NoSQL before scale exists** | Fighting missing joins and eventual-consistency bugs on `< 100 GB` OLTP data. | Start on managed PostgreSQL. Only split out a specialized store when a concrete bottleneck is measured. |
+| **SQL as an unbounded event log** | Telemetry inserts trigger vacuum storms, bloat WAL, and hurt checkout p99 latency. | Partition by time or offload immutable events to an LSM/wide-column store or object-storage pipeline. |
+| **Document store treated as normalized SQL** | App-side N+1 joins, missing foreign-key invariants, high cross-doc tx contention. | Re-embed bounded aggregates—or move the domain back to relational SQL. |
+| **Unbounded arrays / jumbo items** | Documents approach `16 MiB` (MongoDB) or items fail at `400 KB` (DynamoDB). | Apply subset/outlier patterns; offload large binary payloads to object storage and store pointers. |
+| **Low-cardinality partition keys** | Writes pile onto `date` or `status`; single partition stalls at `1,000` WCU/s (`1 KB`) in DynamoDB. | Use composite keys (`entity_id#bucket`) or bounded write-sharding prefixes. |
+| **Queue-like deletes in LSM stores** | Insert-then-delete floods SSTables with tombstones; reads hit `tombstone_failure_threshold` (`100,000`). | Never build work queues on Cassandra/ScyllaDB; use a dedicated queue/log or short TWCS buckets without row deletes. |
+| **One database as religious policy** | Forcing sessions, search, catalog, and clickstream onto one engine creates chronic workarounds. | Add polyglot stores one workload at a time, gated by measurable triggers and clear ownership. |
+
+**When SQL breaks first:** sustained write-lock contention or WAL/I/O saturation on the primary after query/index tuning; multi-TB active tables requiring online horizontal write partitioning; or append-only event volume distorting OLTP cache hit ratios.  
+**When NoSQL hurts first:** product adds cross-entity filtering or multi-record invariants; duplicated denormalized projections drift out of sync; or distributed-store operations (repairs, compaction, rebalancing) consume more engineering time than feature delivery.
+
+## Rollout, dual-write, and cutover
+
+Never swap a production datastore with a big-bang cutover. Follow the four-step pattern documented by [Stripe](https://stripe.com/blog/online-migrations), paired with durable change capture (CDC or transactional outbox):
+
+1. **Dual-write + backfill:** Deploy application writes to the old primary first, then mirror to the new store (or consume the old store's WAL/outbox via CDC so dual-writes cannot partially fail silently). Backfill historical rows in bounded, throttled batches—sorted by the target B-tree index key when bulk-loading B-trees.
+2. **Shadow-read verify:** Read from the old store as authoritative while asynchronously reading the new store and logging diffs (field-level mismatch rate, missing keys, latency). Ramp verification from `1%` to `100%` of traffic. **Go gate:** `0` unexplained invariant mismatches across a full peak cycle.
+3. **Flip reads, then reverse write order:** Cut authoritative reads to the new store behind a feature flag. Once reads hold steady, flip the new store to primary write and mirror back to the old store as an instant rollback target.
+4. **Retire old store:** Remove mirror writes only after the agreed rollback window expires and a restore drill from the new store passes.
+
+**Rollback trigger:** any sustained mismatch on invariant-critical fields, replication/CDC lag exceeding the owner-set freshness budget, or p99 error/latency regression beyond the canary threshold. Roll back reads to the old store immediately via flag; keep dual-write/reverse-sync alive until root cause is fixed.
+
+**Additive schema evolution rule:** Add nullable columns or new optional fields → deploy compatible readers/writers → backfill → enforce `NOT NULL`/constraints → drop deprecated fields in a later release.
+
+## Day-2 operations
+
+| Operational area | What to monitor and alert on | Runbook / drill |
+| :--- | :--- | :--- |
+| **PostgreSQL / B-tree** | Replication lag, lock wait queue, autovacuum dead-tuple ratio, transaction ID age, connection saturation, cache hit ratio per hot query, p99 by query fingerprint. | Quarterly point-in-time recovery (PITR) restore drill + `EXPLAIN (ANALYZE, BUFFERS)` review on top regressors. |
+| **MongoDB** | WiredTiger cache dirty/eviction %, replication lag, multi-doc transaction abort count (`TransactionTooLargeForCache`, write conflicts), document size outliers approaching `16 MiB`. | Enforce `$jsonSchema` on new collections; Atlas/Profiler check for unbounded arrays. |
+| **DynamoDB / KV** | `ThrottledRequests` (per partition via Contributor Insights), consumed vs warm throughput, item size p99 approaching `400 KB`, LSI collection size approaching `10 GB`, GSI lag. | Load-test with skewed keys (not uniform IDs); set CloudWatch alarms on `ReturnConsumedCapacity` spikes. |
+| **Cassandra / ScyllaDB** | `PendingCompactions`, `TombstoneScannedHistogram`, `TombstoneWarnings` / `TombstoneFailures`, `MaxPartitionSize` (`> 100 MiB`), repair lag vs grace period, disk utilization headroom (STCS needs big margin). | Scheduled incremental repairs before grace-period expiry; `sstableexpiredblockers` check when TTL disks stop shrinking. |
+
+**Build vs buy:** Default to **managed services** (RDS/Aurora, Atlas, DynamoDB, ScyllaDB Cloud) unless strict control, compliance, or sustained unit-economics justify dedicated storage engineers. `ASSUMPTION:` Self-hosting a multi-AZ distributed LSM cluster typically requires dedicated distributed-systems on-call coverage that costs more in engineering salary than the managed margin for most mid-size catalogs. (No vendor dollar quotes are included here because sizing requires unprovided payload and write-rate inputs.)
+
+## Glossary
+
+- **ACID:** Atomicity, Consistency, Isolation, Durability—transactional guarantees ensuring all-or-nothing, invariant-preserving state transitions.
+- **B-tree:** Balanced tree index updating fixed-size pages in place (paired with a WAL); favors predictable point and range reads.
+- **CDC (Change Data Capture):** Streaming committed mutations from a database log (WAL/oplog/Streams) to keep secondary projections synchronized reliably.
+- **Clustering key:** Secondary key ordering rows physically inside a wide-column partition for fast intra-partition range scans.
+- **Compaction:** Background LSM process that merges immutable SSTables, deduplicates overwritten versions, and drops expired tombstones.
+- **GIN (Generalized Inverted Index):** PostgreSQL index type accelerating lookups into composite values such as `jsonb` documents and arrays.
+- **LSM-tree (Log-Structured Merge Tree):** Append-only storage engine buffering sorted writes in a Memtable before flushing immutable SSTables.
+- **MVCC (Multi-Version Concurrency Control):** Concurrency mechanism keeping multiple row versions so readers see a snapshot without blocking writers.
+- **Partition key:** Input hashed to decide which shard or node owns a record.
+- **Quorum:** Minimum replicas acknowledging an operation; classic Dynamo rule `R + W > N` guarantees read/write overlap.
+- **RUM Conjecture:** EDBT 2016 conjecture stating that bounding any two of Read, Update, and Memory/Storage overheads puts a lower bound on the third.
+- **Scatter query:** Sharded query missing its shard key, forcing fan-out across every shard in the keyspace.
+- **TOAST:** PostgreSQL mechanism compressing and storing oversized column values out-of-line past the `8,192`-byte page limit.
+- **Tombstone:** Timestamped deletion marker written into LSM SSTables (also emitted when TTL expires); purged only after its grace period during compaction.
+
+## References
+
+All primary sources checked **2026-12-22**.
+
+### Relational SQL (PostgreSQL)
+
+- [PostgreSQL 13.1: Concurrency Control — MVCC Introduction](https://www.postgresql.org/docs/current/mvcc-intro.html)
+- [PostgreSQL 13.2: Transaction Isolation](https://www.postgresql.org/docs/current/transaction-iso.html)
+- [PostgreSQL 8.14: JSON Types](https://www.postgresql.org/docs/current/datatype-json.html)
+- [PostgreSQL 65.4: GIN Indexes](https://www.postgresql.org/docs/current/gin.html)
+- [PostgreSQL Appendix K: Limits](https://www.postgresql.org/docs/current/limits.html)
+
+### Document (MongoDB)
+
+- [MongoDB Limits and Thresholds](https://www.mongodb.com/docs/manual/reference/limits)
+- [MongoDB Server Parameters (`transactionLifetimeLimitSeconds`)](https://www.mongodb.com/docs/manual/reference/parameters)
+- [MongoDB Transactions: Production Considerations](https://www.mongodb.com/docs/manual/core/transactions-production-consideration)
+- [MongoDB JSON Schema Validation (`$jsonSchema`)](https://www.mongodb.com/docs/manual/core/schema-validation/specify-json-schema)
+- [MongoDB Anti-Patterns: Unbounded Arrays](https://www.mongodb.com/docs/manual/data-modeling/design-antipatterns/unbounded-arrays)
+- [MongoDB Design Pattern: Outlier Pattern](https://www.mongodb.com/docs/manual/data-modeling/design-patterns/group-data/outlier-pattern)
+
+### Key-Value (Amazon DynamoDB)
+
+- [DynamoDB Constraints (400 KB item, key lengths, nesting)](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Constraints.html)
+- [DynamoDB Service Quotas](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/ServiceQuotas.html)
+- [DynamoDB Pricing (RCU/RRU & WCU/WRU ratios)](https://aws.amazon.com/dynamodb/pricing)
+- [DynamoDB Partition Key Design](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html)
+- [DynamoDB Burst and Adaptive Capacity](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html)
+- [DynamoDB Warm Throughput Scenarios](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput-scenarios.html)
+- [DynamoDB Transactions API (`TransactWriteItems` / `TransactGetItems`)](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html)
+- [DynamoDB `BatchWriteItem` API Reference](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_BatchWriteItem.html)
+- [DynamoDB Best Practices: Storing Large Items](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-use-s3-too.html)
+- [DynamoDB Modeling Relational Data (Single-table vs Multi-table)](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-modeling-nosql.html)
+- [DynamoDB Data Modeling Foundations](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/data-modeling-foundations.html)
+
+### Wide-Column & LSM (Apache Cassandra & ScyllaDB)
+
+- [Apache Cassandra: Storage Engine](https://cassandra.apache.org/doc/stable/cassandra/architecture/storage-engine.html)
+- [Apache Cassandra: Dynamo Architecture & Tunable Consistency](https://cassandra.apache.org/doc/stable/cassandra/architecture/dynamo.html)
+- [Apache Cassandra: Guarantees & LWT](https://cassandra.apache.org/doc/stable/cassandra/architecture/guarantees.html)
+- [Apache Cassandra: Tombstones](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html)
+- [Apache Cassandra: `cassandra.yaml` Configuration Thresholds](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)
+- [Apache Cassandra: Compaction — STCS](https://cassandra.apache.org/doc/stable/cassandra/managing/operating/compaction/stcs.html)
+- [Apache Cassandra: Compaction — TWCS](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/twcs.html)
+- [Apache Cassandra: Compaction — UCS](https://cassandra.apache.org/doc/stable/cassandra/managing/operating/compaction/ucs.html)
+- [Apache Cassandra: `cqlsh` Consistency & Serial Consistency](https://cassandra.apache.org/doc/4.1/cassandra/tools/cqlsh.html)
+- [ScyllaDB FAQ (Seastar shard-per-core)](https://docs.scylladb.com/manual/stable/faq.html)
+- [ScyllaDB System Requirements](https://docs.scylladb.com/manual/stable/getting-started/system-requirements.html)
+
+### Theory & production case studies
+
+- [Athanassoulis et al., *Designing Access Methods: The RUM Conjecture* (EDBT 2016)](https://openproceedings.org/2016/conf/edbt/paper-12.pdf)
+- [Discord: How Discord Stores Trillions of Messages](https://discord.com/blog/how-discord-stores-trillions-of-messages)
+- [Uber: Designing Schemaless Using MySQL (Part 1)](https://www.uber.com/blog/schemaless-part-one-mysql-datastore)
+- [Uber: Evolving Schemaless into Docstore](https://www.uber.com/blog/schemaless-sql-database)
+- [Slack: Scaling Datastores at Slack with Vitess](https://slack.engineering/scaling-datastores-at-slack-with-vitess)
+- [Slack: Incident on 2-22-22 (scatter queries)](https://slack.engineering/slacks-incident-on-2-22-22)
+- [Stripe: Online Migrations at Scale](https://stripe.com/blog/online-migrations)
+- [Stripe: Zero-Downtime Document Database Shard Migrations](https://stripe.com/blog/how-stripes-document-databases-supported-99.999-uptime-with-zero-downtime-data-migrations)
+
+### Design-frame inputs
+
+Northloom (`50M` MAU, `20K` avg page views/min) is a fictional planning frame, not observed telemetry. Peak (`100K`/min), catalog counts (`20K` SKUs, `100K` variants), cache-miss share (`30%`), and query fan-out (`3`/view) are labelled `ASSUMPTION:` values. Unverified historical throughput and hardware benchmarks were intentionally omitted rather than carried over without primary-source confirmation.

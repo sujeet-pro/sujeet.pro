@@ -1,0 +1,413 @@
+import RateLimitLab from '../components/RateLimitLab.tsx';
+
+## Decision brief
+
+Rate limiting and load shedding solve different failure problems. **Rate limiting** answers whether a *caller* may send another request under an agreed quota. **Load shedding** answers whether the *fleet* can process another request without collapsing into queueing delay or OOM.
+
+Most production outages happen because teams treat them as interchangeable: enforcing static per-caller QPS caps when request cost varies wildly, or failing closed when the counter store stalls and turning a limiter fault into a total API outage.
+
+**Decision for Northloom (primary outcome lever: `Risk`):**
+
+- **Edge (CDN / WAF):** bot and anonymous abuse defense with local per-PoP approximate counters (`300,000 / min` surge defense target, `ASSUMPTION:`), keying on sanitized edge client IP — fail open for static browse, challenge suspicious traffic.
+- **API gateway (authenticated API & checkout):** **Sliding Window Counter** or **Token Bucket** backed by sharded Redis/Valkey Lua scripts with `{hash_tag}` slot affinity (`1,000 / min` peak checkout target; `ASSUMPTION:`), returning `429 Too Many Requests` with `Retry-After` (delta-seconds) and IETF `RateLimit-Policy` / `RateLimit` headers.
+- **Service runtime:** fleet-state **load shedding** driven by utilization and concurrency (Envoy-style adaptive concurrency or executor load), **Google SRE criticality tiers** (`CRITICAL_PLUS` checkout vs `SHEDDABLE` recommendations), and **LIFO + CoDel** queue shedding — returning `503 Service Unavailable` with `Retry-After`.
+- **Database boundary:** bounded connection pools plus **queue-based Leaky Bucket** pacing for async write fan-out and third-party payment/SMS webhooks so bursty upstream traffic never saturates storage.
+- **Rollout posture:** every new rule launches in **shadow mode** (count, emit shadow metrics, allow traffic) before enforcement, with a per-layer kill switch flag.
+
+### Scope boundary and Northloom design frame
+
+Northloom is a fictional direct-to-consumer commerce platform used to keep capacity arithmetic concrete. Rates stay per minute; derived figures marked `ASSUMPTION:` are design-frame estimates, not measured production telemetry.
+
+| Metric | Rate (per minute) | Arithmetic | Basis |
+| :--- | :--- | :--- | :--- |
+| Monthly active users (MAU) | — | `50M MAU` | Design frame |
+| Average catalog page views | `20,000 / min` | `20,000 × 1,440 = 28.8M / day` | Design frame |
+| Peak catalog page views | `100,000 / min` | `5 × 20,000 = 100,000 / min` | `ASSUMPTION:` (`5×` average) |
+| Catalog footprint | — | `20,000 SKUs`, `100,000 variants` | `ASSUMPTION:` |
+| Checkout requests (avg) | `200 / min` | `20,000 × 0.01 = 200 / min` (`288,000 / day`) | `ASSUMPTION:` (`1%` intent) |
+| Checkout requests (peak) | `1,000 / min` | `100,000 × 0.01 = 1,000 / min` (`≈ 16.7 / s`) | `ASSUMPTION:` (`1%` of peak) |
+| Bot / scraper surge scenario | `300,000 / min` | `3 × 100,000 = 300,000 / min` | `ASSUMPTION:` (`3×` peak PV) |
+| Fixed-window checkout boundary surge | `2,000` in `~2 s` | `1,000` at `00:59` + `1,000` at `01:00` | Exact exploit math (`2×` limit) |
+| Uncoordinated local limit (`N = 20` pods) | `20,000 / min` | `20 pods × 1,000 / min = 20,000 / min` | `ASSUMPTION:` `N = 20` (`20×` intended) |
+| Sliding window log (raw `int64`, `60 s`) | `800 KB` global; `48 GB` at `10K tenants × 10K/s` | `100,000 × 8 B = 800 KB`; `10,000 × 600,000 × 8 B = 48 GB` | Exact raw timestamp math (excl. Redis overhead) |
+
+**What this article is not:**
+
+- **Not caller-side resilience:** timeouts, exponential backoff, circuit breakers, and bulkheads protect callers from slow dependencies. Rate limiters protect services from callers; load shedders protect services from their own saturation.
+- **Not DDoS scrubbing at L3/L4:** volumetric SYN/UDP floods require upstream ISP or anycast scrubbing before HTTP parsing ever runs.
+- **Not idempotency:** rejecting duplicate writes with `429` does not prevent double-charging on retried requests; write paths still require idempotency keys before retries are enabled.
+
+### Success metric and guardrails
+
+| Role | Metric | Target direction | Evidence collection |
+| :--- | :--- | :--- | :--- |
+| Primary success (`Risk`) | Checkout availability during non-critical overload or bot surge | Zero checkout `5xx` spikes attributable to catalog/bot traffic | Synthetic fault injection plus shadow-to-enforce traffic replays |
+| Guardrail (`Latency`) | Added p99 latency on rate-limited hot path | `ASSUMPTION:` `≤ 3 ms` same-AZ Redis Lua; `≤ 0.1 ms` local bucket | Separate span timers around limiter check vs handler execution |
+| Guardrail (`Fairness`) | False-positive `429` rate on legitimate signed-in users | `ASSUMPTION:` `< 0.1%` during normal peak | Compare `429` rate by auth tier and user-agent cohort in shadow mode |
+| Guardrail (`Blast radius`) | API availability during counter-store partition | `100%` fail-open bypass for read/checkout quotas (except strict fraud rules) | Game-day test severing Redis/Valkey reachability from one pod |
+
+## The five rate limiting algorithms
+
+Every rate limiting decision splits into three independent choices: **algorithm**, **state location**, and **response payload**. Start with the algorithm trade-offs before adding infrastructure.
+
+### 1. Token Bucket
+
+Token bucket separates **sustained rate** (`r`) from **burst capacity** (`C`). A bucket holds up to `C` tokens and refills lazily whenever a request arrives:
+
+```text
+tokens(t) = min(C, tokens(t_last) + r × (t - t_last))
+if tokens(t) >= cost: tokens -= cost; allow
+else: reject (429)
+```
+
+- **Why lazy refill:** maintaining one timer per client fails at millions of keys. Computing elapsed refill on read makes Token Bucket `O(1)` time and `O(1)` space.
+- **Burst sizing rule:** `C = sustained_rate × max_acceptable_queue_time`. If checkout handles `1,000 / min` (`≈ 16.7 / s`) and the backend absorbs `1.5 s` of burst without breaching latency targets, set `C ≈ 25` tokens per global checkout bucket.
+- **Production examples:** [AWS API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html) uses a hierarchical token bucket (per-client usage plan → per-method stage → per-account Region → AWS Regional ceiling). [Stripe](https://stripe.com/blog/rate-limiters) uses token-bucket limiters for both request rate and concurrency.
+- **Accepted trade-off:** allows a full burst of `C` instantly when the bucket is full, so downstreams must survive short concurrency spikes up to `C + r × Δt`.
+
+```ts title="token-bucket.ts"
+type TokenBucket = { tokens: number; lastRefillMs: number };
+
+export function tryConsumeToken(
+  bucket: TokenBucket,
+  capacity: number,
+  refillPerSec: number,
+  nowMs: number,
+  cost = 1,
+): boolean {
+  const elapsedSec = Math.max(0, (nowMs - bucket.lastRefillMs) / 1000);
+  bucket.tokens = Math.min(capacity, bucket.tokens + elapsedSec * refillPerSec);
+  bucket.lastRefillMs = nowMs;
+  if (bucket.tokens >= cost) {
+    bucket.tokens -= cost;
+    return true;
+  }
+  return false;
+}
+```
+
+### 2. Leaky Bucket (queue vs counter)
+
+Two distinct implementations share the name "leaky bucket" and behave differently under burst:
+
+| Variant | Mechanism | Downstream traffic shape | Memory | Typical use |
+| :--- | :--- | :--- | :--- | :--- |
+| **Queue-based (traffic shaper)** | Enqueues requests into a bounded FIFO buffer of size `C`; drains strictly at rate `r`. Drops overflow when full. | Smooth constant output (`1.00×` max per window). | `O(C)` per key | Bank/SMS APIs, webhook dispatchers, DB write batching |
+| **Counter-based** | Decrements a single counter by `elapsed × r`; admits immediately if `counter + 1 <= C`, else rejects. | Burst-admitting (mathematically dual to Token Bucket when empty/full match). | `O(1)` per key | Edge proxies rejecting excess without holding sockets open |
+
+[NGINX `ngx_http_limit_req_module`](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html) explicitly implements leaky bucket. Adding `nodelay` releases queued burst slots immediately while slots still free at the leak rate, making it look like a token bucket to callers while keeping leaky-bucket admission underneath. Without `nodelay`, excess requests wait in the queue and increase tail latency; without `burst`, excess requests immediately return `503` (configurable via `limit_req_status`).
+
+### 3. Fixed Window Counter
+
+Divides wall-clock time into discrete buckets (`window_id = floor(now / window_ms)`) and increments one integer counter per window.
+
+```text
+window_id = floor(now / window_ms)
+counter[window_id] += 1
+if counter[window_id] > limit: reject (429)
+```
+
+- **The 2× boundary exploit:** a caller sends `limit` requests in the final second of window `N` and another `limit` requests in the first second of window `N + 1`. Both windows report `count == limit`, yet the backend absorbs `2 × limit` in roughly two seconds. For Northloom checkout at `1,000 / min`, that delivers `2,000` checkout hits in `~2 s` (`30×` the steady `16.7 / s` pace).
+- **When acceptable:** internal trusted callers, or when paired with a narrower secondary window (for example, a per-second cap underneath a per-minute cap so the exploitable edge stays tiny).
+
+### 4. Sliding Window Log
+
+Stores every admitted request's timestamp (commonly in a Redis/Valkey Sorted Set via `ZREMRANGEBYSCORE` + `ZCARD` + `ZADD`).
+
+- **Precision:** exact enforcement with zero boundary exploit.
+- **Memory problem:** `O(n)` per key. At `100,000 / min` over a `60 s` window, a single global key holds `100,000` timestamps (`800 KB` raw `int64`; several times larger with Sorted Set pointers and member strings, `ASSUMPTION:` ~64–128 B/entry in Redis). At `10,000 req/s` (`600,000 / min`) across `10,000` tenants, raw timestamps alone reach `48 GB`.
+- **When to use:** low-volume high-stakes operations (admin actions, payout approvals, security lockouts) or as the oracle in offline accuracy tests.
+
+### 5. Sliding Window Counter
+
+Approximates Sliding Window Log in `O(1)` memory using two fixed counters: the current window (`count_N`) and the immediately preceding window (`count_{N-1}`).
+
+```text
+prev_weight = (window_ms - elapsed_in_window_ms) / window_ms
+estimate    = count_(N-1) × prev_weight + count_N
+if estimate < limit: increment count_N; allow
+else: reject (429)
+```
+
+- **Critical edge case:** if a client is idle across more than one window (`currentWindow > storedWindow + 1`), reset `previousCount = 0`. Carrying a stale window `N` count into window `N + 2` wrongly rejects returning users.
+- **Empirical accuracy:** on 400 million requests from 270,000 sources, [Cloudflare measured](https://blog.cloudflare.com/counting-things-a-lot-of-different-things/) a **`0.003%` wrong-decision rate**, a `6%` mean difference between estimated and true rate, and all false allows within `15%` of the threshold.
+- **Assumption caveat:** linearly weighting `count_{N-1}` assumes traffic in the previous window was roughly uniform. Heavy bursts concentrated at the start or end of `N - 1` slightly bias the decay curve, though the 2× exploit disappears.
+
+### Algorithm comparison matrix
+
+| Factor | Token Bucket | Leaky Bucket (Queue) | Fixed Window | Sliding Window Log | Sliding Window Counter |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Burst tolerance** | Tunable via `C` | Buffers up to `C`, emits `1×` | Up to `2×` at boundary | Exact `1×` | Near-exact (~`1.08×` on spike) |
+| **Downstream output shape** | Bursty up to `C` | Smooth constant `r` | Bursty (`2×` edge) | Bounded over rolling `w` | Bounded over rolling `w` |
+| **Memory per key** | `O(1)` (2 numbers) | `O(C)` queue (`O(1)` counter) | `O(1)` (1 integer) | `O(n)` timestamps | `O(1)` (2 integers) |
+| **Time per check** | `O(1)` | `O(1)` | `O(1)` | `O(log n + expired)` | `O(1)` |
+| **Distributed fit** | Good (Lua hash/string) | Hard (global FIFO order) | Trivial (`INCR` + `EXPIRE`) | Expensive (`ZSET` memory) | Good (2 keys + Lua) |
+| **Best fit** | Public APIs, gateways | Outbound pacing, DB writes | Internal / stacked windows | Low-volume exact audits | General high-volume quotas |
+
+### Keying strategies and cardinality
+
+The quota key decides both fairness and memory cost. Keying Northloom by `user_id × sku_id` creates up to `50M × 20K = 1T` possible buckets — instant memory exhaustion.
+
+| Key dimension | Fairness | Forgery risk | Cardinality | Typical use |
+| :--- | :--- | :--- | :--- | :--- |
+| **Sanitized client IP** | Poor behind NAT / mobile CGNAT | High if trusting raw `X-Forwarded-For` | Bounded by active IPs | Anonymous browse, login brute-force, bot defense |
+| **API key / tenant** | High (matches contracts) | Low (secret token) | Small (active integrations) | B2B APIs, webhooks, usage plans |
+| **User / account ID** | High | Requires auth first | Active signed-in users | Checkout, cart mutations, account APIs |
+| **Composite (`user × route_group`)** | Sharp isolation | Low | `users × ~10–20 groups` | Separating expensive search from cheap reads |
+
+## Interactive lab: Algorithm Burst Simulator
+
+Use the simulator below to test **Token Bucket**, **Fixed Window Counter**, **Sliding Window Counter**, and queue-based **Leaky Bucket** against four traffic shapes. Under the default **Boundary Spike 2×** pattern (`limit = 12`, `burst = 12`, `window = 60 s`), Fixed Window admits **`2.00×`**, Token Bucket admits **`1.25×`**, Sliding Window Counter admits **`1.08×`**, and queue-based Leaky Bucket paces downstream output to **`1.00×`**.
+
+<RateLimitLab client:visible />
+
+## Distributed vs local rate limiting
+
+With one instance, any algorithm works in memory. With `N` stateless pods, independent local limiters enforce `N × L` instead of `L`. Northloom running `20` checkout pods (`ASSUMPTION:`) with a local `1,000 / min` cap actually permits `20,000 / min`.
+
+| Coordination model | Latency overhead | Accuracy | Failure blast radius | Operational cost |
+| :--- | :--- | :--- | :--- | :--- |
+| **Local in-process only** | `< 0.01 ms` | Exact per pod; `N × L` cluster-wide | Zero external dependency | Lowest |
+| **Central Redis / Valkey + Lua** | `ASSUMPTION:` `0.5–1.5 ms` same-AZ | Exact per shard | Store outage requires fail-open/closed policy | Medium (cluster ops + HA) |
+| **Hybrid (local burst + global sync)** | `< 0.05 ms` hot path; async sync | Bounded overshoot (`N × sync_window`) | Falls back to local limit if global service drops | Medium-high |
+| **Per-PoP edge (anycast + local store)** | Sub-millisecond inside PoP | Coherent per PoP, not global | Isolated to one PoP | Managed (CDN) or high (self-host) |
+
+### Atomic Redis / Valkey Lua scripts
+
+A naive `GET` → check in app → `SET` loses updates whenever two pods interleave:
+
+```text
+Time   Pod A                         Pod B
+──────────────────────────────────────────────────────────
+T1     GET key -> 99
+T2                                   GET key -> 99
+T3     99 < 100 -> allow             99 < 100 -> allow
+T4     SET key = 100
+T5                                   SET key = 100  (lost increment!)
+```
+
+Execute the entire read-check-write inside a single [Redis/Valkey Lua script](https://redis.io/docs/latest/develop/interact/programmability/eval-intro/) via `EVALSHA`. Each shard runs Lua single-threaded, eliminating interleaving races without client locks:
+
+```lua title="sliding-window-counter.lua"
+-- KEYS[1] = {tenant}:w_curr, KEYS[2] = {tenant}:w_prev
+-- ARGV[1] = limit, ARGV[2] = window_ms, ARGV[3] = now_ms, ARGV[4] = reset_at_sec
+local limit = tonumber(ARGV[1])
+local window_ms = tonumber(ARGV[2])
+local now_ms = tonumber(ARGV[3])
+local reset_at = tonumber(ARGV[4])
+
+local curr = tonumber(redis.call('GET', KEYS[1]) or '0')
+local prev = tonumber(redis.call('GET', KEYS[2]) or '0')
+local elapsed = now_ms % window_ms
+local weight = (window_ms - elapsed) / window_ms
+local estimate = prev * weight + curr
+
+if estimate < limit then
+  local new_curr = redis.call('INCR', KEYS[1])
+  if new_curr == 1 then
+    redis.call('SET', KEYS[1] .. ':reset', reset_at, 'EX', math.ceil(window_ms / 1000) * 2)
+    redis.call('PEXPIRE', KEYS[1], window_ms * 2)
+  end
+  return {1, math.max(0, math.floor(limit - (prev * weight + new_curr))), reset_at}
+end
+
+local stored_reset = tonumber(redis.call('GET', KEYS[1] .. ':reset') or reset_at)
+return {0, 0, stored_reset}
+```
+
+### Cluster scaling and real-world architectures
+
+- **Hash tags for slot affinity:** [Stripe migrated](https://brandur.org/redis-cluster) from a saturated single Redis node to a 10-node Redis Cluster. Wrapping the tenant or user identifier in braces (`{user_123}:requests`, `{user_123}:concurrent`) forces related keys onto the same CRC16 hash slot so multi-key Lua scripts never throw `CROSSSLOT`. Load scripts once via `SCRIPT LOAD` and invoke with `EVALSHA`.
+- **Persist `reset_at` to eliminate timestamp wobble:** [GitHub Engineering documented](https://github.blog/engineering/infrastructure/how-we-scaled-github-api-sharded-replicated-rate-limiter-redis/) a subtle bug where deriving `X-RateLimit-Reset` from `TTL` plus app `Time.now` drifted by 1 second across consecutive requests when crossing a second boundary. Fix: persist `reset_at` inside Redis when the window opens, return it unchanged, and set Redis `EXPIRE` slightly longer strictly for garbage collection.
+- **Hybrid local + global:** [Envoy](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/other_features/global_rate_limiting) combines the [`local_ratelimit` filter](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/local_rate_limit_filter) (in-process token bucket absorbing sharp bursts) with an async gRPC [Rate Limit Service](https://github.com/envoyproxy/ratelimit) backed by Redis for cluster-wide caps. Set local caps higher than global quotas when local exists purely to shield the RLS from spikes.
+- **Edge PoP autonomy & Count-Min Sketch:** [Cloudflare](https://blog.cloudflare.com/counting-things-a-lot-of-different-things/) avoids cross-region sync on the hot path entirely: anycast routes a caller to one PoP, where Twemproxy + Memcached tracks per-PoP counts asynchronously and caches a local "blocked" mitigation flag once tripped. In its newer Pingora proxy, [`pingora-limits`](https://blog.cloudflare.com/how-pingora-keeps-count/) uses a **Count-Min Sketch** — fixed memory, lock-free updates, slight overcount bias, zero cross-node chatter.
+
+### Sync batching and fail-open vs fail-closed
+
+When you batch local counts to a central store every `Δt` seconds (for example, `1 s`), the worst-case overshoot equals `N × per_pod_burst_during_Δt`. Batching suits soft fairness caps (`100K/min` catalog reads), never strict billing or password-guess limits.
+
+| Workload | Counter-store outage policy | Why |
+| :--- | :--- | :--- |
+| **Checkout & authenticated core APIs** | **Fail open** (plus local safety cap) | Rejecting paying users because Redis stalled creates a worse outage than briefly relaxing quotas. |
+| **Public catalog / browse reads** | **Fail open** (CDN absorbs spikes) | Edge cache shields origin; availability beats strict per-IP fairness. |
+| **Auth / OTP / password reset** | **Fail closed** (or strict local fallback) | Unlimited credential stuffing or SMS pumping is a direct security and cost loss. |
+| **Paid third-party metered calls** | **Fail closed or hard local budget** | Prevents runaway vendor invoices during a counter outage. |
+
+## Load shedding vs rate limiting
+
+As the [Google SRE Book (*Handling Overload*)](https://sre.google/sre-book/handling-overload/) argues, modeling capacity solely as QPS breaks whenever request cost shifts (one expensive search query can burn 100× the CPU of a cache hit) or a subset of replicas slows down. **Rate limiting guards against noisy callers; load shedding guards the server itself.**
+
+| Dimension | Rate limiting | Load shedding |
+| :--- | :--- | :--- |
+| **Signal** | Caller request count / token cost | Fleet utilization: CPU, executor load, queue delay, in-flight concurrency |
+| **Question** | "Is this caller over quota?" | "Can this task stay healthy if it admits one more request?" |
+| **Preferred HTTP status** | `429 Too Many Requests` ([RFC 6585 §4](https://www.rfc-editor.org/rfc/rfc6585)) | `503 Service Unavailable` ([RFC 9110 §15.6.4](https://www.rfc-editor.org/rfc/rfc9110#section-15.6.4)) |
+| **Typical layer** | Edge, API gateway | Service ingress, worker pool, RPC server |
+| **Failure prevented** | Abuse, scraping, unfair multi-tenant contention | Queueing collapse, OOM, metastable retry loops |
+
+### Priority / criticality tiers
+
+When capacity shrinks, drop low-value traffic first instead of hurting every caller equally. [Google SRE](https://sre.google/sre-book/handling-overload/) standardizes four RPC criticality classes and propagates them automatically down call chains:
+
+| Tier | Northloom mapping | Shed order | Provisioning rule |
+| :--- | :--- | :--- | :--- |
+| `CRITICAL_PLUS` | Payment capture, order confirmation | Last (never unless task is dying) | Full peak + reserve margin |
+| `CRITICAL` | Cart updates, checkout page, auth | 3rd | Full expected peak |
+| `SHEDDABLE_PLUS` | Recommendations, personalization, async exports | 2nd | Partial unavailability acceptable |
+| `SHEDDABLE` | Search autocomplete, analytics beacons, batch crawls | First | Drop immediately on overload |
+
+[Stripe](https://stripe.com/blog/rate-limiters) implements the same caller-vs-fleet split with four limiters in series: (1) request rate limiter, (2) concurrent requests limiter, (3) **fleet usage load shedder** (reserves a slice of capacity — ~20% in their published design — for critical calls like `Charges.create` and sheds non-critical traffic with `503`), and (4) **worker utilization shedder** (sheds GETs and test mode when worker pools approach saturation).
+
+### CoDel and LIFO queue shedding
+
+Under overload, standard FIFO queues maximize failure: the oldest request has been waiting longest and is the most likely to have already timed out at the caller, yet the server spends CPU completing work nobody will read.
+
+- **LIFO queue order:** when a queue builds, pop the *newest* request first — it has the most remaining deadline budget and highest chance of completing usefully. Drop expired tail entries fast.
+- **CoDel (Controlled Delay, [RFC 8289](https://www.rfc-editor.org/rfc/rfc8289)):** tracks the *minimum* sojourn time (time spent waiting in queue) over a sliding `interval`. Unlike fixed queue-length limits, CoDel handles transient bursts naturally: it sheds only when minimum queue delay stays continuously above `target` for a full `interval`. RFC 8289 defaults to `target = 5 ms` / `interval = 100 ms` for network packet queues; RPC queues tune those bounds to the endpoint's healthy latency budget (`ASSUMPTION:` e.g. `target = 25–50 ms` for checkout workers, `interval = 250–500 ms`).
+
+### Adaptive concurrency limits and client-side throttling
+
+Static concurrency caps drift whenever instances resize or upstream latency changes. Two adaptive mechanisms track capacity automatically:
+
+1. **Server-side gradient / adaptive concurrency** ([Envoy adaptive concurrency filter](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/adaptive_concurrency_filter), [Netflix Concurrency Limits](https://github.com/Netflix/concurrency-limits)): estimates the healthy no-load RTT (`min_rtt`) via periodic sampling and adjusts the in-flight concurrency limit using Little's Law (`L = λW`) as measured latency deviates from `min_rtt`. When latency climbs past the tolerance band, concurrency shrinks automatically until queueing clears.
+2. **Client-side adaptive throttling** ([Google SRE *Handling Overload*](https://sre.google/sre-book/handling-overload/)): each client keeps a rolling **2-minute** window of `requests` and `accepts`. Once `requests` exceeds `K × accepts` (typically `K = 2`, or `K = 1.1` when rejection cost approaches serving cost), the client sheds locally with probability:
+
+```text
+p_reject = max(0, (requests - K × accepts) / (requests + 1))
+```
+
+Local shedding prevents overloaded servers from spending 100% of CPU just returning `503` responses.
+
+## Response semantics and HTTP headers
+
+A bare `429` or `503` with no timing hint forces blind retries that keep the limiter saturated.
+
+```http
+HTTP/1.1 429 Too Many Requests
+Retry-After: 12
+RateLimit-Policy: "checkout";q=1000;w=60, "burst";q=25;w=1
+RateLimit: "checkout";r=0;t=12
+Content-Type: application/problem+json
+
+{
+  "type": "https://sujeet.pro/problems/rate-limited",
+  "title": "Rate limit exceeded",
+  "detail": "Quota exhausted for policy checkout. Retry after 12 seconds.",
+  "retry_after": 12
+}
+```
+
+| Header / status | Specification | Key rule |
+| :--- | :--- | :--- |
+| **`429 Too Many Requests`** | [RFC 6585 §4](https://www.rfc-editor.org/rfc/rfc6585) | Caller exceeded a quota or secondary rate rule. |
+| **`503 Service Unavailable`** | [RFC 9110 §15.6.4](https://www.rfc-editor.org/rfc/rfc9110#section-15.6.4) | Fleet or dependency overload (load shedding). |
+| **`Retry-After`** | [RFC 9110 §10.2.3](https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3) | Prefer **delta-seconds** (`12`) over HTTP-date to eliminate client clock skew. |
+| **`RateLimit-Policy` / `RateLimit`** | [`draft-ietf-httpapi-ratelimit-headers-12`](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/) (active, updated `2026-11-20`, expires `2027-05-24`; [RFC 9651](https://www.rfc-editor.org/rfc/rfc9651) Structured Fields) | Separates policy (`q` quota, `w` window seconds) from current state (`r` remaining, `t` reset seconds). |
+| **`X-RateLimit-*` (legacy)** | De facto (GitHub, Discord, older SDKs) | Emit alongside draft-12 only when existing SDKs require it; document precedence clearly. |
+
+**Client retry contract:**
+
+1. Honor `Retry-After` strictly — never retry before the interval elapses.
+2. Add small random jitter (for example, `±10%` or full jitter) so synchronized callers do not wake up on the same millisecond.
+3. Read `RateLimit: ...;r=...;t=...` proactively and pace outbound concurrency *before* hitting `r=0`.
+4. Cap retries per request (Google SRE: max 3 attempts) and enforce a **10% per-client retry budget** (`retries / (requests + retries) < 0.10`), retrying only one layer above the rejecting hop.
+
+## Multi-layer placement and real-world patterns
+
+Apply independent defenses at each layer that can fail. The narrowest applicable limit wins.
+
+| Layer | Enforces | Algorithm | Failure posture | Example |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. Edge (CDN / WAF)** | Bot spikes, anonymous IP scraping, login abuse | Approximate per-PoP sliding window / Count-Min Sketch | Allow static browse; challenge suspicious flows | [Cloudflare WAF rate limiting rules](https://developers.cloudflare.com/waf/rate-limiting-rules/), [Pingora `pingora-limits`](https://blog.cloudflare.com/how-pingora-keeps-count/) |
+| **2. API Gateway** | Per-tenant, per-user, per-method quotas | Token Bucket or Sliding Window Counter (Redis/Valkey Lua) | Fail open for core revenue; fail closed for auth/costly ops | [AWS API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html) (4 precedence levels), [Envoy global RLS](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/other_features/global_rate_limiting) |
+| **3. Service runtime** | Local CPU/thread protection, priority degradation | Adaptive concurrency + criticality tiers + CoDel/LIFO queue | Shed `SHEDDABLE` first with `503` | [Stripe 4-layer stack](https://stripe.com/blog/rate-limiters), [Google SRE](https://sre.google/sre-book/handling-overload/) |
+| **4. Database / external API** | Write pacing, connection ceiling, vendor caps | Queue-based Leaky Bucket + bounded pool | Backpressure upstream / enqueue async retries | [NGINX `limit_req`](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html) (without `nodelay`), PgBouncer / pool caps |
+
+### Real-world production benchmarks (as of `2026-12-22`)
+
+- **AWS API Gateway** ([throttling docs](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html), [quotas](https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html)): best-effort token bucket across 4 levels (narrowest wins: usage plan → stage method → account per Region → AWS Regional limit). Regional account defaults are documented at `10,000 RPS / 5,000 burst` (`2,500 / 1,250` in select Regions; verify your target Region's current Service Quotas entry).
+- **GitHub REST API** ([rate limit docs](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)): layers primary hourly quotas (`60/hr` unauthenticated per IP, `5,000/hr` authenticated PAT/OAuth/App, `15,000/hr` Enterprise Cloud App installation) under secondary per-minute and concurrency caps to block short bursts even when hourly budget remains.
+- **Discord REST API** ([rate limit docs](https://docs.discord.com/developers/topics/rate-limits)): dynamic per-bucket quotas signaled via `X-RateLimit-Bucket`, a separate `50 req/s` global cap per bot/IP, and an invalid-request cap (`10,000` 4xx/5xx per `10 min` per IP) to stop abusive polling.
+- **Stripe** ([rate limiters blog](https://stripe.com/blog/rate-limiters), [rate limits docs](https://docs.stripe.com/rate-limits)): separates caller quotas (rate + concurrency) from fleet protection (reserve capacity + worker shedder), with per-layer feature flags and dark-launch rollout.
+
+## Northloom decision matrix
+
+| Traffic class | Peak target (`per min`) | Algorithm & layer | Key | Outage policy | Response & headers | Owner |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Checkout (`POST /orders`)** | `1,000 / min` (`ASSUMPTION:`) | Token Bucket (`burst=25`, `refill=16.7/s`) + Sliding Window at Gateway; `CRITICAL_PLUS` at Service | `user_id` + global route guard | **Fail open** (keep local safety cap) | `429` + `Retry-After` (delta-s) + `RateLimit-*`; `503` on fleet saturation | Checkout platform |
+| **Public API (partner reads/writes)** | `ASSUMPTION:` `6,000 / min` per partner tier | Sliding Window Counter (Redis/Valkey Lua + `{tenant}` hash tag) | `api_key × route_group` | **Fail open** on reads; **fail closed** on metered external writes | `429` + `RateLimit-Policy` + `RateLimit` (draft-12) + `Retry-After` | API platform |
+| **Anonymous catalog & bot surge** | `100,000 / min` peak · `300,000 / min` surge (`ASSUMPTION:`) | Edge per-PoP Sliding Window / Count-Min Sketch; `SHEDDABLE_PLUS` recs at Service | Sanitized edge IP + TLS/bot signals | **Fail open** for cached browse; challenge/block high-score bots | `429` or managed challenge; `503` for shed recs (stale fallback ok) | Edge / SRE |
+| **Auth / OTP / password reset** | `ASSUMPTION:` `5 / min` per IP, `3 / min` per account | Sliding Window Log (low volume, exact) | Sanitized edge IP + normalized account hash | **Fail closed** (or strict local cap) | `429` + uniform body (avoid account enumeration) + `Retry-After` | Identity / Security |
+
+*What would change this decision:* if Northloom moves to multi-region active-active checkout, replace single-region Redis Lua with per-region Token Buckets scaled by regional share plus async reconciliation — cross-region round trips on every checkout request would violate latency budgets.
+
+## Failure modes, rollout, and day-2 observability
+
+### Failure modes and mitigations
+
+| Failure mode | Mechanism | Mitigation |
+| :--- | :--- | :--- |
+| **Boundary burst (`2×`)** | Fixed window resets hard on clock edge; callers double traffic across `:59 → :00`. | Migrate to Sliding Window Counter or Token Bucket; or stack a per-second cap beneath per-minute. |
+| **Hot-key counter** | One global key or viral tenant pins a single Redis/Valkey shard CPU core. | Shard hot global keys (`K` sub-keys sampled randomly or local-burst hybrid like Envoy), keep per-tenant keys isolated via `{hash_tag}`. |
+| **Clock skew / timestamp wobble** | Mixed app clocks make `Retry-After` HTTP-date or derived `reset_at` jump backward/forward. | Emit `Retry-After` as delta-seconds; store `reset_at` inside Redis at window creation (GitHub fix). |
+| **Retry-into-429 storm** | Bare `429` or aggressive SDK loops multiply traffic and pin limiter CPU at 100%. | Always emit `Retry-After`; add client jitter + 10% retry budget; cache blocked flags at the edge to reject cheaply. |
+| **Misconfigured IP behind NAT / CDN** | Keying on raw `X-Forwarded-For` lets attackers spoof headers; keying on egress proxy IP blocks all users behind one NAT/CDN. | Strip caller-supplied forwarding headers at the edge; trust only the edge-injected client IP; prefer `user_id` / `api_key` post-auth. |
+| **Cardinality explosion** | Keying on `request_id`, UUID query params, or full URLs exhausts Redis memory. | Restrict keys to bounded dimensions (`tenant`, `user_id`, `ip`, `route_group`); always set explicit TTLs inside the Lua script. |
+| **Failing closed on limiter outage** | Counter store stalls → every request returns `429`/`503`. | Default to fail open with circuit-breaker bypass for revenue/browse paths; reserve fail closed for auth/costly abuse surfaces. |
+
+### Rollout and rollback (shadow mode first)
+
+1. **Shadow mode (dark launch):** run the limiter inline on 100% of production traffic, record *would-reject* metrics and sample keys, return `200`, never block. Compare against legitimate user cohorts to catch NAT collisions and bad keys.
+2. **Header-only preview:** emit `RateLimit-Policy` and `RateLimit` headers without rejecting, giving internal and partner SDKs time to adopt proactive pacing.
+3. **Canary enforcement:** enforce on `5%` → `25%` → `100%` of traffic (or lowest-criticality route groups first), keeping the per-rule feature flag ready.
+4. **Rollback trigger & procedure:** page and flip the rule back to shadow mode immediately if false-positive `429` exceeds `0.1%` (`ASSUMPTION:`), checkout conversion drops unexpectedly, or limiter p99 overhead breaches `3 ms` (`ASSUMPTION:`). Rollback requires zero schema migration — flip flag off and allow TTLs to expire naturally.
+
+### Day-2 observability
+
+| Signal | Label breakdown | Alert / action |
+| :--- | :--- | :--- |
+| `ratelimit_decisions_total` | `layer`, `policy`, `outcome={allow,reject,shadow_reject,fail_open}` | Page on sustained `fail_open > 0`; watch sudden `reject` spikes for bot waves or mis-keying. |
+| `loadshed_drops_total` | `service`, `criticality`, `reason={concurrency,codel,cpu}` | Page if `CRITICAL` or `CRITICAL_PLUS` drops exceed `0` for `> 1 min`. |
+| `ratelimit_check_duration_ms` | `layer`, `store` (p50/p95/p99) | Warn when Redis Lua p99 exceeds `3 ms` (`ASSUMPTION:`); inspect hot-key CPU or network saturation. |
+| `queue_sojourn_time_ms` | `service`, `pool` (min/p95) | Tracks CoDel trigger proximity before tail latency collapses. |
+| `ratelimit_top_keys` (sampled) | `policy`, `key_prefix` (cardinality-safe) | Diagnoses single-tenant abuse vs shared-NAT false positives without exploding Prometheus cardinality. |
+
+## Glossary
+
+- **Boundary-burst ratio:** maximum requests emitted downstream in any contiguous single-window span divided by the configured per-window limit (`2.00×` worst case for Fixed Window).
+- **Bucket capacity (`C`):** maximum tokens (Token Bucket) or maximum pending queued requests (queue-based Leaky Bucket).
+- **CoDel (Controlled Delay):** active queue management algorithm (RFC 8289) that sheds load when *minimum* queue sojourn time stays above a target across an interval.
+- **Count-Min Sketch:** fixed-memory probabilistic frequency counter with slight overestimation bias; used by Cloudflare's `pingora-limits`.
+- **Criticality tier:** request priority label (`CRITICAL_PLUS`, `CRITICAL`, `SHEDDABLE_PLUS`, `SHEDDABLE`) propagated down RPC chains to guide load shedding.
+- **Fail open / fail closed:** whether requests pass or fail when the rate limiter's counter store is unreachable.
+- **Hash tag:** Redis/Valkey Cluster `{tag}` key syntax forcing related keys onto the same hash slot for atomic multi-key Lua execution.
+- **LIFO shedding:** dequeuing newest requests first under overload so CPU goes to work with remaining caller deadline rather than expired items.
+- **Shadow mode (dark launch):** evaluating and logging rate-limit decisions without blocking requests.
+
+## References (as of `2026-12-22`)
+
+### Standards and RFCs
+
+- [RFC 6585 — *Additional HTTP Status Codes* (§4 `429 Too Many Requests`)](https://www.rfc-editor.org/rfc/rfc6585) — Nottingham & Fielding (2012).
+- [RFC 9110 §10.2.3 — `Retry-After`](https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3) and [§15.6.4 — `503 Service Unavailable`](https://www.rfc-editor.org/rfc/rfc9110#section-15.6.4) — HTTP Semantics.
+- [IETF `draft-ietf-httpapi-ratelimit-headers-12`](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/) — active WG draft defining `RateLimit-Policy` and `RateLimit` (updated `2026-11-20`, expires `2027-05-24`).
+- [RFC 9651 — *Structured Field Values for HTTP*](https://www.rfc-editor.org/rfc/rfc9651) — serialization format for IETF `RateLimit` headers.
+- [RFC 8289 — *Controlled Delay (CoDel) Active Queue Management*](https://www.rfc-editor.org/rfc/rfc8289) — Nichols, Jacobson, McGregor, Iyengar (2018).
+
+### Overload, load shedding, and algorithms
+
+- [Google SRE Book — *Handling Overload*](https://sre.google/sre-book/handling-overload/) — criticality tiers, utilization signals, client-side adaptive throttling (`K = 2`), retry budgets (`10%`), and connection load.
+- [Netflix `concurrency-limits`](https://github.com/Netflix/concurrency-limits) — adaptive concurrency limiters based on Little's Law and RTT gradients.
+- [Cloudflare — *How we built rate limiting capable of scaling to millions of domains*](https://blog.cloudflare.com/counting-things-a-lot-of-different-things/) — Sliding Window Counter empirical accuracy (`0.003%` error across 400M requests) and per-PoP architecture.
+- [Cloudflare — *How Pingora keeps count*](https://blog.cloudflare.com/how-pingora-keeps-count/) — Count-Min Sketch in `pingora-limits`.
+
+### Vendor and infrastructure documentation
+
+- [AWS API Gateway — *Throttle requests to your REST APIs*](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html) and [Quotas](https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html) — hierarchical token bucket precedence and defaults.
+- [Envoy — *Global Rate Limiting*](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/other_features/global_rate_limiting), [Local Rate Limit Filter](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/local_rate_limit_filter), [Adaptive Concurrency Filter](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/adaptive_concurrency_filter), and [`envoyproxy/ratelimit`](https://github.com/envoyproxy/ratelimit).
+- [Cloudflare — *WAF Rate Limiting Rules*](https://developers.cloudflare.com/waf/rate-limiting-rules/).
+- [Stripe — *Scaling your API with rate limiters*](https://stripe.com/blog/rate-limiters), [Rate limits docs](https://docs.stripe.com/rate-limits), and [Brandur Leach — *Redis Cluster migration*](https://brandur.org/redis-cluster).
+- [GitHub Engineering — *Sharded, replicated rate limiter in Redis*](https://github.blog/engineering/infrastructure/how-we-scaled-github-api-sharded-replicated-rate-limiter-redis/) and [REST API rate limits docs](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api).
+- [NGINX — `ngx_http_limit_req_module`](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html) — leaky bucket, `burst`, and `nodelay`.
+- [Redis — *Programmability with Lua*](https://redis.io/docs/latest/develop/interact/programmability/eval-intro/) — atomic `EVAL` / `EVALSHA` execution.
+- [Discord — *REST API Rate Limits*](https://docs.discord.com/developers/topics/rate-limits) — per-bucket limits, global cap, and invalid-request budget.

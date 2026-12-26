@@ -1,0 +1,27 @@
+{
+  "slug": "capstones-11-2-launch-a-new-category-in-a-week-with-zero-manual-seo",
+  "archetype": "business-story",
+  "title": "Launch a new category in a week with zero manual SEO",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Launch a new category in a week with zero manual SEO. It frames 1.1 to 1.5, 2.3, 2.5, 3.3, 7.8 as a decision for Northloom and proposes a lab about An end-to-end phase and metric walkthrough for Time to indexed and cited, cost per SKU; this is a proposed interaction only..",
+  "phase": "idea",
+  "primarySeries": "capstones",
+  "tags": [
+    "capstone",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Launch a new category in a week with zero manual SEO",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Launch a new category in a week with zero manual SEO. It frames 1.1 to 1.5, 2.3, 2.5, 3.3, 7.8 as a decision for Northloom and proposes a lab about An end-to-end phase and metric walkthrough for Time to indexed and cited, cost per SKU; this is a proposed interaction only.."
+    }
+  ]
+}

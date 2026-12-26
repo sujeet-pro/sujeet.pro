@@ -1,0 +1,27 @@
+{
+  "slug": "experimentation-and-metrics-4-9-build-buy-or-go-warehouse-native",
+  "archetype": "standard",
+  "title": "Build, buy, or go warehouse-native",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Build, buy, or go warehouse-native. It frames Platform options, total cost, where each breaks as a decision for Northloom and proposes a lab about Cost model by traffic and test volume.",
+  "phase": "idea",
+  "primarySeries": "experimentation-and-metrics",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Build, buy, or go warehouse-native",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Build, buy, or go warehouse-native. It frames Platform options, total cost, where each breaks as a decision for Northloom and proposes a lab about Cost model by traffic and test volume."
+    }
+  ]
+}

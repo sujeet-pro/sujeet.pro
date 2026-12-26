@@ -1,0 +1,27 @@
+{
+  "slug": "design-ecommerce-10-4-checkout-orchestration",
+  "archetype": "design-x",
+  "title": "Checkout orchestration",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Checkout orchestration. It frames Sagas across payment, tax, inventory, fraud; idempotency; partial failure as a decision for Northloom and proposes a lab about An evolution-level selector and failure-injection proposal focused on Sagas across payment, tax, inventory, fraud; idempotency; partial failure; no runnable lab exists yet..",
+  "phase": "idea",
+  "primarySeries": "design-ecommerce",
+  "tags": [
+    "design scenario",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Checkout orchestration",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Checkout orchestration. It frames Sagas across payment, tax, inventory, fraud; idempotency; partial failure as a decision for Northloom and proposes a lab about An evolution-level selector and failure-injection proposal focused on Sagas across payment, tax, inventory, fraud; idempotency; partial failure; no runnable lab exists yet.."
+    }
+  ]
+}

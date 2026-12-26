@@ -1,0 +1,27 @@
+{
+  "slug": "experimentation-and-metrics-4-8-holdouts-and-effects-that-outlive-the-test",
+  "archetype": "standard",
+  "title": "Holdouts and effects that outlive the test",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Holdouts and effects that outlive the test. It frames Long-term holdouts, inventory and promotion interference, novelty decay as a decision for Northloom and proposes a lab about Holdout decay chart.",
+  "phase": "idea",
+  "primarySeries": "experimentation-and-metrics",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Holdouts and effects that outlive the test",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Holdouts and effects that outlive the test. It frames Long-term holdouts, inventory and promotion interference, novelty decay as a decision for Northloom and proposes a lab about Holdout decay chart."
+    }
+  ]
+}

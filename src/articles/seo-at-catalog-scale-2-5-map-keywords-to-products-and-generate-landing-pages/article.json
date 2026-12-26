@@ -1,0 +1,27 @@
+{
+  "slug": "seo-at-catalog-scale-2-5-map-keywords-to-products-and-generate-landing-pages",
+  "archetype": "standard",
+  "title": "Map keywords to products and generate landing pages",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Map keywords to products and generate landing pages. It frames Reuse the search engine for keyword to product sets, thin content thresholds, cannibalization detection as a decision for Northloom and proposes a lab about Keyword to product map with a cannibalization heatmap.",
+  "phase": "idea",
+  "primarySeries": "seo-at-catalog-scale",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Map keywords to products and generate landing pages",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Map keywords to products and generate landing pages. It frames Reuse the search engine for keyword to product sets, thin content thresholds, cannibalization detection as a decision for Northloom and proposes a lab about Keyword to product map with a cannibalization heatmap."
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Workflow: `article` — prototype-first lifecycle orchestrator
 
-Use to start a new article or move an existing one to its next phase. Read first: [../archetypes-and-standards.md](../archetypes-and-standards.md), [../voice-and-quality.md](../voice-and-quality.md), [../architecture.md](../architecture.md).
+Use to start a new article or move an existing one to its next phase. Read first: [../archetypes-and-standards.md](../archetypes-and-standards.md), [../voice-and-quality.md](../voice-and-quality.md), [../architecture.md](../architecture.md), and [../article-authoring.md](../article-authoring.md). For roadmap work, use [../../docs/editorial-queue.md](../../docs/editorial-queue.md) and [../../docs/editorial-topic-plan.md](../../docs/editorial-topic-plan.md).
 
 **Definition of done for this workflow:** a fresh session can take a new slug from `idea` to `prototyping` using only this file and the files it links.
 
@@ -47,6 +47,16 @@ Exit `discussing` when the ladder table is agreed, in this shape:
 | L1 | extend / replace | … | … | … | … |
 
 ## Templates
+
+### Starting from the editorial queue
+
+- Pick the first unchecked item in `docs/editorial-queue.md`, unless the owner explicitly chooses another item. The checkbox tracks editorial completion; `article.json.phase` remains the lifecycle source of truth.
+- The queue contains AI-generated `idea` outlines. They are planning material, not reviewed article copy, research, a working lab, benchmark evidence, or approval to publish.
+- At `idea`, ensure `pages/index.mdx` contains a bounded decision question, an independent reader contract, the proposed lab question, legacy reading candidates (when named), and open evidence/research tasks. Keep it useful as an outline without pretending later sections are complete.
+- Read legacy source files from the local sibling `../legacy-personal-site/v6/content/articles/` only as starting material. The verified paths are in `docs/legacy-v6-source-map.md`. Recompute derived values and independently verify every limit, price, latency, protocol status, and other factual claim against current primary sources before including it.
+- Treat Northloom and its scale figures as a fictional design frame supplied in the topic plan. The companion monorepo, per-article labs, tags, and reproducible benchmarks are proposals, not existing assets; never link to or claim results from them until they exist and have been verified.
+- Keep each post self-contained: state its own problem, constraints, terms, decision, trade-offs, proposed outcome metric, and sources. Refer to no more than three foundations posts and restate the necessary context rather than requiring earlier reading.
+- Design the lab before implementing it: record the question, inputs/defaults, outputs, model, data sources, and the prose decision it helps the reader inspect. A proposed interaction is not an implemented lab.
 
 The Zod schemas in `src/lib/articles/schema.ts` are the authoritative templates; the flagship `src/articles/design-url-redirection-service/` is the worked example. Copy its files and edit; do not invent fields (all schemas are `strictObject`).
 

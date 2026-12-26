@@ -1,0 +1,55 @@
+{
+  "slug": "foundations-f1-5-image-delivery-and-optimization",
+  "archetype": "standard",
+  "title": "Image delivery and optimization",
+  "subtitle": "Format negotiation, responsive sizing, loading priority, cache keys, and transform pipelines under real traffic.",
+  "summary": "A decision-focused guide to delivering images fast and cheaply without trading LCP for CLS or cache hit ratio for flexibility. Covers codecs (JPEG, PNG, WebP, AVIF, JPEG XL, SVG), responsive markup, loading priority, transform pipelines, EXIF/PII stripping, variant-explosion math, and Northloom per-minute egress.",
+  "phase": "published",
+  "contentStatus": "developed",
+  "primarySeries": "foundations",
+  "tags": [
+    "foundations",
+    "frontend",
+    "performance",
+    "web-vitals",
+    "images",
+    "cdn"
+  ],
+  "concepts": [
+    "responsive-images",
+    "format-negotiation",
+    "fetch-priority",
+    "largest-contentful-paint",
+    "cumulative-layout-shift",
+    "vary-accept",
+    "image-cdn",
+    "variant-explosion"
+  ],
+  "version": 2,
+  "publishedAt": "2026-12-22",
+  "updatedAt": "2026-12-22",
+  "quickRead": {
+    "readingMinutes": 4,
+    "tldr": "Image delivery is a four-stage pipeline—format, sizing, loading priority, and decoding—governed by one inversion: the LCP candidate gets eager fetch + high priority, while everything else gets deferred. Reserve layout space on every image, cap your transform parameter surface to prevent cache fragmentation and billing DoS, and evaluate codec savings on your own corpus rather than benchmark averages.",
+    "keyTakeaways": [
+      "Never set loading=\"lazy\" on the LCP image: it delays discovery until layout finishes; pair loading=\"eager\" with fetchpriority=\"high\" on the single LCP candidate and reserve space via width/height or CSS aspect-ratio.",
+      "AVIF (~96.6% global support) and WebP (~97.2%) are production delivery formats; JPEG XL (~62.5% full / ~15.2% partial as of 2026-12-22) still lacks uniform full progressive support across all engines—keep a fallback stack.",
+      "Always pair srcset width descriptors (w) with an accurate sizes attribute (or sizes=\"auto\" on lazy images); omitting sizes defaults to 100vw and defeats responsive sizing.",
+      "Strip EXIF/XMP/IPTC metadata and auto-orient pixels before encoding to prevent PII leaks and sideways renders; Sharp strips metadata by default but defaults autoOrient to false.",
+      "On-demand transforms shift build-time fan-out to URL cache keys: allowlist widths/formats and sign URLs (e.g., HMAC-SHA256) so arbitrary resize parameters cannot explode cache cardinality or transform bills."
+    ]
+  },
+  "thumbnailAlt": "Image delivery pipeline comparing format selection (AVIF, WebP, JPEG), responsive srcset sizing, LCP loading priority, and CDN cache keys.",
+  "features": {
+    "audio": false,
+    "pdf": true
+  },
+  "pages": [
+    {
+      "title": "Image delivery and optimization",
+      "entry": "pages/index.mdx",
+      "summary": "Format selection, responsive markup, loading priority, transform pipelines, metadata stripping, Northloom per-minute egress math, and an interactive variant and bandwidth calculator."
+    }
+  ],
+  "relations": []
+}

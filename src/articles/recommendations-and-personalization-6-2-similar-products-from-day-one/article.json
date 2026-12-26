@@ -1,0 +1,27 @@
+{
+  "slug": "recommendations-and-personalization-6-2-similar-products-from-day-one",
+  "archetype": "standard",
+  "title": "Similar products from day one",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Similar products from day one. It frames Attribute similarity, text and image embeddings, cold start for new SKUs as a decision for Northloom and proposes a lab about Pick a product, compare three similarity methods.",
+  "phase": "idea",
+  "primarySeries": "recommendations-and-personalization",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Similar products from day one",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Similar products from day one. It frames Attribute similarity, text and image embeddings, cold start for new SKUs as a decision for Northloom and proposes a lab about Pick a product, compare three similarity methods."
+    }
+  ]
+}

@@ -13,8 +13,9 @@
 //
 // Leak checks match URL forms only (`/<slug>/`, parsed attributes, parsed feed fields), never free text:
 // prose and the unlinked "Coming Soon" card may legitimately mention a draft title.
-// Tiers (§3): published, draft (`/<draft-slug>/…`), prototype (`/<slug>/prototype/…`, unlisted, frozen
-// HTML: canonical optional, must be noindex, may mention the draft slug in text, never linked from published).
+// Tiers (§3): published, draft (`/<draft-slug>/…`), draft catalog (`/drafts/`), prototype
+// (`/<slug>/prototype/…`, unlisted, frozen HTML: canonical optional, must be noindex, may mention the draft slug
+// in text, never linked from published).
 //
 // Output: findings grouped by file as `file:field  message [rule]`. Exit 1 on any error.
 
@@ -81,6 +82,7 @@ const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Tier of a site path (decoded pathname). */
 function tierOf(pathname) {
+  if (/^\/drafts\/?$/.test(pathname)) return 'draft-catalog';
   if (/^\/[^/]+\/prototype(\/|$)/.test(pathname)) return 'prototype';
   const first = pathname.split('/')[1];
   if (draftSlugs.includes(first)) return 'draft';

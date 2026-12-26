@@ -1,0 +1,27 @@
+{
+  "slug": "product-search-and-discovery-5-6-re-rank-with-business-signals-without-losing-relevance",
+  "archetype": "standard",
+  "title": "Re-rank with business signals without losing relevance",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Re-rank with business signals without losing relevance. It frames Popularity, CTR, margin, inventory, freshness; position bias; guardrails on merchandising as a decision for Northloom and proposes a lab about Re-rank simulator with a relevance guardrail.",
+  "phase": "idea",
+  "primarySeries": "product-search-and-discovery",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Re-rank with business signals without losing relevance",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Re-rank with business signals without losing relevance. It frames Popularity, CTR, margin, inventory, freshness; position bias; guardrails on merchandising as a decision for Northloom and proposes a lab about Re-rank simulator with a relevance guardrail."
+    }
+  ]
+}

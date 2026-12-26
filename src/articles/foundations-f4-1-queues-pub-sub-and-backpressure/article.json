@@ -1,0 +1,56 @@
+{
+  "slug": "foundations-f4-1-queues-pub-sub-and-backpressure",
+  "archetype": "standard",
+  "title": "Queues, pub/sub, and backpressure",
+  "subtitle": "Separate work distribution, fan-out, and replayable logs—then bound memory, retries, and consumer lag before producers overwhelm downstream systems.",
+  "summary": "A decision-focused guide to point-to-point queues, publish-subscribe topics, and durable partitioned logs. Covers delivery semantics, ordering guarantees, visibility timeouts, DLQs and poison pills, consumer-group rebalancing, backpressure mechanics, a six-broker comparison matrix, Northloom per-minute capacity math, failure modes, day-2 observability, and an interactive Queue Depth, Age & Backpressure Simulator.",
+  "phase": "published",
+  "contentStatus": "developed",
+  "primarySeries": "foundations",
+  "tags": [
+    "foundations",
+    "distributed-systems",
+    "messaging",
+    "queues",
+    "pub-sub",
+    "backpressure"
+  ],
+  "concepts": [
+    "work-queues",
+    "publish-subscribe",
+    "consumer-groups",
+    "append-only-log",
+    "backpressure",
+    "visibility-timeout",
+    "dead-letter-queue",
+    "consumer-lag",
+    "poison-pill"
+  ],
+  "version": 2,
+  "publishedAt": "2026-12-22",
+  "updatedAt": "2026-12-22",
+  "quickRead": {
+    "readingMinutes": 5,
+    "tldr": "Queues distribute each message to one worker, topics broadcast every message to every subscriber, and partitioned commit logs combine both via consumer groups. Pair at-least-once delivery with idempotent consumers, size queues with bounded capacity and explicit backpressure, and alert on oldest-message age instead of raw queue depth. For Northloom, keep managed SQS/SNS for work queues and email fan-out, and reserve partitioned logs (Kafka or Pulsar) for high-volume analytics and CDC replay.",
+    "keyTakeaways": [
+      "Pick the broker primitive by consumption pattern: SQS/RabbitMQ for competing-consumer jobs, SNS+SQS or Pub/Sub for fan-out, and Kafka/Pulsar consumer groups when multiple teams replay one ordered event stream.",
+      "Every queue needs a backpressure contract: pull-based demand (Kafka poll, SQS long poll, Reactive Streams request(n)) or bounded push prefetch (RabbitMQ basic.qos, JetStream MaxAckPending), paired with explicit shedding or producer throttling when full.",
+      "Set visibility timeout (or ack deadline) comfortably above worst-case p99 processing time, or extend leases mid-flight; timeouts shorter than processing time trigger redelivery storms and duplicate side effects.",
+      "Alert on oldest-message age (time lag in seconds), not message count alone: 10,000 queued messages mean 0.6 s of lag on a 1M/min analytics stream and 20 minutes of stale receipts on a 500/min email queue.",
+      "Always pair dead-letter queues (DLQs) with max-receive limits, payload inspection, and alarms—an unmonitored DLQ silently turns poison-pill failures into permanent data loss."
+    ]
+  },
+  "thumbnailAlt": "Diagram comparing a point-to-point queue delivering each job to one competing worker, a pub/sub topic fanning events out to every subscriber, and a partitioned append-only log serving multiple independent consumer groups with bounded backpressure and a dead-letter queue.",
+  "features": {
+    "audio": false,
+    "pdf": true
+  },
+  "pages": [
+    {
+      "title": "Queues, pub/sub, and backpressure",
+      "entry": "pages/index.mdx",
+      "summary": "Work queues vs pub/sub vs durable logs, delivery and ordering guarantees, visibility timeout and DLQ mechanics, consumer-group rebalancing, backpressure controls, broker comparison matrix (SQS, SNS+SQS, Kafka, RabbitMQ, Pub/Sub, Valkey Streams), Northloom decision frame, failure modes, rollout, day-2 observability, and an interactive Queue Depth, Age & Backpressure Simulator."
+    }
+  ],
+  "relations": []
+}

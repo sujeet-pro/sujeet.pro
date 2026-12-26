@@ -1,0 +1,27 @@
+{
+  "slug": "product-search-and-discovery-5-1-stand-up-product-search-that-handles-variants",
+  "archetype": "standard",
+  "title": "Stand up product search that handles variants",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Stand up product search that handles variants. It frames OpenSearch or Elasticsearch mappings, analyzers, nested vs flattened vs parent-child variants as a decision for Northloom and proposes a lab about Analyzer playground: type a query, see tokens.",
+  "phase": "idea",
+  "primarySeries": "product-search-and-discovery",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Stand up product search that handles variants",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Stand up product search that handles variants. It frames OpenSearch or Elasticsearch mappings, analyzers, nested vs flattened vs parent-child variants as a decision for Northloom and proposes a lab about Analyzer playground: type a query, see tokens."
+    }
+  ]
+}

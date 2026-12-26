@@ -1,0 +1,27 @@
+{
+  "slug": "identity-privacy-and-pii-8-9-first-party-data-after-third-party-cookies",
+  "archetype": "standard",
+  "title": "First-party data after third-party cookies",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for First-party data after third-party cookies. It frames Server-side tracking, first-party IDs, data quality under consent as a decision for Northloom and proposes a lab about Before/after signal loss comparison.",
+  "phase": "idea",
+  "primarySeries": "identity-privacy-and-pii",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "First-party data after third-party cookies",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for First-party data after third-party cookies. It frames Server-side tracking, first-party IDs, data quality under consent as a decision for Northloom and proposes a lab about Before/after signal loss comparison."
+    }
+  ]
+}

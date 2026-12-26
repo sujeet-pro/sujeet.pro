@@ -1,0 +1,27 @@
+{
+  "slug": "build-a-vector-index-b3-2-build-a-vector-index-2-ivf-clustering",
+  "archetype": "building-block",
+  "title": "Build a vector index: 2. IVF clustering",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Build a vector index: 2. IVF clustering. It frames 2. IVF clustering as a decision for Northloom and proposes a lab about A runnable, keyboard-accessible build step for 2. IVF clustering, followed by a documented correctness check; this is a proposal, not an existing lab..",
+  "phase": "idea",
+  "primarySeries": "build-a-vector-index",
+  "tags": [
+    "building-block",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Build a vector index: 2. IVF clustering",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Build a vector index: 2. IVF clustering. It frames 2. IVF clustering as a decision for Northloom and proposes a lab about A runnable, keyboard-accessible build step for 2. IVF clustering, followed by a documented correctness check; this is a proposal, not an existing lab.."
+    }
+  ]
+}

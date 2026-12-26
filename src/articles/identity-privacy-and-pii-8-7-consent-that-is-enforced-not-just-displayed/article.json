@@ -1,0 +1,27 @@
+{
+  "slug": "identity-privacy-and-pii-8-7-consent-that-is-enforced-not-just-displayed",
+  "archetype": "standard",
+  "title": "Consent that is enforced, not just displayed",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Consent that is enforced, not just displayed. It frames Global Privacy Control, consent mode, server-side enforcement of tags (builds on Design a Cookie Consent Service) as a decision for Northloom and proposes a lab about Consent toggles vs tags that fire.",
+  "phase": "idea",
+  "primarySeries": "identity-privacy-and-pii",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Consent that is enforced, not just displayed",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Consent that is enforced, not just displayed. It frames Global Privacy Control, consent mode, server-side enforcement of tags (builds on Design a Cookie Consent Service) as a decision for Northloom and proposes a lab about Consent toggles vs tags that fire."
+    }
+  ]
+}

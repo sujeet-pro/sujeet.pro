@@ -1,0 +1,27 @@
+{
+  "slug": "marketing-and-growth-engineering-7-1-build-a-promotions-engine-marketing-can-configure",
+  "archetype": "business-story",
+  "title": "Build a promotions engine marketing can configure",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Build a promotions engine marketing can configure. It frames Discount types, stacking and exclusion rules, eligibility, evaluation at cart time as a decision for Northloom and proposes a lab about Cart simulator with stacking rules.",
+  "phase": "idea",
+  "primarySeries": "marketing-and-growth-engineering",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Build a promotions engine marketing can configure",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Build a promotions engine marketing can configure. It frames Discount types, stacking and exclusion rules, eligibility, evaluation at cart time as a decision for Northloom and proposes a lab about Cart simulator with stacking rules."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "slug": "recommendations-and-personalization-6-9-recommendations-that-explain-themselves",
+  "archetype": "standard",
+  "title": "Recommendations that explain themselves",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Recommendations that explain themselves. It frames LLM-generated “why this” reasons grounded in attributes, cost control as a decision for Northloom and proposes a lab about Explanation generator with grounding.",
+  "phase": "idea",
+  "primarySeries": "recommendations-and-personalization",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Recommendations that explain themselves",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Recommendations that explain themselves. It frames LLM-generated “why this” reasons grounded in attributes, cost control as a decision for Northloom and proposes a lab about Explanation generator with grounding."
+    }
+  ]
+}

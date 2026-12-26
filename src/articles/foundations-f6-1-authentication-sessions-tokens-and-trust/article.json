@@ -1,0 +1,27 @@
+{
+  "slug": "foundations-f6-1-authentication-sessions-tokens-and-trust",
+  "archetype": "standard",
+  "title": "Authentication: sessions, tokens, and trust",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Authentication: sessions, tokens, and trust. It frames Authentication: sessions, tokens, and trust as a decision for Northloom and proposes a lab about Session vs JWT trade-off explorer.",
+  "phase": "idea",
+  "primarySeries": "foundations",
+  "tags": [
+    "foundations",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Authentication: sessions, tokens, and trust",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Authentication: sessions, tokens, and trust. It frames Authentication: sessions, tokens, and trust as a decision for Northloom and proposes a lab about Session vs JWT trade-off explorer."
+    }
+  ]
+}

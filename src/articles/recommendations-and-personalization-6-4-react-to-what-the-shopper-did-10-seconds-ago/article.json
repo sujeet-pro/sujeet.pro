@@ -1,0 +1,27 @@
+{
+  "slug": "recommendations-and-personalization-6-4-react-to-what-the-shopper-did-10-seconds-ago",
+  "archetype": "standard",
+  "title": "React to what the shopper did 10 seconds ago",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for React to what the shopper did 10 seconds ago. It frames Session features, streaming feature store, latency budget as a decision for Northloom and proposes a lab about Session simulator: clicks reshape the rail.",
+  "phase": "idea",
+  "primarySeries": "recommendations-and-personalization",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "React to what the shopper did 10 seconds ago",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for React to what the shopper did 10 seconds ago. It frames Session features, streaming feature store, latency budget as a decision for Northloom and proposes a lab about Session simulator: clicks reshape the rail."
+    }
+  ]
+}

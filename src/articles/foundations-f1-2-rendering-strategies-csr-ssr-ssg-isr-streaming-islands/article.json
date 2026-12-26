@@ -1,0 +1,57 @@
+{
+  "slug": "foundations-f1-2-rendering-strategies-csr-ssr-ssg-isr-streaming-islands",
+  "archetype": "standard",
+  "title": "Rendering strategies: CSR, SSR, SSG, ISR, streaming, islands",
+  "subtitle": "Where HTML is produced, how data stays fresh, and what JavaScript runs in the browser — from canonical strategies to RSC, Partial Prerendering, islands, and resumability.",
+  "summary": "A framework-aware decision guide to client-side rendering, server-side rendering, static site generation, incremental regeneration, streaming with Suspense, React Server Components, islands architecture, and resumability — grounded in primary docs, Core Web Vitals, crawler behavior, and a fictional Northloom route design frame.",
+  "phase": "published",
+  "contentStatus": "developed",
+  "primarySeries": "foundations",
+  "tags": [
+    "foundations",
+    "frontend",
+    "rendering",
+    "web-vitals"
+  ],
+  "concepts": [
+    "rendering-strategies",
+    "csr",
+    "ssr",
+    "ssg",
+    "isr",
+    "streaming-ssr",
+    "react-server-components",
+    "islands-architecture",
+    "resumability",
+    "partial-prerendering",
+    "hydration",
+    "core-web-vitals"
+  ],
+  "version": 2,
+  "publishedAt": "2026-12-22",
+  "updatedAt": "2026-12-22",
+  "relations": [],
+  "quickRead": {
+    "readingMinutes": 5,
+    "tldr": "Rendering strategy is a per-region choice across three axes: where HTML is produced, when data becomes fresh, and what JavaScript executes in the browser. Start with static or prerendered output for shared public content, add client islands only for interactive controls, isolate personalized or real-time regions behind explicit cache boundaries, and adopt streaming or Partial Prerendering when a slow region would otherwise hold back the shell.",
+    "keyTakeaways": [
+      "Separate generation location (build, edge/origin request, browser), freshness contract (deploy, timer/event revalidation, per-request, live client), and shipped JavaScript (none, islands, partial/full hydration, resumable loader).",
+      "Core Web Vitals are assessed at p75 (LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1). INP replaced FID on 2024-03-12 and penalizes main-thread hydration and long tasks across the entire session.",
+      "Modern frameworks compose strategies per route and per region: Next.js 16+ uses cacheComponents and partialPrefetching with 'use cache' and two-argument revalidateTag(tag, profile); Astro defaults to static HTML with client:* and server:defer islands; Nuxt 4 uses routeRules.",
+      "Googlebot crawls HTML first and queues 200 responses for deferred JavaScript rendering; non-JS preview bots and many AI fetchers read raw HTML only. Keep critical content, links, and metadata in the initial response.",
+      "Server rendering is not authorization and streaming does not reduce total work. Partition shared caches explicitly with Cache-Control (private, s-maxage, stale-while-revalidate per RFC 5861) and Vary."
+    ]
+  },
+  "thumbnailAlt": "Diagram comparing rendering strategies along three axes: where HTML is produced, when data refreshes, and how interactivity reaches the browser.",
+  "features": {
+    "audio": false,
+    "pdf": true
+  },
+  "pages": [
+    {
+      "title": "Rendering strategies: CSR, SSR, SSG, ISR, streaming, islands",
+      "entry": "pages/index.mdx",
+      "summary": "A framework-aware decision guide covering CSR, SSR, SSG, ISR, streaming SSR, React Server Components, islands architecture, resumability, crawler behavior, caching boundaries, Northloom route decisions, and an interactive strategy lab."
+    }
+  ]
+}

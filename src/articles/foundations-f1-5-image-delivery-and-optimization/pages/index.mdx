@@ -1,0 +1,452 @@
+import Callout from '../../../components/ui/Callout.astro';
+import ImagePipelineLab from '../components/ImagePipelineLab';
+
+Images dominate page weight on most web applications and are the most common [Largest Contentful Paint (LCP)](https://web.dev/articles/lcp) candidate. Optimizing them is a four-stage pipeline—**format**, **sizing**, **loading priority**, and **decoding**—governed by one inversion that teams frequently miss: **the LCP image needs the opposite loading attributes from every other image on the page**.
+
+## Mental model and constraint surface
+
+Three browser subsystems and two HTML attributes drive almost all observable image behavior:
+
+| Subsystem | Role | What you control |
+| :--- | :--- | :--- |
+| Preload scanner | Speculatively scans the raw HTML stream ahead of the main parser to discover `src`, `srcset`, and `<link rel="preload">` ([web.dev](https://web.dev/articles/preload-scanner)) | Keep the LCP URL in HTML—never hide it behind CSS `background-image` or late JS hydration |
+| Resource scheduler | Assigns fetch priority by resource type, document position, and `fetchpriority` ([WHATWG](https://html.spec.whatwg.org/multipage/urls-and-fetching.html#fetch-priority-attribute)) | `fetchpriority="high"` on the single LCP candidate; `low`/`auto` elsewhere |
+| Layout / paint pipeline | Reserves a box for each replaced element before bytes arrive and paints after decode ([web.dev — CLS](https://web.dev/articles/cls)) | Explicit `width`/`height` attributes or CSS `aspect-ratio` |
+
+Images compete for four finite client resources simultaneously:
+
+| Resource | Constraint | Image impact |
+| :--- | :--- | :--- |
+| Network connections | Hardcoded limit of 6 connections per origin on HTTP/1.1 in Chromium ([Chromium issue 40580943](https://issues.chromium.org/issues/40580943)); multiplexed on HTTP/2 and HTTP/3 | Unthrottled eager images compete with CSS, fonts, and the LCP hero |
+| Frame budget | ~16.7 ms at 60 Hz | Synchronous decode of oversized bitmaps can drop frames |
+| Decoded memory | Mobile browser processes commonly share tight memory ceilings | One 4K RGBA bitmap (`3,840 × 2,160 × 4 B`) uses **33.18 MB** uncompressed in RAM |
+| Bandwidth | Varies sharply by radio link and congestion | Images account for the largest byte share on most pages ([HTTP Archive](https://httparchive.org/reports/page-weight)) |
+
+<Callout kind="warn" title="Highest-impact rule">
+  Never set `loading="lazy"` on the LCP image, and always declare dimensions (`width`/`height` or CSS `aspect-ratio`). Every other optimization tunes the tail after those two invariants hold.
+</Callout>
+
+## Design frame: Northloom catalog delivery
+
+To keep trade-offs concrete, this article uses **Northloom**, a fictional direct-to-consumer storefront, with every rate expressed **per minute** and decimal byte units (`1 KB = 1,000 B`, `1 GB = 1,000,000 KB`).
+
+- **Primary outcome lever:** **Latency** (PDP and PLP LCP under real mobile networks).
+- **Guardrails:** CLS `< 0.05`, CDN cache hit ratio, monthly transform cost, and image decode time on low-end mobile devices.
+- **Traffic baseline:** `50M MAU`, `20,000` average page views/min (`pv/min`).
+- **`ASSUMPTION:` Peak traffic:** `100,000 pv/min` (`5×` average).
+- **`ASSUMPTION:` Catalog size:** `20,000 SKUs`, `100,000` variants (`5` variants/SKU).
+- **Decision scope:** Product detail pages (PDP: `1` hero image + `8` gallery/recommendation thumbnails, `ASSUMPTION:`) and product listing pages (PLP: `1` top-row/hero image + `12` grid cards, `ASSUMPTION:`). All numbers below are design-frame calculations, not measured production outcomes.
+
+What this article does **not** cover: general HTTP cache-control semantics, TLS/HTTP/3 transport handshakes, or video streaming stacks (HLS/DASH), except where short looping animations replace GIFs.
+
+## 1. Format selection and codec trade-offs
+
+Picking the right codec is typically a larger byte win than tuning loading attributes. **Every compression percentage cited below depends heavily on image content (photographic noise vs flat graphics), encoder implementation, chroma subsampling, and quality setting.** Always benchmark on a representative slice of your own catalog before setting production quality constants.
+
+| Format | Spec / container | Lossy / lossless | Color depth & HDR | Alpha | Animation | Global support (checked `2026-12-22`) | Best fit |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **AVIF** | [AOM AVIF v1.2.0](https://aomediacodec.github.io/av1-avif/v1.2.0.html) (Oct 2025), HEIF / ISOBMFF (`ISO/IEC 23008-12`) | Both | 8 / 10 / 12-bit (higher via `'sato'`); SDR, HDR, WCG | Yes | Yes (sequences) | **96.58% full** (+0.02% partial): Chrome 85+, Edge 121+, Firefox 93+, Safari 16.4+ ([caniuse](https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/avif.json)) | Photographic heroes & product shots (async/cached transform) |
+| **WebP** | [RFC 9649](https://www.rfc-editor.org/rfc/rfc9649.html) (Nov 2024), RIFF; VP8 / VP8L | Both | 8-bit; no HDR | Yes (8-bit) | Yes | **97.22% full** (+0.08% partial): Chrome 32+, Edge 18+, Firefox 65+, Safari 16.0+ full (14–15.x partial) ([caniuse](https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/webp.json)) | Broad compatibility floor, fast encode & decode |
+| **JPEG XL** | ISO/IEC 18181 (`VarDCT` + modular) | Both (plus bit-exact JPEG transcode) | Up to 32-bit float; HDR / WCG | Yes | Spec supports | **62.53% full** (+15.2% partial): Chrome 155+, Firefox 158+, Safari 17.0+ partial (no progressive/animation); Edge not listed as supported in checked table ([caniuse](https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/jpegxl.json)) | Archival / lossless JPEG recompression; optional `<picture>` tier |
+| **JPEG** | ISO/IEC 10918 (DCT) | Lossy | 8-bit; SDR | No | No | Universal | Fallback for legacy clients, email, and progressive preview needs |
+| **PNG** | ISO/IEC 15948 / W3C PNG | Lossless | 1–16-bit; SDR | Yes | APNG | Universal | Sharp UI chrome, screenshots, exact pixel fidelity |
+| **SVG** | W3C SVG | Vector (lossless) | CSS/vector color | Yes | SMIL/CSS | Universal | Logos, icons, geometric diagrams |
+
+### Key codec mechanics that change engineering decisions
+
+- **AVIF (AV1 intra-frame coding):** Uses recursively partitioned 64×64 or 128×128 superblocks down to 4×4, rich directional intra-prediction, a non-binary CDF-based multi-symbol adaptive arithmetic coder (not CABAC), in-loop filtering (CDEF + loop restoration), and optional film-grain synthesis ([AV1 spec](https://aomediacodec.github.io/av1-spec/)). Large images can be tiled via `'grid'` derived items linked with `'dimg'` references. On photographic corpora, studies such as [Netflix Tech Blog's AVIF evaluation](https://netflixtechblog.com/avif-for-next-generation-image-coding-b1d75675fe4) report substantial savings versus JPEG (commonly cited up to ~50% in those test sets), **but results depend on target quality metric, content complexity, and encoder effort**. Encode cost is significantly higher than JPEG/WebP (`ASSUMPTION:` roughly 5–10× slower depending on `effort`), and software decode is heavier on low-end Android CPUs for large frames (e.g., ≥ 2,000 px wide)—profile LCP render time, not just download time.
+- **WebP (RFC 9649, Informational, November 2024):** Combines lossy VP8 intra-frame coding ([RFC 6386](https://datatracker.ietf.org/doc/html/rfc6386)) and lossless VP8L (predictor, color, subtract-green, and color-indexing transforms plus LZ77/Huffman) inside a little-endian RIFF container with registered media type `image/webp`. Google's [WebP study](https://developers.google.com/speed/webp/docs/webp_study) measured **25%–34% smaller** files than JPEG at equivalent SSIM on its test dataset; real savings vary with image content and quality setting. **Trade-off:** 8-bit color only and no progressive scan decoding.
+- **JPEG XL:** Recompresses existing JPEGs losslessly (~16–22% smaller in the [JPEG XL white paper](https://ds.jpeg.org/whitepapers/jpeg-xl-whitepaper.pdf), content-dependent) with bit-exact reconstruction back to the original JPEG. As of `2026-12-22`, Chrome 155+ and Firefox 158+ report full support and Safari 17.0+ reports partial support (still images only, no progressive decode or animation), while Edge is absent from the enabled rows of the checked `caniuse` table. That makes JPEG XL viable as an *optional* top `<source>` in `<picture>` for supported browsers, still requiring AVIF/WebP/JPEG fallbacks.
+- **Progressive vs baseline JPEG:** Baseline JPEG decodes top-to-bottom scanlines; progressive JPEG renders a low-resolution full-frame pass first and refines across scans. On slow links, progressive JPEG improves perceived completeness and often produces slightly smaller files when Huffman tables and scan scripts are optimized (`mozjpeg: true` in Sharp enables progressive scans by default). Cost: slightly higher decode memory and CPU per image.
+- **Lossy vs lossless:** Never ship photographic PNGs—lossless encoding on sensor noise bloats payloads by an order of magnitude (`ASSUMPTION:` typically 5–15× larger than lossy WebP/AVIF). Conversely, avoid lossy low-quality compression on crisp UI text, QR codes, or brand marks with hard edges (ringing artifacts); use SVG for vectors and lossless WebP or PNG for raster graphics with sharp edges.
+- **Animated GIF replacement:** GIF uses an 8-bit palette (256 colors) and inefficient LZW compression across frames. Replace looping product clips with muted, autoplaying `<video>` (`WebM`/VP9 + `MP4`/H.264 fallback with `playsinline loop muted autoplay` and a `poster` frame) ([web.dev](https://web.dev/articles/replace-gifs-with-videos)). For tiny UI stickers where `<video>` is awkward, prefer animated WebP or AVIF over GIF.
+
+### Sharp encoder defaults worth checking (v0.35.6, verified `2026-12-22`)
+
+Do not assume library defaults match your quality/size target ([Sharp output docs](https://sharp.pixelplumbing.com/api-output/)):
+
+| Encoder | Default `quality` | Default `effort` | Key default trap |
+| :--- | :--- | :--- | :--- |
+| `sharp().jpeg()` | `80` | n/a | `progressive: false`, `mozjpeg: false` (`mozjpeg: true` enables trellis quantisation, overshoot deringing, progressive scans, and quantisation table 3; docs warn it may increase processing time by ~75%) |
+| `sharp().webp()` | `80` | `4` (0–6) | `alphaQuality: 100` (can bloat transparent images if not tuned) |
+| `sharp().avif()` | **`50`** | `4` (0–9) | **`chromaSubsampling: '4:4:4'`** by default—set `'4:2:0'` explicitly for typical photographic savings; `bitdepth: 8` |
+
+## 2. Responsive delivery: `srcset`, `sizes`, and `<picture>`
+
+Format negotiation alone still sends desktop pixels to mobile viewports. Responsive markup solves three distinct problems:
+
+| Goal | Markup pattern | Why |
+| :--- | :--- | :--- |
+| Same image, different slot widths | `<img srcset="...w" sizes="...">` | Single asset, single `alt`; browser picks smallest sufficient candidate |
+| Fixed CSS width, different DPRs | `<img srcset="logo.png 1x, logo@2x.png 2x">` | Cleaner than `w` descriptors when layout width never changes (logos, avatars) |
+| Different crops per breakpoint (art direction) | `<picture><source media="..." srcset="..."></picture>` | Lets mobile get a portrait crop while desktop gets landscape |
+| Different MIME formats | `<picture><source type="image/avif" srcset="..."></picture>` | Client-side format negotiation without `Vary: Accept` cache complexity |
+
+### How the browser selects a candidate
+
+Per the [WHATWG `sizes` and `srcset` algorithm](https://html.spec.whatwg.org/multipage/images.html#sizes-attributes):
+
+1. For `<picture>`, walk `<source>` elements **top-to-bottom** and pick the **first** one whose `media` matches and whose `type` is supported. The browser never compares candidate file sizes—put the smallest format first (AVIF → WebP → JPEG).
+2. Parse `sizes` left-to-right and take the first matching media condition's slot length (CSS pixels or `vw`; **percentages are invalid**). The final entry must have no media query (the default).
+3. Multiply the slot width by the device pixel ratio (`DPR`).
+4. Pick the smallest candidate in `srcset` meeting that effective width—or reuse a larger candidate already in the browser cache.
+
+**Worked example:** Viewport `400 px`, `DPR 2`, `sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 600px"`, `srcset="hero-480.avif 480w, hero-800.avif 800w, hero-1200.avif 1200w"`:
+- `(max-width: 768px) 100vw` matches first → slot = `400 CSS px`.
+- Required pixels = `400 × 2 = 800 px`.
+- Browser selects `hero-800.avif`.
+
+### Two modern rules people miss
+
+- **Omitting `sizes` with `w` descriptors defaults to `100vw`.** A 200 px card grid without `sizes` makes a desktop browser fetch a 1440 px image, erasing responsive savings.
+- **`sizes="auto"` for lazy images:** The HTML spec and MDN ([MDN `<img>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/img)) allow `sizes="auto"` **only when combined with `loading="lazy"`** and explicit dimensions/CSS width. The browser substitutes the actual rendered width before fetching, eliminating duplicated layout math between CSS and HTML. Pair with a fallback list (`sizes="auto, (max-width: 640px) 50vw, 200px"`) for older engines.
+- **Cap DPR at `2×` for catalog photography:** Serving `3×` DPR sends roughly `2.25×` the pixel area of `2×` (`ASSUMPTION:` ~`1.75×` encoded bytes after compression efficiency gains) for negligible perceptual difference on typical handheld viewing distances. Reserve `3×` only for sharp UI icons or vector assets (where SVG makes DPR irrelevant).
+- **Do not mix `w` and `x` descriptors** in the same `srcset` attribute—it is invalid per spec.
+
+### Combined pattern: format + art direction + resolution switching
+
+```html
+<picture>
+  <!-- Mobile portrait crop: AVIF then WebP -->
+  <source
+    media="(max-width: 768px)"
+    type="image/avif"
+    srcset="/img/hero-m-480.avif 480w, /img/hero-m-800.avif 800w"
+    sizes="100vw"
+  />
+  <source
+    media="(max-width: 768px)"
+    type="image/webp"
+    srcset="/img/hero-m-480.webp 480w, /img/hero-m-800.webp 800w"
+    sizes="100vw"
+  />
+  <!-- Desktop landscape crop: AVIF then WebP -->
+  <source
+    type="image/avif"
+    srcset="/img/hero-d-800.avif 800w, /img/hero-d-1200.avif 1200w"
+    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 600px"
+  />
+  <source
+    type="image/webp"
+    srcset="/img/hero-d-800.webp 800w, /img/hero-d-1200.webp 1200w"
+    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 600px"
+  />
+  <!-- Fallback img carries alt, dimensions, loading, and priority -->
+  <img
+    src="/img/hero-d-800.jpg"
+    srcset="/img/hero-d-800.jpg 800w, /img/hero-d-1200.jpg 1200w"
+    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 600px"
+    alt="Merino crew sweater in slate blue"
+    width="1200"
+    height="800"
+    loading="eager"
+    fetchpriority="high"
+    decoding="sync"
+  />
+</picture>
+```
+
+## 3. Loading priority, decoding, layout stability, and placeholders
+
+Every image attribute flips between the single LCP candidate and everything else:
+
+| Attribute | LCP hero (1 per page) | Above-the-fold non-LCP | Below-the-fold / gallery |
+| :--- | :--- | :--- | :--- |
+| `loading` | `eager` (default) | `eager` | `lazy` |
+| `fetchpriority` | `high` | `auto` or `low` | `auto` (or `low` for decorative) |
+| `decoding` | `sync` (atomic paint) | `auto` / `async` | `async` |
+| `width` / `height` | **Required** | **Required** | **Required** |
+
+### `fetchpriority` and preloads
+
+- **`fetchpriority="high"`** is a hint, not a guarantee ([web.dev — Fetch Priority](https://web.dev/articles/fetch-priority)). In a Google Flights test documented on web.dev, adding `fetchpriority="high"` to the hero image moved LCP from **2.6 s to 1.9 s**.
+- **Never apply `fetchpriority="high"` to multiple images.** When everything is high priority, the scheduler cannot distinguish the true LCP candidate.
+- **`loading="lazy" fetchpriority="high"` is contradictory:** by the time a lazy image intersects the viewport, the browser already prioritizes visible images; avoid it on LCP candidates.
+- **Preload only late-discovered LCP images** (CSS `background-image`, JS-hydrated SPAs, or images injected after initial HTML parse). For responsive preloads, match `imagesrcset` and `imagesizes` to the `<img>` and omit `href` so modern browsers do not trigger a double fetch ([web.dev — Preload responsive images](https://web.dev/articles/preload-responsive-images)):
+
+```html
+<link
+  rel="preload"
+  as="image"
+  imagesrcset="/img/hero-480.avif 480w, /img/hero-800.avif 800w, /img/hero-1200.avif 1200w"
+  imagesizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 600px"
+  type="image/avif"
+  fetchpriority="high"
+/>
+```
+
+Do not preload an LCP `<img>` that is already present in initial HTML—the preload scanner already discovers it during streaming parse.
+
+### Native lazy loading (`loading="lazy"`)
+
+Global support as of `2026-12-22`: **96.63% full** (+0.57% partial) — Chrome 77+, Edge 79+, Firefox 121+ (75+ for images), Safari 16.4+ (15.4+ for images) ([caniuse](https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/loading-lazy-attr.json)).
+
+- **Distance thresholds are browser-defined** ([WHATWG — will lazy load image steps](https://html.spec.whatwg.org/#will-lazy-load-image-steps)):
+  - **Chromium:** `1,250 px` from viewport on 4G, `2,500 px` on 3G or slower (reduced from `3,000 px` / `4,000 px`) ([web.dev, updated `2024-08-13`](https://web.dev/articles/browser-level-image-lazy-loading)).
+  - **Firefox / Safari:** Load near intersection; treat exact margins as opaque.
+- **`display: none` vs `opacity: 0`:** Per web.dev's `2024-08-13` documentation, **Chrome, Safari, and Firefox all skip fetching images hidden via `display: none`**. By contrast, `opacity: 0` **still downloads the image**.
+- **JavaScript disabled:** Native `loading="lazy"` falls back to eager loading when JS is disabled.
+- **Custom scroll containers or guaranteed pre-warm margins:** Reach for [`IntersectionObserver`](https://developer.mozilla.org/en-US/docs/Web/API/Intersection_Observer_API) with `rootMargin`, `threshold`, and `img.decode()` before toggling a loaded class. For native cases (~95% of pages, `ASSUMPTION:`), avoid the JS overhead.
+
+### `decoding` and `content-visibility`
+
+- **`decoding="auto"`** is the missing-value default (implementation-defined). Use `sync` for the LCP hero when you want atomic paint with adjacent text, and `async` for galleries and below-the-fold images so off-main-thread decode never holds back unrelated paints ([MDN `HTMLImageElement.decoding`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLImageElement/decoding)). For dynamic JS insertions, await [`img.decode()`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLImageElement/decode) before mounting to avoid blank flashes.
+- **`content-visibility: auto`** on long product grids or feeds lets browsers skip layout, paint, and decode work for off-screen cards ([web.dev](https://web.dev/articles/content-visibility)). Always pair it with `contain-intrinsic-size: auto 320px;` (or matching card height) so off-screen slots do not collapse to zero and cause CLS or scrollbar jumpiness.
+
+### Preventing Cumulative Layout Shift (CLS)
+
+The "good" CLS threshold is `0.1` (this site's QA budget is `< 0.05`). Modern browsers do **not** implement `aspect-ratio: attr(width) / attr(height)` in the UA stylesheet. Per the [HTML rendering spec](https://html.spec.whatwg.org/multipage/rendering.html#map-to-the-aspect-ratio-property-(using-dimension-rules)), they map parsed `width` and `height` HTML attributes to a presentational hint of `aspect-ratio: auto w / h`. The `auto` keyword lets the true natural ratio override the hint once bytes decode.
+
+- **Default for content images:** set `width` and `height` on `<img>`, plus CSS `max-width: 100%; height: auto;`.
+- **Uniform gallery cards / unknown source ratios:** set CSS `aspect-ratio: 4 / 5; object-fit: cover;` ([MDN `aspect-ratio`](https://developer.mozilla.org/en-US/docs/Web/CSS/aspect-ratio)).
+- **No `padding-bottom` hack:** unnecessary in any browser that supports native lazy loading.
+
+### Placeholder strategies
+
+| Strategy | Extra payload | JS needed | Fidelity | When to use |
+| :--- | :--- | :--- | :--- | :--- |
+| Dominant color (`background-color`) | ~7 B (hex) | No | Low | Fast default for catalog grids |
+| CSS skeleton shimmer | 0 B (CSS only) | No | Structural | When per-image color metadata is absent |
+| [BlurHash](https://blurha.sh/) | ~20–30 B (`ASSUMPTION:`) | Yes (decode + canvas) | Medium | API responses carrying compact placeholder strings |
+| LQIP (tiny blurred data URI) | 200–500 B (`ASSUMPTION:`) | No | Medium | High-value editorial heroes (watch HTML bloat) |
+
+### Network-aware quality hints
+
+Chromium exposes `navigator.connection` (`saveData`, `effectiveType`, `downlink`) per the [Network Information API draft](https://wicg.github.io/netinfo/). Safari and Firefox decline to ship it on fingerprinting grounds ([caniuse](https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/netinfo.json): `48.97%` full / `29.91%` partial, absent in Firefox/Safari as of `2026-12-22`), so treat `navigator.connection` strictly as a progressive hint and assume an unknown connection defaults to normal quality.
+
+## 4. Interactive lab: variant explosion & Northloom egress calculator
+
+Use this offline calculator to compare format stacks, DPR caps, width ladders, catalog cardinality, and loading anti-patterns. Byte weights and catalog counts are explicitly labelled `ASSUMPTION:` values; Cloudflare Images transform pricing reflects official docs updated `2026-12-08`.
+
+<ImagePipelineLab client:visible />
+
+## 5. Transform pipelines: build-vs-buy
+
+Choose where resizing, cropping, format conversion, and metadata stripping execute:
+
+| Approach | How it works | Wins | Costs & limits | Fit |
+| :--- | :--- | :--- | :--- | :--- |
+| **Build-time (Sharp / libvips)** | Pre-generate fixed widths and formats during CI/publish and upload to object storage | Zero runtime transform latency or bill; deterministic output; works offline and on static hosts | Build time and storage grow with `masters × widths × formats`; every new breakpoint requires backfill | Static sites, docs, `< ~5,000` source images (`ASSUMPTION:`) |
+| **Managed image CDN (Cloudflare Images)** | Transform remote origin (`R2`/S3) on demand via `/cdn-cgi/image/<OPTIONS>/<SRC>` ([docs](https://developers.cloudflare.com/images/transform-images/transform-via-url/), updated `2026-12-10`) | Zero compute ops; edge cache close to users; instant new breakpoints | **Pricing (updated `2026-12-08`):** `5,000` unique transforms/mo free (then HTTP/9422 error on Free plan); Paid plan: `$0.50 / 1,000` unique transforms/mo; hosted storage `$5 / 100K` stored/mo; hosted delivery **`$1 / 100K` delivered/mo** ([pricing](https://developers.cloudflare.com/images/pricing/)) | Most growing catalogs using external origin + `Images Transformed` |
+| **AWS Dynamic Image Transformation for CloudFront** | CloudFront + S3 + Sharp inside Lambda or ECS (formerly Serverless Image Handler; [overview](https://docs.aws.amazon.com/solutions/latest/dynamic-image-transformation-for-amazon-cloudfront/architecture-overview.html)) | Stays inside AWS IAM/VPC; no vendor egress hop | Lambda path caps source/payload at **6 MB**; ECS path handles up to **100 MB** + smart crop/moderation. Lambda compute list price `$0.0000166667 / GB-s` in `us-east-1` ([Lambda pricing](https://aws.amazon.com/lambda/pricing/)); CloudFront egress varies by region/tier ([pricing](https://aws.amazon.com/cloudfront/pricing/)) | AWS-native orgs needing custom policies or private origins |
+| **Self-hosted proxy ([imgproxy 4.0.x](https://docs.imgproxy.net/))** | Standalone Go + libvips service behind your CDN | No per-transform vendor fee; built-in HMAC URL signing, source allowlists, and memory tuning | You own autoscaling, cold-cache stampedes, libvips security patches, and on-call | High-churn catalogs or strict compliance/data-residency rules |
+
+**Decision for Northloom:** Store high-resolution originals in object storage and run **external-origin on-demand transforms** behind a CDN with signed URLs and an allowlisted width ladder. Why not hosted `Images Delivered` at Northloom's volume? Check the arithmetic:
+
+- `20,000 pv/min × 43,200 min/month (30-day month) = 864,000,000 pv/month`.
+- At `5` fetched images/pv (`ASSUMPTION:` blended hero + lazy thumbs), monthly deliveries = **`4.32 billion` images/month**.
+- At Cloudflare's hosted delivery rate (`$1 / 100,000` delivered, `2026-12-08`): `4,320,000,000 / 100,000 × $1 =` **`$43,200/month`** list price—versus **`$597.50`** for generating `1,200,000` unique variant derivatives once in a cold month via `Images Transformed` (plus standard CDN egress, which depends on negotiated commit tiers).
+
+**What would change the call:** If Northloom adopts an AWS-only mandate with private S3 origins or custom moderation/watermarking pipelines, switch to AWS Dynamic Image Transformation (ECS mode for masters `> 6 MB`) or self-hosted `imgproxy` behind CloudFront.
+
+## 6. Caching, `Vary: Accept`, and Northloom arithmetic
+
+### Cache headers and invalidation
+
+| Header / strategy | Value | Why |
+| :--- | :--- | :--- |
+| `Cache-Control` | `public, max-age=31536000, immutable` | Pair with content-hashed filenames or version query strings (`?v=<hash>`); eliminates revalidation round-trips |
+| `Vary` | `Accept` (**only** on `f=auto` endpoints) | Prevents a shared cache from serving AVIF to a non-AVIF client ([RFC 9110 §12.5.5](https://www.rfc-editor.org/rfc/rfc9110.html#section-12.5.5)) |
+| `ETag` | Hash of source bytes + transform params | Conditional `304` revalidation when immutable hashing is unavailable |
+| Invalidation | Content-hashed URL (`sku-8f3a1c.jpg`) | Preferred over CDN purge APIs; safe rollback by flipping HTML reference |
+
+**Why `Vary: Accept` can hurt hit ratio:** Different browsers send slightly different `Accept` strings (including `q=` weights or `image/jxl`). If a CDN keys strictly on the raw `Accept` header string instead of normalizing it into a small enum (`avif | webp | jpeg`), one transformed asset splits into dozens of redundant cache entries. Either configure normalized format keys at the CDN edge or use explicit `<picture>` URLs (`.avif`, `.webp`, `.jpg`), where every URL maps cleanly to one cache key.
+
+### Northloom per-minute egress arithmetic
+
+Using decimal units (`1 GB = 1,000,000 KB`) and explicitly labelled `ASSUMPTION:` blended 2× DPR byte weights (hero: JPEG `160 KB`, WebP `115 KB`, AVIF `80 KB`; thumbnail: JPEG `28 KB`, WebP `20 KB`, AVIF `14 KB`):
+
+| Scenario | Bytes / page view | Avg (`20K pv/min`) | Peak (`100K pv/min`) | Peak throughput (`GB/min × 8 ÷ 60`) |
+| :--- | :--- | :--- | :--- | :--- |
+| Hero only — JPEG | `160 KB` | `3.20 GB/min` | `16.00 GB/min` | `2.13 Gbps` |
+| Hero only — WebP | `115 KB` | `2.30 GB/min` | `11.50 GB/min` | `1.53 Gbps` |
+| Hero only — AVIF | `80 KB` | `1.60 GB/min` | `8.00 GB/min` | `1.07 Gbps` |
+| PDP (`1` hero + `8` eager thumbs) — JPEG | `160 + 224 = 384 KB` | `7.68 GB/min` | `38.40 GB/min` | `5.12 Gbps` |
+| PDP (`1` hero + `4/8` lazy thumbs) — AVIF | `80 + 56 = 136 KB` | `2.72 GB/min` | `13.60 GB/min` | `1.81 Gbps` |
+| PLP (`1` hero + `12` eager cards) — JPEG | `160 + 336 = 496 KB` | `9.92 GB/min` | `49.60 GB/min` | `6.61 Gbps` |
+| PLP (`1` hero + `6/12` lazy cards) — AVIF | `80 + 84 = 164 KB` | `3.28 GB/min` | `16.40 GB/min` | `2.19 Gbps` |
+
+On the modelled PDP, switching from eager JPEG to AVIF + lazy loading cuts egress from `384 KB/pv` to `136 KB/pv` (**64.6% reduction**, saving `24.8 GB/min` at peak).
+
+### Variant explosion, storage, and arbitrary-resize DoS
+
+Every free parameter multiplies cache cardinality:
+
+`derived_objects = masters × widths × formats × crops × quality_levels`
+
+- **SKU-level masters (`20,000`):** `20,000 × 4 widths × 3 formats = 240,000` derivatives. Cold-month Cloudflare `Images Transformed` fee: `(240,000 − 5,000) / 1,000 × $0.50 =` **`$117.50`**.
+- **Variant-level masters (`100,000`, `ASSUMPTION:`):** `100,000 × 4 widths × 3 formats = 1,200,000` derivatives. Cold-month Cloudflare `Images Transformed` fee: `(1,200,000 − 5,000) / 1,000 × $0.50 =` **`$597.50`**.
+- **Storage estimate (`100,000` variant masters, `ASSUMPTION:` `2.0 MB` original, `85 KB` avg derivative):** `200 GB` originals + `102 GB` derivatives = **`302 GB`** total (excluding backup replicas).
+- **Arbitrary-resize DoS:** If an attacker or buggy script hits `?w=347`, `?w=348`, `?w=349`, … across unguarded parameters, every unique `(source, params)` misses cache and burns transform CPU/budget. `10,000,000` unique transform misses in a calendar month on Cloudflare Images costs `(10,000,000 − 5,000) / 1,000 × $0.50 =` **`$4,997.50`** in transform fees alone—plus origin saturation.
+
+**Defenses:**
+1. **Allowlist discrete widths** (e.g. `240, 400, 480, 640, 800, 1200, 1600`) and quality buckets at the edge; snap or reject anything else with `400`/`403`.
+2. **Sign transform URLs** using HMAC-SHA256 (e.g. [`imgproxy` URL-safe Base64 signature](https://docs.imgproxy.net/usage/signing_url/) over the path including leading `/`).
+3. **Restrict source origins** to explicit bucket/domain allowlists so attackers cannot turn your transformer into an open proxy.
+4. **Bound decompression:** enforce `limitInputPixels` (Sharp defaults to `268,402,689` = `16,383 × 16,383` px, roughly `1.07 GB` uncompressed RGBA per [Sharp constructor docs](https://sharp.pixelplumbing.com/api-constructor/)) to stop decompression bombs.
+
+## 7. Color spaces, metadata, EXIF orientation, and PII stripping
+
+Raw studio and user-uploaded photos carry embedded baggage that breaks rendering, bloats thumbnails, and leaks private data:
+
+- **EXIF GPS & device PII:** Smartphone photos routinely embed latitude/longitude, timestamps, camera serials, and author fields. For UGC, reviews, or merchant uploads, stripping EXIF/XMP/IPTC metadata is a privacy requirement, not just a byte optimization.
+- **EXIF Orientation trap:** Many phone JPEGs store pixels sideways and rely on the EXIF `Orientation` tag. **In Sharp v0.35.6, `keepMetadata()` is off by default (all EXIF/XMP/IPTC/ICC metadata is stripped and pixels convert to sRGB), while `autoOrient` defaults to `false` in the constructor** ([Sharp constructor docs](https://sharp.pixelplumbing.com/api-constructor/)). Always set `autoOrient: true` (or call `.rotate()`) before stripping EXIF, or portrait images ship sideways.
+- **Color profiles & Display P3:** Converting wide-gamut inputs (Adobe RGB, ProPhoto, Display P3) to sRGB without preserving or tagging the ICC profile shifts skin tones and brand colors. Strip bulky legacy ICC profiles on tiny thumbnails; for color-critical product photography, either convert cleanly to sRGB or retain a minimal profile when wide gamut is intentional.
+- **HDR gain maps:** Modern cameras embed gain-map auxiliary images inside JPEG/AVIF for HDR display. Verify whether your transform pipeline preserves ([`keepGainMap()`](https://sharp.pixelplumbing.com/api-output/#keepgainmap) in Sharp) or intentionally strips them for SDR consistency.
+- **Metadata overhead:** Camera EXIF + XMP + thumbnail previews can easily add `10–60 KB` (`ASSUMPTION:`)—larger than a compressed `20 KB` WebP thumbnail itself.
+
+## 8. Patterns from real systems
+
+| System | Problem | Approach | Accepted trade-off | When to copy |
+| :--- | :--- | :--- | :--- | :--- |
+| **Instagram** | Slow feed media on weak mobile links | `srcset`, next-page prefetch, `<link rel="preload">` for above-the-fold media; kept progressive JPEG in the delivery mix ([Instagram Engineering](https://instagram-engineering.com/making-instagram-com-faster-part-1-62cc0c327538)) | Slightly more bytes than AVIF in exchange for progressive partial paint on slow links | Feeds where perceived first-scan arrival beats minimum final byte size |
+| **Pinterest** | Masonry grid reflow when heights are unknown | Enforced a `2:3` aspect-ratio contract (`1000 × 1500` standard pin; [docs](https://help.pinterest.com/en/business/article/pinterest-product-specs)) at ingestion | Non-conforming uploads are cropped/truncated | Card grids requiring zero CLS without per-asset layout logic |
+| **Unsplash** | Endless consumer aspect ratios and widths | Store full-resolution originals once; resize dynamically via URL transforms at the edge | Cold-cache transform latency and CDN spend | Media libraries reused across unknown future layouts |
+| **Figma** | 100K+ interactive canvas objects | Bypass DOM `<img>` entirely; render via WebGL / [WebGPU](https://www.figma.com/blog/figma-rendering-powered-by-webgpu/) with custom shaders | High engineering complexity; outside normal web accessibility semantics | Design/CAD tools, not content or e-commerce pages |
+
+## 9. Accessibility
+
+- **Informative images:** concise, content-specific `alt` text describing the subject (not "image of").
+- **Decorative images:** empty `alt=""` so assistive tech skips them (never omit the `alt` attribute).
+- **Complex diagrams:** concise `alt` plus `aria-describedby` pointing to structured text ([WAI Images Decision Tree](https://www.w3.org/WAI/tutorials/images/decision-tree/)).
+- **Reduced motion & high contrast:** disable skeleton shimmer animations inside `@media (prefers-reduced-motion: reduce)` and ensure placeholders remain visible under `@media (forced-colors: active)` (`forced-color-adjust: none; border: 1px solid CanvasText;`).
+
+## 10. Failure modes and mitigations
+
+| Failure mode | Mechanism | Visible symptom | Mitigation |
+| :--- | :--- | :--- | :--- |
+| Lazy-loaded LCP hero | Browser waits for layout intersection before issuing GET | LCP jumps by 500 ms–2 s+ (`ASSUMPTION:`) | Remove `loading="lazy"` on hero; set `eager` + `fetchpriority="high"`; CI check |
+| Omitted `sizes` with `w` descriptors | Spec defaults missing `sizes` to `100vw` | Mobile/grid downloads desktop-width assets | Require `sizes` (or `sizes="auto"` with `loading="lazy"`) in template lint |
+| Missing `width` / `height` | Zero height reserved before decode | High CLS; Chromium may promote lazy to eager | Enforce dimensions in CMS/PIM ingestion and component props |
+| `opacity: 0` hidden images | Browser still fetches off-screen/hidden slides | Wasted egress and contention on initial load | Use `display: none` or defer DOM rendering until visible |
+| Lazy images missing in print | Deferred images never enter viewport before print | Blank boxes in printed pages/PDF | Force `loading = 'eager'` before print or generate server-side PDF |
+| `Vary: Accept` cache fragmentation | Raw `Accept` header string enters CDN cache key | Low cache hit ratio, origin spikes | Normalize format key at edge or use explicit `<picture>` URLs |
+| Arbitrary resize-param DoS | Unbounded `w`, `h`, `q` bypass CDN cache | CPU exhaustion and runaway transform bills | Discrete width allowlist + HMAC URL signing + origin allowlist |
+| Broken `<picture>` source order | Fallback JPEG listed before AVIF/WebP | First match wins; modern browsers never fetch AVIF | Order `<source>` smallest format first (`avif → webp → jpeg`) |
+| Sideways images after EXIF strip | Encoder strips `Orientation` tag without rotating pixels | Portrait uploads render rotated 90° | Enable `autoOrient: true` / `.rotate()` before metadata stripping |
+
+## 11. Rollout, rollback, and day-2 observability
+
+### Safe rollout and rollback
+
+1. **Canary by route/percentage:** enable AVIF + new transform URLs behind a feature flag for 5% of PDP/PLP traffic while keeping legacy URLs live.
+2. **Pre-warm top SKUs (optional):** prime the hottest catalog entries (`ASSUMPTION:` top 10% of SKUs drive majority of impressions) before dropping the CDN flag during peak launches.
+3. **Go/no-go signals (canary gate):** LCP p75 improves or stays flat, CLS p75 `< 0.05`, transform `5xx`/`9422` error rate `< 0.1%` (`ASSUMPTION:`, tighter than the steady-state `> 0.5%` paging alert), CDN cache hit ratio `> 95%` (`ASSUMPTION:`), and zero spike in decoded-image JS/render errors on low-end Android.
+4. **Rollback trigger & procedure:** if error rate spikes, transform latency regresses, or cost alarm trips, flip the flag to serve WebP/JPEG URLs directly. Because URLs are versioned/content-hashed and originals stay untouched in object storage, rollback is **instant and fully reversible** with zero data loss.
+
+### Day-2 instrumentation
+
+Wire three browser observers into your RUM pipeline (`web-vitals` or raw `PerformanceObserver`):
+
+```ts
+// 1. Attribute the exact LCP image URL in the field
+new PerformanceObserver((list) => {
+  const last = list.getEntries().at(-1) as PerformanceEntry & {
+    element?: Element; url?: string; renderTime?: number; loadTime?: number; size?: number;
+  };
+  if (last?.element?.tagName === 'IMG') {
+    report('lcp_img', { url: last.url, ms: last.renderTime || last.loadTime, px2: last.size });
+  }
+}).observe({ type: 'largest-contentful-paint', buffered: true });
+
+// 2. Track transfer bytes and cache reuse (transferSize << encodedBodySize hints cache/304)
+new PerformanceObserver((list) => {
+  for (const entry of list.getEntries() as PerformanceResourceTiming[]) {
+    if (entry.initiatorType !== 'img') continue;
+    report('img_res', {
+      url: entry.name,
+      transferSize: entry.transferSize,
+      encodedBodySize: entry.encodedBodySize,
+      decodedBodySize: entry.decodedBodySize,
+      ms: entry.responseEnd - entry.startTime,
+    });
+  }
+}).observe({ type: 'resource', buffered: true });
+```
+
+Track CLS via `PerformanceObserver` (`type: 'layout-shift'`, filtering `!entry.hadRecentInput` and logging `entry.sources`). Note that cross-origin image Resource Timing exposes `transferSize`/`encodedBodySize` only when the image response sends `Timing-Allow-Origin`.
+
+### Starting image weight budgets (`ASSUMPTION:`, adjust per product)
+
+| Viewport | Total images per page | LCP image target |
+| :--- | :--- | :--- |
+| Mobile (`360 px`) | `< 500 KB` | `< 100 KB` |
+| Tablet (`768 px`) | `< 1 MB` | `< 200 KB` |
+| Desktop (`1,920 px`) | `< 2 MB` | `< 400 KB` |
+
+### Alerts and owners
+
+| Signal | Threshold (starting point, `ASSUMPTION:`) | Owner | Action |
+| :--- | :--- | :--- | :--- |
+| Transform `4xx`/`5xx`/Cloudflare `9422` | `> 0.5%` for 5 min (steady-state page; canary gate is tighter at `< 0.1%`) | Edge / Platform | Check quota/allowlist; verify `onerror` fallback |
+| Unique transforms/day spike | `> 2×` 7-day baseline | Edge / Security | Inspect query-param entropy; check HMAC enforcement |
+| CDN image cache hit ratio | `< 92%` | Platform | Audit `Vary` header normalization and cache-key drift |
+| PDP LCP p75 regression | `> +200 ms` vs prior week | Frontend / Web Perf | Check LCP URL attribution for accidental `loading="lazy"` or oversized hero |
+
+## Glossary
+
+- **AVIF:** AV1 Image File Format; HEIF/ISOBMFF container storing AV1 intra-frame bitstreams (AOM v1.2.0).
+- **CDEF:** Constrained Directional Enhancement Filter; AV1 in-loop filter that suppresses edge ringing.
+- **CDF:** Cumulative Distribution Function; probability table updated online by AV1's multi-symbol arithmetic coder.
+- **CLS:** Cumulative Layout Shift; Core Web Vital measuring unexpected layout movement (good `≤ 0.1`).
+- **DCT / VarDCT:** Discrete Cosine Transform (fixed 8×8 in JPEG) and variable-block-size DCT (in JPEG XL).
+- **DPR:** Device Pixel Ratio; physical screen pixels per CSS pixel (`1×`, `2×`, `3×`).
+- **EXIF:** Exchangeable Image File Format; embedded metadata carrying orientation, timestamps, camera info, and optional GPS coordinates.
+- **HEIF:** High Efficiency Image File Format (`ISO/IEC 23008-12`), container family reused by AVIF.
+- **ICC profile:** Color-management profile mapping encoded RGB values to a reference color space.
+- **LCP:** Largest Contentful Paint; Core Web Vital measuring load time of the largest above-the-fold element.
+- **LQIP:** Low-Quality Image Placeholder; tiny heavily compressed inline preview shown while full bytes download.
+- **VP8 / VP8L:** Lossy and lossless codecs inside the WebP RIFF container (RFC 9649).
+
+## References
+
+### Specifications
+- [WHATWG HTML — Images (`srcset`, `sizes`, `sizes="auto"`, `<picture>`)](https://html.spec.whatwg.org/multipage/images.html)
+- [WHATWG HTML — Fetch priority & lazy-loading attributes](https://html.spec.whatwg.org/multipage/urls-and-fetching.html#fetch-priority-attribute)
+- [WHATWG HTML — Mapping `width`/`height` to `aspect-ratio`](https://html.spec.whatwg.org/multipage/rendering.html#map-to-the-aspect-ratio-property-(using-dimension-rules))
+- [RFC 9649 — WebP Image Format (Nov 2024)](https://www.rfc-editor.org/rfc/rfc9649.html)
+- [RFC 6386 — VP8 Data Format and Decoding Guide](https://datatracker.ietf.org/doc/html/rfc6386)
+- [RFC 9110 §12.5.5 — `Vary` header](https://www.rfc-editor.org/rfc/rfc9110.html#section-12.5.5)
+- [RFC 9111 — HTTP Caching](https://www.rfc-editor.org/rfc/rfc9111)
+- [AOM — AV1 Image File Format (AVIF) v1.2.0 (16 Oct 2025)](https://aomediacodec.github.io/av1-avif/v1.2.0.html)
+- [AOM — AV1 Bitstream & Decoding Process Specification](https://aomediacodec.github.io/av1-spec/)
+- [JPEG XL White Paper (JPEG / ISO)](https://ds.jpeg.org/whitepapers/jpeg-xl-whitepaper.pdf)
+- [WICG — Network Information API draft](https://wicg.github.io/netinfo/)
+
+### Official documentation
+- [MDN — `<img>` element (`sizes`, `decoding`, `fetchpriority`, `elementtiming`)](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/img)
+- [MDN — Image file type and format guide](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Image_types)
+- [MDN — `HTMLImageElement.decode()`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLImageElement/decode)
+- [MDN — CSS `aspect-ratio`](https://developer.mozilla.org/en-US/docs/Web/CSS/aspect-ratio)
+- [MDN — Intersection Observer API](https://developer.mozilla.org/en-US/docs/Web/API/Intersection_Observer_API)
+- [web.dev — Browser-level image lazy loading (updated `2024-08-13`)](https://web.dev/articles/browser-level-image-lazy-loading)
+- [web.dev — Optimize resource loading with Fetch Priority](https://web.dev/articles/fetch-priority)
+- [web.dev — Preload responsive images](https://web.dev/articles/preload-responsive-images)
+- [web.dev — Optimize LCP](https://web.dev/articles/optimize-lcp) / [CLS](https://web.dev/articles/cls) / [`content-visibility`](https://web.dev/articles/content-visibility)
+- [web.dev — Replace animated GIFs with video](https://web.dev/articles/replace-gifs-with-videos)
+- [W3C WAI — Images Decision Tree](https://www.w3.org/WAI/tutorials/images/decision-tree/)
+- [Google — WebP compression study](https://developers.google.com/speed/webp/docs/webp_study)
+- [Cloudflare Images — Transform via URL (updated `2026-12-10`)](https://developers.cloudflare.com/images/transform-images/transform-via-url/)
+- [AWS — Dynamic Image Transformation for Amazon CloudFront (architecture overview)](https://docs.aws.amazon.com/solutions/latest/dynamic-image-transformation-for-amazon-cloudfront/architecture-overview.html)
+- [Sharp — Output options (v0.35.6, Nov 2026)](https://sharp.pixelplumbing.com/api-output/)
+- [Sharp — Constructor options (`limitInputPixels`, `autoOrient`)](https://sharp.pixelplumbing.com/api-constructor/)
+- [imgproxy 4.0.x — Signing a URL](https://docs.imgproxy.net/usage/signing_url/)
+
+### Browser support (checked `2026-12-22`)
+- [caniuse raw data — AVIF](https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/avif.json)
+- [caniuse raw data — WebP](https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/webp.json)
+- [caniuse raw data — JPEG XL](https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/jpegxl.json)
+- [caniuse raw data — `loading="lazy"`](https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/loading-lazy-attr.json)
+- [caniuse raw data — Network Information API](https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/netinfo.json)
+
+### Pricing (checked `2026-12-22`)
+- [Cloudflare Images — Pricing (updated `2026-12-08`)](https://developers.cloudflare.com/images/pricing/)
+- [AWS Lambda — Pricing](https://aws.amazon.com/lambda/pricing/)
+- [AWS CloudFront — Pricing](https://aws.amazon.com/cloudfront/pricing/)
+
+### Engineering write-ups & tools
+- [Netflix Tech Blog — AVIF for Next-Generation Image Coding](https://netflixtechblog.com/avif-for-next-generation-image-coding-b1d75675fe4)
+- [Instagram Engineering — Making Instagram.com faster: Part 1](https://instagram-engineering.com/making-instagram-com-faster-part-1-62cc0c327538)
+- [Pinterest — Product specs (2:3 standard pin)](https://help.pinterest.com/en/business/article/pinterest-product-specs)
+- [Figma — Rendering powered by WebGPU](https://www.figma.com/blog/figma-rendering-powered-by-webgpu/)
+- [BlurHash](https://blurha.sh/)

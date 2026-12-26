@@ -1,0 +1,27 @@
+{
+  "slug": "marketing-and-growth-engineering-7-2-a-coupon-code-leaked-to-a-deal-site",
+  "archetype": "business-story",
+  "title": "A coupon code leaked to a deal site",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for A coupon code leaked to a deal site. It frames Single-use codes, velocity checks, abuse signals as a decision for Northloom and proposes a lab about Abuse detection over simulated redemptions.",
+  "phase": "idea",
+  "primarySeries": "marketing-and-growth-engineering",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "A coupon code leaked to a deal site",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for A coupon code leaked to a deal site. It frames Single-use codes, velocity checks, abuse signals as a decision for Northloom and proposes a lab about Abuse detection over simulated redemptions."
+    }
+  ]
+}

@@ -1,0 +1,416 @@
+import ConsensusLab from '../components/ConsensusLab.tsx';
+
+## Core argument
+
+Distributed consensus and distributed locking solve two halves of the same problem: getting independent machines to agree on an ordering of events despite crashes, delays, and clock drift. **FLP impossibility** ([Fischer, Lynch, Paterson, 1985](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf)) proves no deterministic protocol guarantees termination in a fully asynchronous network when even one process may crash. Production protocols keep **safety** unconditionally via quorum intersection (`2f + 1` nodes for crash faults) and buy **liveness** by assuming partial synchrony ([Dwork, Lynch, Stockmeyer, 1988](https://groups.csail.mit.edu/tds/papers/Lynch/jacm88.pdf)).
+
+For locking, the distinction that governs architecture is **efficiency versus correctness** ([Kleppmann, 2016](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)):
+
+- **Efficiency locks** suppress duplicate work. An occasional overlap wastes compute or sends a duplicate alert without corrupting state; single-node Redis or Redlock is acceptable.
+- **Correctness locks** protect an invariant. An overlap corrupts data, double-charges a customer, or double-runs an irreversible job. These require a **consensus-backed monotonic fencing token** validated atomically by the protected storage system—never a lease TTL or random token alone.
+
+**Decision for Northloom (primary outcome lever: `Risk`):**
+
+- **SKU inventory reservation:** atomic conditional SQL `UPDATE ... WHERE available >= qty` in PostgreSQL. No external lock service sits on the hot checkout path.
+- **Single-database batch coordination:** PostgreSQL transaction-level advisory locks (`pg_advisory_xact_lock`), safe behind PgBouncer transaction pooling.
+- **Cross-service cron-leader election:** 3-node etcd v3.6 cluster using lease-backed elections plus `mod_revision` / `mutex.Header().Revision` fencing checked atomically by the target job-state table.
+- **Cache-stampede and best-effort deduplication:** single-node Redis `SET ... NX PX` with atomic release via `DELEX ... IFEQ` (Redis 8.4+) or Lua check-and-delete.
+
+---
+
+## Why consensus exists: FLP, safety vs liveness, and quorum math
+
+Single-value consensus and totally ordered broadcast (atomic broadcast) are equivalent reductions in asynchronous systems with failure detectors ([Chandra &amp; Toueg, 1996](https://www.cs.princeton.edu/courses/archive/fall08/cos597B/papers/unreliable.pdf)). Every deployed consensus engine—Raft, Multi-Paxos, Zab—implements atomic broadcast, deciding one replicated log index at a time.
+
+### Safety holds always; liveness holds eventually
+
+- **Safety:** no two replicas commit different values for the same log index. Safety holds even during arbitrary packet loss, reordering, or partitions.
+- **Liveness:** the cluster eventually decides a value and serves requests. Liveness requires the network to stop delaying messages longer than the protocol's timeout window.
+
+The [FLP theorem (1985)](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf) proves that in a fully asynchronous system with deterministic processes and one crash fault, an adversarial scheduler can keep the system indefinitely *bivalent* (able to decide either `0` or `1`) by delaying the single decision-forcing message. FLP takes away *guaranteed termination*, not safety.
+
+Production designs escape FLP by relaxing one assumption:
+
+| Escape hatch | Assumption relaxed | Primary basis | Production realization |
+| :--- | :--- | :--- | :--- |
+| **Partial synchrony** | Bounded delays hold after an unknown Global Stabilization Time | [Dwork, Lynch, Stockmeyer, JACM 1988](https://groups.csail.mit.edu/tds/papers/Lynch/jacm88.pdf) | Heartbeats and election timeouts in Raft, Multi-Paxos, Zab |
+| **Randomization** | Deterministic scheduling only | Ben-Or, PODC 1983 | Randomized election timeouts in Raft; random-leader BFT |
+| **Failure detectors** | Process liveness oracle (`Ω`, weakest detector) | [Chandra, Hadzilacos, Toueg, JACM 1996](https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/papers/weakestfd.pdf) | Leader-heartbeat loops approximating eventual leader election |
+
+### Quorum intersection and fault-tolerance bounds
+
+A **quorum** is a subset of replicas large enough that any two quorums share at least one member. With majorities, `Q = floor(N / 2) + 1`, guaranteeing overlap because `Q₁ + Q₂ &gt; N`.
+
+| Cluster size (`N`) | Fault model | Majority quorum (`Q`) | Max faults tolerated (`f`) | Operational note |
+| :--- | :--- | :--- | :--- | :--- |
+| `2` | Crash | `2` | `0` | Any single outage halts the cluster; worse availability than `N = 1` |
+| `3` | Crash | `2` | `1` | Standard minimum for production control planes |
+| `4` | Crash | `3` | `1` | Pays for an extra write ack over `N = 3` with zero extra fault tolerance |
+| `5` | Crash | `3` | `2` | Production default when surviving one outage plus one maintenance restart |
+| `7` | Crash | `4` | `3` | Higher tail write latency; rarely worth the extra quorum hop |
+| `4` | Byzantine (`3f + 1`) | `3` (`2f + 1`) | `1` | Tolerates one lying, equivocating, or colluding replica |
+| `7` | Byzantine (`3f + 1`) | `5` (`2f + 1`) | `2` | Minimum BFT size matching a 5-node crash-fault cluster's `f = 2` |
+
+Why Byzantine fault tolerance (BFT) needs `3f + 1` nodes ([Lamport, Shostak, Pease, TOPLAS 1982](https://lamport.azurewebsites.net/pubs/byz.pdf)): with up to `f` silent crashed nodes, a decision must wait for `N - f` replies. Among those `N - f` replies, up to `f` could be from Byzantine replicas sending lies, so `N - 2f` must exceed `f`, giving `N ≥ 3f + 1`. For single-operator infrastructure (private datacenters, cloud VPCs), crash-fault tolerance (`2f + 1`) is the right model; paying BFT costs when operators trust each other adds latency and message fan-out without removing real failure modes.
+
+Beyond symmetric majorities, read/write quorums satisfy linearizability on a single register whenever `R + W &gt; N` (Gifford weighted voting, 1979). Consensus protocols fix `R = W = floor(N / 2) + 1` because they enforce total order *across* log slots, not just single-key reads.
+
+---
+
+## Raft mechanics
+
+[Raft (Ongaro &amp; Ousterhout, USENIX ATC 2014)](https://web.stanford.edu/~ouster/cgi-bin/papers/raft-atc14.pdf) restructures Multi-Paxos around understandability via three choices: only the leader accepts writes, follower logs converge to match the leader's log strictly, and every node sits in one of three explicit states (**Follower**, **Candidate**, or **Leader**).
+
+### Leader election, terms, and Pre-Vote
+
+Time advances in monotonically increasing logical epochs called **terms**. Each term has at most one leader:
+
+1. **Heartbeat timeout:** followers expect `AppendEntries` heartbeats before their randomized election timeout expires (the paper studies `150–300 ms`; [etcd v3.6](https://etcd.io/docs/v3.6/op-guide/configuration/) defaults to `--heartbeat-interval=100` ms and `--election-timeout=1000` ms as of `2026-12-22`). Randomization makes simultaneous split votes rare.
+2. **Pre-Vote (disruption prevention):** before incrementing its term, a candidate sends a non-binding Pre-Vote RPC to check whether a majority would grant a vote ([Ongaro dissertation, 2014, §9.6](https://github.com/ongardie/dissertation/blob/master/online.pdf)). Without Pre-Vote, a partitioned node returning with an inflated term forces a healthy leader to step down. In [etcd v3.6](https://etcd.io/docs/v3.6/op-guide/configuration/), `--pre-vote` defaults to `true`.
+3. **Vote restriction:** a voter grants at most one vote per term and rejects candidates whose log is older than its own (comparing last entry's term first, then log length). This restriction enforces **Leader Completeness**: no candidate missing a committed entry can win a majority.
+
+### Log replication, commit index, and the Figure 8 rule
+
+For every write:
+
+1. The leader appends `(term, index, command)` to its local write-ahead log (WAL) and `fsync`s to disk.
+2. It issues `AppendEntries` carrying `prevLogIndex` and `prevLogTerm`.
+3. A follower accepts and appends only if its log contains an entry at `prevLogIndex` matching `prevLogTerm`; otherwise it rejects, and the leader decrements `nextIndex` until logs converge.
+4. Once a majority (including the leader) has persisted the entry, the leader advances `commitIndex`, applies the command to its state machine, and returns success to the client. Followers learn the new `commitIndex` on the next `AppendEntries` or heartbeat.
+
+**Critical invariant (Raft §5.4.2, Figure 8):** a leader may only advance `commitIndex` by counting replicas for entries from its **current term**. Entries from prior terms are committed indirectly once a current-term entry after them reaches quorum. Directly committing a prior-term entry that sits on a majority can still leave it overwritten by a subsequent leader with a higher-term entry at the same index.
+
+The five Raft safety properties enforced together are:
+
+1. **Election Safety:** at most one leader per term.
+2. **Leader Append-Only:** a leader never overwrites or deletes its own entries.
+3. **Log Matching:** identical `(index, term)` implies identical prefixes.
+4. **Leader Completeness:** committed entries appear in every higher-term leader's log.
+5. **State Machine Safety:** no two nodes apply different commands at the same index.
+
+### Linearizable reads: ReadIndex vs LeaseRead
+
+Sending reads through the Raft log guarantees linearizability but pays WAL `fsync` latency on every read. Two optimizations avoid appending a log entry:
+
+| Read path | Mechanism | Network cost | Clock assumption | etcd v3.6 status |
+| :--- | :--- | :--- | :--- | :--- |
+| **Log read** | Append no-op/read entry through Raft | 1 quorum write + `fsync` | None | Not needed for standard reads |
+| **ReadIndex** | Record `commitIndex`, confirm leadership via heartbeat quorum, wait until `lastApplied ≥ readIndex` | 1 heartbeat RTT, zero disk write | None | Default linearizable read path ([API guarantees](https://etcd.io/docs/v3.6/learning/api_guarantees/)) |
+| **LeaseRead** | Serve locally while leader's heartbeat lease is unexpired | 0 RTT | Bounded clock drift | Sensitive to clock skew / pauses; opt-in |
+| **Serializable read** | Read directly from any member's local state | 0 RTT | None (may be stale) | Exposed explicitly as `serializable` consistency ([API guarantees](https://etcd.io/docs/v3.6/learning/api_guarantees/)) |
+
+### Membership changes: joint consensus, single-server, and Learners
+
+Swapping configuration `C_old` directly to `C_new` permits two disjoint majorities to commit conflicting entries during the transition.
+
+- **Joint consensus (Raft paper §6):** commit a transitional `C_old,new` entry requiring majorities from *both* old and new voter sets simultaneously, then commit `C_new`. Handles arbitrary membership replacements safely.
+- **Single-server change (Ongaro dissertation, Ch. 4):** add or remove one voting member at a time so old and new majorities always overlap. Requires a current-term no-op commit before initiating a membership change to avoid a known leader-change bug documented by Ongaro in 2015.
+- **Learner (non-voting) role:** added in [etcd](https://etcd.io/docs/v3.6/learning/design-learner/) so a new node streams the snapshot and WAL without counting toward quorum until caught up and promoted. Also protected by `--strict-reconfig-check=true` (default in [etcd v3.6](https://etcd.io/docs/v3.6/op-guide/configuration/)) to reject changes that would drop below quorum.
+
+### etcd v3.6 operational envelope
+
+Per [etcd v3.6 tuning](https://etcd.io/docs/v3.6/tuning/), [configuration](https://etcd.io/docs/v3.6/op-guide/configuration/), [metrics](https://etcd.io/docs/v3.6/metrics/), and [FAQ](https://etcd.io/docs/v3.6/faq/) docs (checked `2026-12-22`):
+
+- **`--heartbeat-interval`:** default `100 ms`; recommended `0.5–1.5 × RTT` between members.
+- **`--election-timeout`:** default `1000 ms` (upper limit `50000 ms` / `50 s`); must be **`≥ 10 × RTT`** to absorb network variance.
+- **`--snapshot-count`:** default `10000` committed transactions before triggering a snapshot to bound WAL replay.
+- **Disk `fsync` budget:** monitor `etcd_disk_wal_fsync_duration_seconds` p99; keep it **under `10 ms`**. Slow shared or network-attached disks—not network partitions—cause most leader-election storms.
+
+---
+
+## Protocol family: Paxos, Multi-Paxos, Flexible Paxos, Zab, and BFT
+
+| Protocol | Failure model | Min nodes (`f` faults) | Steady-state msg cost | Primary source | Production systems |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Single-decree Paxos** | Crash, partial sync | `2f + 1` | 2 RTTs (`O(n)`) | [Lamport, 1998](https://lamport.azurewebsites.net/pubs/lamport-paxos.pdf); [2001](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf) | Building block inside consensus libs |
+| **Multi-Paxos** | Crash, partial sync | `2f + 1` | 1 RTT (`O(n)`) with stable leader | [Chandra, Griesemer, Redstone, 2007](https://www.cs.utexas.edu/users/lorenzo/corsi/cs380d/papers/paper2-1.pdf) | Google Chubby, Spanner, DynamoDB |
+| **Flexible Paxos** | Crash, partial sync | `2f + 1` (relaxed `Q₁ + Q₂ &gt; N`) | Tunable Phase 2 quorum | [Howard, Malkhi, Spiegelman, 2016](https://arxiv.org/abs/1608.06696) | Quorum-lease designs, leader-election tuning |
+| **Raft** | Crash, partial sync | `2f + 1` | 1 RTT (`O(n)`) | [Ongaro &amp; Ousterhout, 2014](https://web.stanford.edu/~ouster/cgi-bin/papers/raft-atc14.pdf) | etcd, Consul, CockroachDB, TiKV, Kafka KRaft |
+| **Zab** | Crash + primary order | `2f + 1` | 1 RTT (`O(n)`) | [Junqueira, Reed, Serafini, 2011](https://www.cs.cornell.edu/courses/cs6452/2012sp/papers/zab-ieee.pdf) | Apache ZooKeeper |
+| **PBFT** | Byzantine, partial sync | `3f + 1` | `O(n²)` all-to-all | [Castro &amp; Liskov, OSDI 1999](https://www.usenix.org/conference/osdi-99/practical-byzantine-fault-tolerance) | Small-committee permissioned ledgers |
+| **HotStuff** | Byzantine, partial sync | `3f + 1` | `O(n)` per phase via QCs | [Yin et al., PODC 2019](https://arxiv.org/abs/1803.05069) | DiemBFT / Aptos and modern PoS chains |
+
+**Three distinctions worth keeping straight:**
+
+1. **Paxos vs Multi-Paxos vs Raft:** Single-decree Paxos agrees on one value using Phase 1 (*Prepare/Promise*) and Phase 2 (*Accept/Accepted*), allowing any node to propose and leaving potential gaps in slots. Multi-Paxos pins a stable leader to skip Phase 1 on steady-state writes. As Google's Chubby builders documented in [*Paxos Made Live* (2007)](https://www.cs.utexas.edu/users/lorenzo/corsi/cs380d/papers/paper2-1.pdf), gaps between the academic paper and production—disk durability, catch-up, reconfiguration, and livelock—dominate implementation effort. Raft standardizes those choices into one strongly typed leader log.
+2. **Flexible Paxos ([Howard et al., 2016](https://arxiv.org/abs/1608.06696)):** majority overlap in every phase is sufficient, not necessary. Only Phase 1 (*leader election*) and Phase 2 (*replication*) quorums must intersect (`Q₁ + Q₂ &gt; N`). Systems can shrink the hot-path write quorum at the expense of a larger, infrequent election quorum.
+3. **Zab and the Kafka transition:** ZooKeeper runs **Zab**, which guarantees a strict *prefix property* across primary transitions: if transaction `m` is delivered, every earlier transaction proposed by that primary is delivered before recovery activates the next primary. Historically Apache Kafka depended on ZooKeeper for controller metadata; [Apache Kafka 4.0.0 (March 18, 2025)](https://kafka.apache.org/blog/2025/03/18/apache-kafka-4.0.0-release-announcement/) operates entirely on **KRaft** (Kafka's embedded Raft quorum) with ZooKeeper removed.
+
+**BFT in brief:** PBFT requires three phases (*pre-prepare*, *prepare*, *commit*) with `O(n²)` replica-to-replica broadcasts and a separate quadratic view-change, capping practical committees near a few dozen nodes. HotStuff aggregates replica votes at the leader into a threshold-signed Quorum Certificate (QC), lowering per-phase communication to `O(n)` and unifying normal commits with view-changes via a three-chain rule.
+
+---
+
+## Interactive lab: Quorum, Split-Brain & Fencing Token Simulator
+
+Use the simulator below to test two core guarantees offline:
+
+1. **Raft Quorum Simulator:** switch between `N = 3, 5, 7`, crash individual nodes, and enable a **network partition split** to observe majority quorum (`floor(N/2) + 1`), leader-election eligibility, and minority write rejection.
+2. **Lock Lease &amp; Fencing Token Trace:** toggle **GC pause on Lock Holder A** and **Storage checks fencing token** (and adjust `Lease TTL` vs `Pause` durations) to watch Holder A resume after lease expiry and either corrupt Holder B's committed write or get blocked by a monotonic token comparison.
+
+<ConsensusLab client:visible />
+
+---
+
+## Distributed locking: efficiency vs correctness, leases, and fencing tokens
+
+### Why naive locking fails
+
+- **NFS lock files (`O_EXCL`):** semantics vary across NFS implementations, crashed processes leave orphan files, and no fencing exists.
+- **Database row inserts without expiry:** crashed clients hold rows forever; comparing `NOW()` across client clocks breaks under skew.
+- **Redis `SETNX` without TTL or ownership check:** crashed holders deadlock the key; calling plain `DEL` on release can delete another client's newly acquired lock after TTL expiry.
+
+### Leases and the TTL validity formula
+
+A **lease** is a time-bounded lock that auto-expires after a TTL. Leases guarantee liveness when a client crashes, but introduce a safety hazard: **a live client that stalls longer than the TTL becomes a zombie writer**.
+
+The [Redis distributed lock specification](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/) defines remaining lock validity as:
+
+```text
+MIN_VALIDITY = TTL - (T_acquire - T_start) - CLOCK_DRIFT
+```
+
+If `MIN_VALIDITY ≤ 0`, acquisition fails and the client releases all instances.
+
+**Clock-jump hazard:** [Redis docs](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/) explicitly note (checked `2026-12-22`) that **Redis does not use a monotonic clock for TTL expiration**. An NTP forward step can expire a `30 s` lease after `10 s` of elapsed real time, granting a second client the lock while the first client is still inside its critical section. Configure time daemons (`chronyd` by default, or `ntpd -x`) to **slew** rather than **step** system clocks.
+
+**Process-pause hazard:** even with perfect clocks, stop-the-world JVM GC pauses (historically observed in seconds to minutes in HBase), OS page faults, hypervisor steals, or throttled containers can freeze a lock holder past its TTL between *checking* the lease and *writing* to storage.
+
+### Fencing tokens end-to-end
+
+A **fencing token** is a strictly monotonically increasing number issued by the lock service on every lock grant ([Kleppmann, 2016](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)). **The lock service alone cannot prevent stale writes—the protected storage resource must enforce the token atomically with every mutation.**
+
+```sql
+-- Storage-side atomic fencing check (PostgreSQL)
+UPDATE inventory_reservations
+SET state = 'reserved',
+    order_id = $1,
+    fencing_token = $2
+WHERE sku_id = $3
+  AND (fencing_token IS NULL OR fencing_token < $2);
+-- Rows affected = 0 means a newer holder ($2 <= stored) already fenced this write.
+```
+
+End-to-end contract (four required links):
+
+1. Lock service mints a monotonic token from its consensus log (`czxid` in ZooKeeper, `mod_revision` / `Header().Revision` in etcd, `LockIndex` in Consul, or generation number in Chubby sequencer).
+2. Client forwards that token on every write, RPC, or DB statement targeting the protected resource.
+3. Protected resource persists `highest_token` for that key in the same atomic transaction as the state change.
+4. Any operation presenting `token &lt; highest_token` is rejected.
+
+Note that **random values fail this contract**: you cannot tell whether `"a9f3..."` is newer or older than `"4c10..."` without a total order.
+
+---
+
+## The Redlock debate: Kleppmann vs Antirez
+
+In February 2016, Martin Kleppmann published [*How to do distributed locking*](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html) critiquing Redis's multi-node **Redlock** algorithm (`N = 5` independent Redis masters, acquire quorum `3` within `TTL`). Salvatore Sanfilippo (Antirez) replied in [*Is Redlock safe?*](https://antirez.com/news/101).
+
+| Dimension | Kleppmann (2016) critique | Antirez (2016) response | Engineering reality |
+| :--- | :--- | :--- | :--- |
+| **Fencing tokens** | Redlock generates random bytes, not monotonic counters, so storage cannot reject stale writers. | Unique random tokens suffice for CAS-style checks when the resource validates ownership. | Random tokens work only if storage holds the current token and rejects mismatches; they cannot order two concurrent grants. |
+| **Process pauses (GC)** | A stop-the-world pause longer than TTL breaks mutual exclusion even without network faults. | Re-checking `T_acquire - T_start` after acquiring catches delays *during* acquisition. | A pause *after* acquisition—between the clock check and the storage write—still violates mutual exclusion. |
+| **Clock jumps** | One Redis node stepping its wall clock forward expires a lease early and lets two clients both hit `3/5` overlapping quorums. | Agreed Redis should move TTL expiry off wall-clock time to a monotonic clock API. | As of `2026-12-22`, Redis docs still state TTL expiration does not use a monotonic clock; cross-machine monotonic clocks do not exist. |
+| **Operational fit** | "Neither fish nor fowl": too complex for efficiency locks, unsafe for correctness locks. | Practical systems tolerate bounded timing assumptions for many workloads. | Use Redlock only for fault-tolerant **efficiency** locks. Use consensus + storage-enforced fencing for **correctness** locks. |
+
+Notably, Redis's own current [distributed-lock documentation](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/) now explicitly advises: *"You should implement fencing tokens."*
+
+---
+
+## Implementation paths compared
+
+### 1. Redis single-node &amp; Redlock (`N = 5`)
+
+- **Acquire:** `SET resource token NX PX ttl_ms` (where `token` is unique per client attempt).
+- **Release (atomic ownership check):** Redis 8.4 introduced native [`DELEX key IFEQ token`](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/); older Redis versions execute a Lua check-and-delete script:
+
+```lua
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  return redis.call("del", KEYS[1])
+else
+  return 0
+end
+```
+
+- **Fit:** cache-stampede protection, best-effort job deduplication. Zero fencing support; wall-clock TTL expiry.
+
+### 2. PostgreSQL advisory locks
+
+[PostgreSQL advisory locks](https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS) provide application-defined 64-bit (`bigint`) or two-32-bit `(int, int)` mutexes inside the database engine with zero external cluster cost.
+
+```sql
+-- Safe under PgBouncer transaction pooling: auto-released at COMMIT/ROLLBACK
+BEGIN;
+SELECT pg_advisory_xact_lock(hashtextextended('northloom:job:reconcile', 0));
+-- Protected single-DB work here
+COMMIT;
+```
+
+- **Pooling trap:** session-level `pg_advisory_lock` binds to the physical backend connection. Under PgBouncer transaction pooling, the lock leaks to the next client reusing that connection. Default to [`pg_advisory_xact_lock`](https://www.postgresql.org/docs/current/functions-admin.html).
+- **Fit:** single-database coordination when PostgreSQL is already the system of record.
+
+### 3. etcd v3.6 leases &amp; concurrency API
+
+etcd v3.6 exposes gRPC [`service Lock` and `service Election`](https://etcd.io/docs/v3.6/dev-guide/api_concurrency_reference_v3/) backed by Raft and TTL leases (`concurrency.NewSession` + `concurrency.NewMutex` in Go). Every write receives a globally monotonic 64-bit **revision**; pass `mutex.Header().Revision` (or the lock key's `mod_revision`) as the fencing token to downstream storage.
+
+**Critical caveat (Jepsen finding):** Kyle Kingsbury's [Jepsen analysis of etcd 3.4.3](https://jepsen.io/analyses/etcd-3.4.3) demonstrated that etcd locks *by themselves* do not provide strict mutual exclusion under lease expiration and pauses—losing `~18%` of acknowledged updates in a 2 s-lease / 5 s-pause test, compounded by [`etcd-io/etcd#11456`](https://github.com/etcd-io/etcd/issues/11456) (server returning after blocking without re-checking ownership). Even with patched servers, storage-side revision fencing remains mandatory.
+
+### 4. ZooKeeper 3.10.0 ephemeral sequential nodes
+
+The canonical [Apache ZooKeeper 3.10.0 lock recipe](https://zookeeper.apache.org/doc/r3.10.0/developer/recipes) avoids both deadlocks and thundering herds:
+
+1. Client creates an `EPHEMERAL_SEQUENTIAL` znode under `/locks/&lt;resource&gt;/lock-`. (If the client session drops, Zab automatically removes the znode.)
+2. Client calls `getChildren` and sorts sequence numbers.
+3. If its znode holds the lowest sequence number, it owns the lock and reads `Stat.getCzxid()` (64-bit `epoch &lt;&lt; 32 | counter`) as its monotonic fencing token.
+4. Otherwise, it watches **only its immediate predecessor**—not the parent znode—so each unlock wakes exactly one waiter instead of triggering a herd effect.
+
+### 5. Consul sessions &amp; `LockDelay`
+
+[HashiCorp Consul sessions](https://developer.hashicorp.com/consul/docs/automate/session) tie locks to node health checks and optional TTLs via `PUT /v1/kv/&lt;key&gt;?acquire=&lt;session-id&gt;` ([KV API](https://developer.hashicorp.com/consul/api-docs/kv)). Each new ownership transition increments `LockIndex` (usable as a fencing token). After invalidation, Consul enforces a configurable **`LockDelay`** cooldown before re-granting the lock—an advisory buffer that lowers overlap probability but does not replace `LockIndex` validation on storage.
+
+### 6. Google Chubby sequencers
+
+[Google Chubby (Burrows, OSDI 2006)](https://research.google/pubs/the-chubby-lock-service-for-loosely-coupled-distributed-systems/) pioneered coarse-grained, consensus-backed locking for GFS and Bigtable (typically 5 Paxos replicas with a master lease, advisory filesystem locks, and a client session grace period). Crucially, Chubby introduced **sequencers**—opaque tokens carrying lock name, mode, and generation number (`GetSequencer()` / `CheckSequencer()`)—establishing the fencing-token pattern a decade before the Redlock debate.
+
+### Backend comparison matrix
+
+| Factor | Redis single | Redlock (`N = 5`) | PostgreSQL advisory | etcd v3.6 | ZooKeeper 3.10.0 | Consul sessions |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Consensus / model** | None (single master) | Quorum timing (non-consensus) | Single-DB ACID | Raft | Zab | Raft (per DC) |
+| **Fencing token** | No | No (random bytes) | Not native (use row version) | Yes (`revision`) | Yes (`czxid`) | Yes (`LockIndex`) |
+| **Clock dependency** | Wall-clock TTL | Wall-clock on all `N` + client | None | Lease TTL only | Session timeout | TTL + `LockDelay` |
+| **Herd protection** | Polling / pub-sub | Polling | Wait queue inside PG | Key-level predecessor watch | Predecessor watch | Blocking query / backoff |
+| **Best fit** | Efficiency dedup | Fault-tolerant efficiency | Single-DB mutex | K8s / Go control planes | JVM / Hadoop coordination | Existing Consul mesh |
+
+### Lock-free alternatives (check these first)
+
+| Pattern | Mechanism | When it beats a distributed lock |
+| :--- | :--- | :--- |
+| **Atomic conditional SQL (CAS)** | `UPDATE inventory SET available = available - $1 WHERE sku = $2 AND available &gt;= $1` | Single-row invariants like SKU stock decrement or balance checks |
+| **Optimistic concurrency** | `UPDATE ... SET version = version + 1 WHERE id = $1 AND version = $2` | Low-contention reads/writes where retrying a conflict is cheap |
+| **Idempotency keys** | Unique constraint on `(tenant_id, key)` + atomic commit | Preventing duplicate external mutations on network retries |
+| **Partitioned single-writer queues** | Hash-partition commands by resource key to one consumer | Eliminating concurrent writers by topology rather than locking |
+
+---
+
+## Northloom decision frame: inventory reservation, cron leader, and SKU lock
+
+Northloom is a fictional direct-to-consumer brand anchoring the capacity math below. Every rate is stated **per minute**; nothing below claims a measured production outcome.
+
+| Metric | Rate (per minute) | Arithmetic / derivation | Basis |
+| :--- | :--- | :--- | :--- |
+| Monthly active users (MAU) | — | `50M MAU` | Design frame |
+| Average page views | `20,000 / min` | `20,000 × 1,440 = 28.8M / day` | Design frame |
+| Peak page views | `100,000 / min` | `5 × 20,000 = 100,000 / min` | `ASSUMPTION:` (5× avg) |
+| Catalog size | — | `20,000 SKUs`, `100,000 variants` | `ASSUMPTION:` |
+| Checkout attempts (avg / peak) | `200 / min` · `1,000 / min` | `1%` of page views (`20,000 × 0.01`; `100,000 × 0.01`) | `ASSUMPTION:` |
+| SKU reservation writes (`3` items/cart) | `600 / min` · `3,000 / min` | `200 × 3 = 600`; `1,000 × 3 = 3,000` (`50 / sec` peak) | `ASSUMPTION:` |
+| Flash-drop hot SKU (20% of peak carts) | `200 / min` | `1,000 × 0.20 = 200 / min` (`≈ 3.3 / sec`) on one SKU | `ASSUMPTION:` |
+| Scheduled cron / reaper jobs | `1–6 / min` | Expired-hold reaper (`1/min`), feed sync, settlement (`1–5/min`) | `ASSUMPTION:` |
+
+### Decision matrix across the three workloads
+
+| Workload | Requirement | Chosen primitive | Rejected option | What would change the call |
+| :--- | :--- | :--- | :--- | :--- |
+| **SKU inventory reservation** (`3,000/min` peak; `200/min` hot SKU) | Correctness: zero overselling | **PostgreSQL atomic conditional `UPDATE ... WHERE available &gt;= qty`** (`SERIALIZABLE` or row lock) | Redlock or external etcd lock around DB write (adds network RTT + zombie-writer gap) | Inventory splits across multiple independent sharded databases or exceeds single-primary PG write capacity |
+| **Single-DB scheduled jobs** (expired-hold reaper, `1/min`) | Efficiency + clean single runner inside DB | **PostgreSQL `pg_advisory_xact_lock`** (or `FOR UPDATE SKIP LOCKED` job table) | Session-level `pg_advisory_lock` (leaks behind PgBouncer) | Job coordinates side effects outside PostgreSQL across heterogeneous microservices |
+| **Cross-service cron leader** (`1–6/min` triggers hitting external APIs) | Correctness: at most one active leader mutating state | **3-node etcd v3.6 cluster** (dedicated NVMe) + `mod_revision` fencing column on job-ledger table | Redlock (`N = 5`) — no monotonic fencing token; `N = 2` or `N = 4` Raft clusters | Already operating ZooKeeper or Consul, or AWS DynamoDB conditional lock with monotonic epoch fits better |
+| **Hot SKU cache-stampede guard** | Efficiency only | **Single-node Redis `SET ... NX PX`** + `DELEX ... IFEQ` | Consensus lock for ephemeral cache rebuild | Stale cache rebuild causes correctness loss (never true for read-through caches) |
+
+### Success metric and guardrails
+
+| Role | Metric | Target | Collection method |
+| :--- | :--- | :--- | :--- |
+| Primary success (`Risk`) | Oversold SKU units &amp; fenced stale leader writes | `0` oversold SKUs; `0` accepted writes with `token &lt; highest_token` | SQL `CHECK (available &gt;= 0)` constraint + counter `sp_fencing_rejected_total` |
+| Guardrail (`Latency`) | Added p99 wait on hot SKU reservation | `ASSUMPTION:` `≤ 25 ms` at `200 / min` per SKU | Histogram around the conditional `UPDATE` transaction |
+| Guardrail (`Availability`) | etcd leader elections per hour | `ASSUMPTION:` `0` unplanned elections/day outside deploys | `rate(etcd_server_leader_changes_seen_total[1h])` |
+
+---
+
+## Failure modes, rollout, rollback, and day-2 observability
+
+### Top failure modes
+
+| Failure mode | Mechanism | Mitigation |
+| :--- | :--- | :--- |
+| **Split-brain** | Partition isolates nodes, or non-consensus lock trusts skewed wall clocks | Use strict-majority quorum (`2f + 1`); enforce monotonic fencing tokens at storage |
+| **Herd on unlock** | `N` waiters watch one parent key; single unlock triggers `N` simultaneous reads | Watch immediate predecessor only (ZooKeeper sequential recipe / etcd predecessor key) |
+| **Clock jump breaking leases** | NTP step jumps server wall clock forward, expiring leases early | Slew clocks (`chronyd` / `ntpd -x`); never rely on TTL alone for correctness |
+| **Unbounded Raft log / fsync storm** | Snapshots disabled or slow shared disk causes `wal_fsync` &gt; `10 ms` p99, triggering election loops | Dedicated NVMe, keep `--snapshot-count=10000` (default) + auto-compaction, alert on p99 fsync |
+| **Even / 2-node clusters** | `N = 2` tolerates `0` crashes; `N = 4` tolerates `1` (same as `3`) at higher latency | Always deploy `3` or `5` voting members (or `2` full + `1` witness for budget DR) |
+| **Cross-region default timeouts** | `election-timeout=1000 ms` trips on WAN jitter | Set `election-timeout ≥ 10 × RTT`, enable `--pre-vote=true`, keep one Raft group per region where possible |
+| **Stale follower reads** | Load-balancing reads across followers without ReadIndex/LeaseRead | Default to leader/ReadIndex reads; opt into `serializable` only where bounded staleness is explicit |
+| **Locks held across external RPCs** | Slow network call outlives lease TTL | Fetch external data before acquiring; keep critical section to local fenced state transition |
+| **PgBouncer + session advisory lock** | Returned connection keeps lock held for next tenant | Use `pg_advisory_xact_lock` inside an explicit transaction block |
+
+### Rollout and rollback
+
+1. **Phase 1 (inventory + reaper, no new cluster):** add `CHECK (available &gt;= 0)` and conditional `UPDATE` on SKU reservations; migrate single-DB reapers to `pg_advisory_xact_lock` or `SKIP LOCKED`. **Rollback:** feature-flag back to previous handler while keeping the DB check constraint.
+2. **Phase 2 (cross-service cron fencing):** add a `fencing_token BIGINT NOT NULL` column to the job-state ledger before enabling lease-based leader election. Shadow-log token values for one week (`ASSUMPTION:` 1–6 runs/min captures 10K–60K samples). **Rollback:** disable etcd election flag and pin a single static runner instance (reverting to single-node availability with zero data migration because the fencing column is additive).
+3. **Phase 3 (failure-injection drills before launch):** pause leader process (`SIGSTOP`) past lease TTL, simulate `N = 3 → 2` and `N = 3 → 1` outage, and inject an isolated follower rejoin to confirm `--pre-vote=true` prevents leader churn.
+
+### Day-2 observability table
+
+| Signal / metric | Warning threshold (`ASSUMPTION:` tune to baseline) | Runbook action |
+| :--- | :--- | :--- |
+| `etcd_disk_wal_fsync_duration_seconds` (p99) | `&gt; 10 ms` sustained `5 min` (etcd FAQ floor) | Check disk IOPS/noisy neighbors, move WAL to dedicated NVMe, pause manual defrags |
+| `etcd_server_leader_changes_seen_total` | `&gt; 3` in `15 min` | Inspect network RTT, p99 `wal_fsync`, CPU throttling, and `--election-timeout` vs `10 × RTT` |
+| `etcd_server_has_leader` | `0` for `&gt; 15 s` | Cluster lost quorum; restore crashed/partitioned members immediately |
+| `etcd_mvcc_db_total_size_in_bytes` | `&gt; 75%` of quota | Verify compaction schedule and run controlled member-by-member defragmentation |
+| `sp_fencing_rejected_total` | Any unexpected spike `&gt; 0` | Identify pausing/overloaded client (`SIGSTOP`, GC logs, CPU limits) attempting zombie writes |
+| `pg_locks` (`locktype = 'advisory'`) age | `&gt; 60 s` held | Audit caller for session-level lock leak behind PgBouncer or stalled transaction |
+
+---
+
+## Glossary
+
+| Term | Definition |
+| :--- | :--- |
+| **Atomic broadcast** | Total-order broadcast delivering the same message sequence to all healthy replicas; equivalent to consensus. |
+| **Bivalency** | State in FLP proof where future executions can still legally decide either `0` or `1`. |
+| **Byzantine fault** | Fault where a node may lie, forge, equivocate, or collude rather than simply stop responding. |
+| **Fencing token** | Strictly monotonically increasing identifier issued per lock grant and checked atomically by storage (`token ≥ highest_seen`). |
+| **Lease** | Time-bounded lock grant that expires automatically after a TTL to prevent deadlocks from crashed holders. |
+| **Linearizability** | Single-object guarantee that each operation appears to take effect atomically between its invocation and response. |
+| **Pre-Vote** | Non-binding Raft pre-election preventing a partitioned node from bumping terms and disrupting a healthy leader. |
+| **Quorum** | Subset of replicas such that any two quorums share at least one node (`floor(N/2) + 1` for symmetric majorities). |
+| **ReadIndex** | Raft read optimization confirming leadership via one heartbeat round instead of appending a log entry. |
+| **Sequencer** | Chubby's opaque fencing token containing lock name, mode, and monotonic generation number. |
+| **Term / view / ballot** | Logical clock identifying a leadership epoch (Raft *term*, PBFT/HotStuff *view*, Paxos *ballot*). |
+| **zxid** | ZooKeeper's 64-bit monotonic transaction ID (`epoch &lt;&lt; 32 | counter`), usable as a fencing token via `getCzxid()`. |
+
+---
+
+## References
+
+All documentation URLs verified as of `2026-12-22`.
+
+### Foundational papers
+
+- Fischer, Lynch, Paterson — [*Impossibility of Distributed Consensus with One Faulty Process*](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf) (JACM 1985).
+- Dwork, Lynch, Stockmeyer — [*Consensus in the Presence of Partial Synchrony*](https://groups.csail.mit.edu/tds/papers/Lynch/jacm88.pdf) (JACM 1988).
+- Chandra &amp; Toueg — [*Unreliable Failure Detectors for Reliable Distributed Systems*](https://www.cs.princeton.edu/courses/archive/fall08/cos597B/papers/unreliable.pdf) (JACM 1996).
+- Chandra, Hadzilacos, Toueg — [*The Weakest Failure Detector for Solving Consensus*](https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/papers/weakestfd.pdf) (JACM 1996).
+- Lamport — [*The Part-Time Parliament*](https://lamport.azurewebsites.net/pubs/lamport-paxos.pdf) (TOCS 1998) and [*Paxos Made Simple*](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf) (2001).
+- Chandra, Griesemer, Redstone — [*Paxos Made Live*](https://www.cs.utexas.edu/users/lorenzo/corsi/cs380d/papers/paper2-1.pdf) (PODC 2007).
+- Howard, Malkhi, Spiegelman — [*Flexible Paxos: Quorum Intersection Revisited*](https://arxiv.org/abs/1608.06696) (OPODIS 2016).
+- Junqueira, Reed, Serafini — [*Zab: High-performance broadcast for primary-backup systems*](https://www.cs.cornell.edu/courses/cs6452/2012sp/papers/zab-ieee.pdf) (DSN 2011).
+- Ongaro &amp; Ousterhout — [*In Search of an Understandable Consensus Algorithm*](https://web.stanford.edu/~ouster/cgi-bin/papers/raft-atc14.pdf) (USENIX ATC 2014) and Ongaro — [*Consensus: Bridging Theory and Practice*](https://github.com/ongardie/dissertation/blob/master/online.pdf) (PhD dissertation, 2014).
+- Burrows — [*The Chubby Lock Service for Loosely-Coupled Distributed Systems*](https://research.google/pubs/the-chubby-lock-service-for-loosely-coupled-distributed-systems/) (OSDI 2006).
+- Lamport, Shostak, Pease — [*The Byzantine Generals Problem*](https://lamport.azurewebsites.net/pubs/byz.pdf) (TOPLAS 1982).
+- Castro &amp; Liskov — [*Practical Byzantine Fault Tolerance*](https://www.usenix.org/conference/osdi-99/practical-byzantine-fault-tolerance) (OSDI 1999).
+- Yin, Malkhi, Reiter, Gueta, Abraham — [*HotStuff: BFT Consensus with Linearity and Responsiveness*](https://arxiv.org/abs/1803.05069) (PODC 2019).
+
+### Locking debate &amp; fault analysis
+
+- Martin Kleppmann — [*How to do distributed locking*](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html) (2016).
+- Salvatore Sanfilippo (Antirez) — [*Is Redlock safe?*](https://antirez.com/news/101) (2016).
+- Kyle Kingsbury (Jepsen) — [*etcd 3.4.3 analysis*](https://jepsen.io/analyses/etcd-3.4.3) (2020) and [`etcd-io/etcd#11456`](https://github.com/etcd-io/etcd/issues/11456).
+
+### Official implementation documentation
+
+- etcd v3.6 — [Tuning](https://etcd.io/docs/v3.6/tuning/), [Configuration](https://etcd.io/docs/v3.6/op-guide/configuration/), [Hardware](https://etcd.io/docs/v3.6/op-guide/hardware/), [API guarantees](https://etcd.io/docs/v3.6/learning/api_guarantees/), [Learner design](https://etcd.io/docs/v3.6/learning/design-learner/), [Concurrency API reference](https://etcd.io/docs/v3.6/dev-guide/api_concurrency_reference_v3/), [Metrics](https://etcd.io/docs/v3.6/metrics/), and [FAQ](https://etcd.io/docs/v3.6/faq/).
+- Apache ZooKeeper 3.10.0 — [Recipes and Solutions](https://zookeeper.apache.org/doc/r3.10.0/developer/recipes).
+- PostgreSQL (current) — [Explicit Locking: Advisory Locks](https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS) and [System Administration Functions](https://www.postgresql.org/docs/current/functions-admin.html).
+- Redis — [Distributed Locks pattern (Redlock &amp; `DELEX`)](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/).
+- HashiCorp Consul — [Sessions](https://developer.hashicorp.com/consul/docs/automate/session) and [KV HTTP API](https://developer.hashicorp.com/consul/api-docs/kv).
+- Apache Kafka — [Apache Kafka 4.0.0 release announcement (KRaft default, ZooKeeper removed)](https://kafka.apache.org/blog/2025/03/18/apache-kafka-4.0.0-release-announcement/).

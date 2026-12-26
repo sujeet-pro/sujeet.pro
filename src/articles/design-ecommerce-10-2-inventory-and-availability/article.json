@@ -1,0 +1,27 @@
+{
+  "slug": "design-ecommerce-10-2-inventory-and-availability",
+  "archetype": "design-x",
+  "title": "Inventory and availability",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Inventory and availability. It frames Reservations, oversell prevention, multi-warehouse, availability at search time as a decision for Northloom and proposes a lab about An evolution-level selector and failure-injection proposal focused on Reservations, oversell prevention, multi-warehouse, availability at search time; no runnable lab exists yet..",
+  "phase": "idea",
+  "primarySeries": "design-ecommerce",
+  "tags": [
+    "design scenario",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Inventory and availability",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Inventory and availability. It frames Reservations, oversell prevention, multi-warehouse, availability at search time as a decision for Northloom and proposes a lab about An evolution-level selector and failure-injection proposal focused on Reservations, oversell prevention, multi-warehouse, availability at search time; no runnable lab exists yet.."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "slug": "marketing-and-growth-engineering-7-5-segments-marketing-can-build-themselves",
+  "archetype": "business-story",
+  "title": "Segments marketing can build themselves",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Segments marketing can build themselves. It frames Warehouse-native CDP, reverse ETL, batch vs real-time segments as a decision for Northloom and proposes a lab about Segment builder with audience size.",
+  "phase": "idea",
+  "primarySeries": "marketing-and-growth-engineering",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Segments marketing can build themselves",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Segments marketing can build themselves. It frames Warehouse-native CDP, reverse ETL, batch vs real-time segments as a decision for Northloom and proposes a lab about Segment builder with audience size."
+    }
+  ]
+}

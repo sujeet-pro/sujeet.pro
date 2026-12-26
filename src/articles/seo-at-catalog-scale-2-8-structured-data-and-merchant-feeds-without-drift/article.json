@@ -1,0 +1,27 @@
+{
+  "slug": "seo-at-catalog-scale-2-8-structured-data-and-merchant-feeds-without-drift",
+  "archetype": "standard",
+  "title": "Structured data and merchant feeds without drift",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Structured data and merchant feeds without drift. It frames Product, Offer, Review, Breadcrumb, shipping and return markup; CI validation; page vs feed consistency as a decision for Northloom and proposes a lab about JSON-LD generator and validator.",
+  "phase": "idea",
+  "primarySeries": "seo-at-catalog-scale",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Structured data and merchant feeds without drift",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Structured data and merchant feeds without drift. It frames Product, Offer, Review, Breadcrumb, shipping and return markup; CI validation; page vs feed consistency as a decision for Northloom and proposes a lab about JSON-LD generator and validator."
+    }
+  ]
+}

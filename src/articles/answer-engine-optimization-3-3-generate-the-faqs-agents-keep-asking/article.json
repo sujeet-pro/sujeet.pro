@@ -1,0 +1,27 @@
+{
+  "slug": "answer-engine-optimization-3-3-generate-the-faqs-agents-keep-asking",
+  "archetype": "standard",
+  "title": "Generate the FAQs agents keep asking",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Generate the FAQs agents keep asking. It frames Category-level FAQs, sizing, care, material, and comparison content grounded in catalog, reviews, policies, and support tickets as a decision for Northloom and proposes a lab about FAQ generator showing the grounding source of each answer.",
+  "phase": "idea",
+  "primarySeries": "answer-engine-optimization",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Generate the FAQs agents keep asking",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Generate the FAQs agents keep asking. It frames Category-level FAQs, sizing, care, material, and comparison content grounded in catalog, reviews, policies, and support tickets as a decision for Northloom and proposes a lab about FAQ generator showing the grounding source of each answer."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "slug": "build-a-feature-flag-and-experiment-sdk-b6-3-build-a-feature-flag-and-experiment-sdk-3-edge-evaluation-and-exposure-logging",
+  "archetype": "building-block",
+  "title": "Build a feature flag and experiment SDK: 3. Edge evaluation and exposure logging",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Build a feature flag and experiment SDK: 3. Edge evaluation and exposure logging. It frames 3. Edge evaluation and exposure logging as a decision for Northloom and proposes a lab about A runnable, keyboard-accessible build step for 3. Edge evaluation and exposure logging, followed by a documented correctness check; this is a proposal, not an existing lab..",
+  "phase": "idea",
+  "primarySeries": "build-a-feature-flag-and-experiment-sdk",
+  "tags": [
+    "building-block",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Build a feature flag and experiment SDK: 3. Edge evaluation and exposure logging",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Build a feature flag and experiment SDK: 3. Edge evaluation and exposure logging. It frames 3. Edge evaluation and exposure logging as a decision for Northloom and proposes a lab about A runnable, keyboard-accessible build step for 3. Edge evaluation and exposure logging, followed by a documented correctness check; this is a proposal, not an existing lab.."
+    }
+  ]
+}

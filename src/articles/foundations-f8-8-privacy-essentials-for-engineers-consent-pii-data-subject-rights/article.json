@@ -1,0 +1,27 @@
+{
+  "slug": "foundations-f8-8-privacy-essentials-for-engineers-consent-pii-data-subject-rights",
+  "archetype": "standard",
+  "title": "Privacy essentials for engineers: consent, PII, data subject rights",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Privacy essentials for engineers: consent, PII, data subject rights. It frames Privacy essentials for engineers: consent, PII, data subject rights as a decision for Northloom and proposes a lab about Data map with PII flows.",
+  "phase": "idea",
+  "primarySeries": "foundations",
+  "tags": [
+    "foundations",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Privacy essentials for engineers: consent, PII, data subject rights",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Privacy essentials for engineers: consent, PII, data subject rights. It frames Privacy essentials for engineers: consent, PII, data subject rights as a decision for Northloom and proposes a lab about Data map with PII flows."
+    }
+  ]
+}

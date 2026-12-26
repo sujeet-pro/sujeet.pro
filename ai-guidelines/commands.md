@@ -26,6 +26,7 @@ Never leave a foreground `astro dev` blocking an agent session.
 | `npm run validate` | `node scripts/validate.mjs` | **no** (Stage 5.1) | Pre-build manifest/graph/evolution/publish-gate checks |
 | `npm run validate:dist` | `node scripts/validate-dist.mjs` | **no** (Stage 5.2) | Post-build crawl: links, anchors, leaks |
 | `npm run validate:junie` | `node scripts/validate-junie.mjs` | yes | Validates `ai-guidelines/`, `.junie/`, `.claude/` wiring (CI) |
+| `npm run scaffold:editorial` | `node scripts/generate-editorial-drafts.mjs` | yes | Additively scaffolds `docs/editorial-queue.md`, v6 source map, article outlines, and series from the preserved topic plan |
 | `npm run test:e2e` | `playwright test` | **no config yet** (Stage 5.3) | E2E on a built `dist/` |
 | `npm run visuals` | `node scripts/render-visuals.mjs` | **no** (Stage 4.1) | Diagrams, per-stage WebPs, thumbnails, LinkedIn card |
 | `npm run audio` | `node scripts/render-audio.mjs` | yes | Podcast MP3 + chapters (local Apple Silicon; see [setup/local-audio.md](setup/local-audio.md)) |

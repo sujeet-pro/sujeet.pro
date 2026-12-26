@@ -1,0 +1,27 @@
+{
+  "slug": "product-search-and-discovery-5-9-hybrid-search-when-vectors-help-and-when-they-hurt",
+  "archetype": "standard",
+  "title": "Hybrid search: when vectors help and when they hurt",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Hybrid search: when vectors help and when they hurt. It frames BM25 plus kNN, reciprocal rank fusion vs score normalization, exact matches such as SKU and brand as a decision for Northloom and proposes a lab about Fusion slider over sample queries.",
+  "phase": "idea",
+  "primarySeries": "product-search-and-discovery",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Hybrid search: when vectors help and when they hurt",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Hybrid search: when vectors help and when they hurt. It frames BM25 plus kNN, reciprocal rank fusion vs score normalization, exact matches such as SKU and brand as a decision for Northloom and proposes a lab about Fusion slider over sample queries."
+    }
+  ]
+}

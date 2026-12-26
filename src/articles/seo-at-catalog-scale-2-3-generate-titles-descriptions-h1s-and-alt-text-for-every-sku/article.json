@@ -1,0 +1,27 @@
+{
+  "slug": "seo-at-catalog-scale-2-3-generate-titles-descriptions-h1s-and-alt-text-for-every-sku",
+  "archetype": "standard",
+  "title": "Generate titles, descriptions, H1s, and alt text for every SKU",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Generate titles, descriptions, H1s, and alt text for every SKU. It frames Template plus LLM hybrid, pixel-width limits, uniqueness and duplicate checks as a decision for Northloom and proposes a lab about SERP preview with pixel truncation, before and after.",
+  "phase": "idea",
+  "primarySeries": "seo-at-catalog-scale",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Generate titles, descriptions, H1s, and alt text for every SKU",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Generate titles, descriptions, H1s, and alt text for every SKU. It frames Template plus LLM hybrid, pixel-width limits, uniqueness and duplicate checks as a decision for Northloom and proposes a lab about SERP preview with pixel truncation, before and after."
+    }
+  ]
+}

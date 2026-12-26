@@ -1,0 +1,27 @@
+{
+  "slug": "foundations-f8-4-evaluating-llm-output-golden-sets-rubrics-llm-as-judge",
+  "archetype": "standard",
+  "title": "Evaluating LLM output: golden sets, rubrics, LLM-as-judge",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Evaluating LLM output: golden sets, rubrics, LLM-as-judge. It frames Evaluating LLM output: golden sets, rubrics, LLM-as-judge as a decision for Northloom and proposes a lab about Judge-vs-human agreement explorer.",
+  "phase": "idea",
+  "primarySeries": "foundations",
+  "tags": [
+    "foundations",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Evaluating LLM output: golden sets, rubrics, LLM-as-judge",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Evaluating LLM output: golden sets, rubrics, LLM-as-judge. It frames Evaluating LLM output: golden sets, rubrics, LLM-as-judge as a decision for Northloom and proposes a lab about Judge-vs-human agreement explorer."
+    }
+  ]
+}

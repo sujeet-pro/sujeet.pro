@@ -1,0 +1,27 @@
+{
+  "slug": "build-an-lsm-storage-engine-bp5-build-an-lsm-storage-engine",
+  "archetype": "building-block",
+  "title": "Build an LSM storage engine",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Build an LSM storage engine. It frames 4 planned parts: 1. Memtable and write-ahead log; 2. SSTables and bloom filters; 3. Compaction strategies; 4. Snapshots and MVCC as a decision for Northloom and proposes a lab about A part selector that exposes the state and behavior of each built step; no runnable implementation exists yet..",
+  "phase": "idea",
+  "primarySeries": "build-an-lsm-storage-engine",
+  "tags": [
+    "building-block pillar",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Build an LSM storage engine",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Build an LSM storage engine. It frames 4 planned parts: 1. Memtable and write-ahead log; 2. SSTables and bloom filters; 3. Compaction strategies; 4. Snapshots and MVCC as a decision for Northloom and proposes a lab about A part selector that exposes the state and behavior of each built step; no runnable implementation exists yet.."
+    }
+  ]
+}

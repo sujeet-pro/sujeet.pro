@@ -1,0 +1,60 @@
+{
+  "slug": "foundations-f3-2-time-ordering-and-clocks",
+  "archetype": "standard",
+  "title": "Time, ordering, and clocks",
+  "subtitle": "Wall clocks drift, jump, and disagree across nodes. Choose between physical bounds, Lamport, vector, and hybrid logical clocks based on the exact ordering and conflict guarantee your system needs.",
+  "summary": "Physical clock drift, NTP step vs slew, leap seconds and smearing, Linux monotonic vs realtime clocks, happens-before, Lamport timestamps, vector clocks, Hybrid Logical Clocks (HLC), Spanner TrueTime commit-wait, fencing tokens, UUIDv7 (RFC 9562) vs Snowflake IDs, and an interactive 3-node clock-skew simulator.",
+  "phase": "published",
+  "contentStatus": "developed",
+  "primarySeries": "foundations",
+  "tags": [
+    "foundations",
+    "distributed-systems",
+    "clocks",
+    "ordering",
+    "databases",
+    "reliability"
+  ],
+  "concepts": [
+    "clock-drift",
+    "ntp",
+    "ptp",
+    "leap-second-smearing",
+    "monotonic-clock",
+    "happens-before",
+    "lamport-timestamps",
+    "vector-clocks",
+    "hybrid-logical-clock",
+    "truetime",
+    "fencing-tokens",
+    "uuidv7",
+    "snowflake-id"
+  ],
+  "version": 2,
+  "publishedAt": "2026-12-22",
+  "updatedAt": "2026-12-22",
+  "quickRead": {
+    "readingMinutes": 5,
+    "tldr": "No global wall clock exists in a distributed system: quartz oscillators drift, NTP paths are asymmetric, and leap seconds or VM migrations step clocks backward. Measure local durations with CLOCK_MONOTONIC, never order cross-node mutations with wall-clock timestamps, and pick the weakest clock primitive that satisfies your contract—HLC for most distributed databases, vector/version clocks for multi-master conflict detection, monotonic fencing tokens for leases, and bounded uncertainty (TrueTime or ClockBound) only when you must pay for external consistency.",
+    "keyTakeaways": [
+      "Quartz drift (100 ppm ≈ 8.64 s/day) and asymmetric network routing break naive wall-clock ordering; NTP keeps LANs within ~1 ms and internet paths within 10–100 ms, while PTP and Nitro PHC reach microsecond bounds.",
+      "Use CLOCK_MONOTONIC (or CLOCK_BOOTTIME across suspend) for timeouts, durations, and rate limiters—never CLOCK_REALTIME or Date.now(), which jump on NTP steps and leap seconds.",
+      "Happens-before (→) is a partial order: Lamport clocks guarantee A → B ⇒ L(A) < L(B) in O(1) space but cannot detect concurrency (‖); vector clocks detect concurrency at O(N) space per event.",
+      "Hybrid Logical Clocks (HLC) combine bounded wall-clock time with a logical counter in O(1) space (CockroachDB defaults to a 500 ms max offset and shuts down at 80% / 400 ms divergence), making them the default for distributed databases.",
+      "Fencing tokens defeat stale lease holders after GC pauses or clock jumps; UUIDv7 (RFC 9562) replaces random UUIDv4 for time-sortable primary keys without Snowflake's machine-ID coordination."
+    ]
+  },
+  "thumbnailAlt": "Diagram comparing physical wall clocks, Lamport timestamps, vector clocks, and Hybrid Logical Clocks across three nodes, showing how clock skew inverts causal message order under last-write-wins while logical and vector clocks preserve happens-before and detect concurrent writes.",
+  "features": {
+    "audio": false,
+    "pdf": true
+  },
+  "pages": [
+    {
+      "title": "Time, ordering, and clocks",
+      "entry": "pages/index.mdx",
+      "summary": "Physical clock sync (NTP, PTP, AWS Time Sync, TrueTime), monotonic vs wall clocks, happens-before, Lamport and vector clocks, HLC, fencing tokens, UUIDv7 vs Snowflake, Northloom ordering decisions, failure modes, observability, and an interactive 3-node clock-skew simulator."
+    }
+  ],
+  "relations": []
+}

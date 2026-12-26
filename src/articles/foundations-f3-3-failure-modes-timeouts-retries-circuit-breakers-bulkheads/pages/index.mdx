@@ -1,0 +1,504 @@
+import ResilienceLab from '../components/ResilienceLab.tsx';
+
+## Core argument
+
+Distributed outages rarely end at the first broken node. They become incidents because callers keep waiting on slow dependencies, retry policies multiply load across call chains, shared pools drain unrelated traffic, and fallback paths share fate with the dependency they were meant to replace.
+
+Every resilience pattern fixes one specific failure mechanism and introduces a new failure mode of its own. The goal is layered, right-sized containment with explicit boundaries and zero unmonitored magic.
+
+**Decision for Northloom (primary outcome lever: `Risk`):**
+
+- **Every network hop:** explicit connect, read, and total request timeout derived from propagated remaining deadline—never default infinite timeouts.
+- **Retries:** single layer only (immediately above the rejecting hop), capped exponential backoff with **full jitter**, `Retry-After` honored with jitter, idempotency required for writes, and a **10% per-client retry budget** (`retries / (requests + retries) < 0.10`).
+- **Checkout payment path:** strict per-dependency bulkhead, per-host outlier detection (or per-endpoint circuit breaker wrapping retries), **zero automatic fallback** for charges/balances—fail fast with `503`.
+- **Recommendation / personalization path:** tight deadline budget, semaphore or thread-pool bulkhead isolating it from checkout, adaptive concurrency / fast-tripping breaker, and an independent stale-cache or curated static fallback emitting `fallback_invocations_total`.
+
+## Situation, Northloom design frame, and arithmetic
+
+Northloom is a fictional direct-to-consumer commerce platform used to anchor capacity and amplification math. All peak traffic and SKU figures marked `ASSUMPTION:` are design-frame estimates, not measured production outcomes.
+
+| Metric | Value (per minute) | Derived arithmetic | Basis |
+| :--- | :--- | :--- | :--- |
+| Monthly active users (MAU) | — | 50M MAU | Design frame |
+| Average page views | `20,000 / min` | `20,000 × 1,440 = 28.8M / day` | Design frame |
+| Peak page views (catalog / rec fan-out) | `100,000 / min` | `5 × 20,000 = 100,000 / min` | `ASSUMPTION:` (5× avg) |
+| Catalog size | — | `20,000 SKUs`, `100,000 variants` | `ASSUMPTION:` |
+| Checkout requests (avg) | `200 / min` | `20,000 × 0.01 = 200 / min` (`288,000 / day`) | `ASSUMPTION:` (1% conversion intent) |
+| Checkout requests (peak) | `1,000 / min` | `100,000 × 0.01 = 1,000 / min` (`≈ 16.7 / s`) | `ASSUMPTION:` (1% of peak) |
+| 3-hop retry amplification (3 retries/hop, uncapped) | `64,000 / min` checkout · `6,400,000 / min` catalog | `(1 + 3)^3 = 64×` worst-case leaf load | Exact arithmetic (`r = 3`, `h = 3`) |
+| 3-hop retry amplification (10% retry budget/hop) | `1,372 / min` checkout · `137,174 / min` catalog | `(1 / 0.90)^3 ≈ 1.3717×` worst-case leaf load | Exact arithmetic (Google SRE cap) |
+| Thread-pool exhaustion example (Service A, 100 workers) | `120,000 / min` → `600 / min` | Healthy: `100 / 0.05 s = 2,000 / s`; Degraded (`10 s` DB): `100 / 10 s = 10 / s` | Little's Law (`L = λW`, 200× drop) |
+
+**Scope boundary (what this is not):**
+
+- **Not global rate limiting or quota management:** client retries, breakers, and bulkheads protect callers and bound failure amplification; edge rate limiters enforce caller fairness and abuse controls.
+- **Not multi-region disaster recovery:** timeouts and bulkheads contain intra-region dependency faults; DNS failover and multi-region state replication are separate architectures.
+- **Not consensus or consistency:** resilience patterns cannot repair lost updates or duplicate non-idempotent writes. Idempotency keys must exist before retries are turned on.
+
+### Success metric and guardrails
+
+| Role | Metric | Target / direction | Evidence collection |
+| :--- | :--- | :--- | :--- |
+| Primary success (`Risk`) | Cascade blast radius across unrelated endpoints | `0` checkout `5xx` spikes induced by recommendation / catalog degradation | Fault-injection game days comparing checkout error rate during recommendation latency injection |
+| Guardrail (`Latency`) | Checkout p99 overhead from resilience layers | `ASSUMPTION:` `≤ 15 ms` added p99 | Side-by-side span timing of bulkhead queue wait + breaker check vs upstream RPC time |
+| Guardrail (`Load`) | Outbound retry ratio per client | `< 10%` sustained (`retries / (requests + retries)`) | Counter ratio segmented by upstream cluster and retry trigger |
+| Guardrail (`Honesty`) | Silent fallback rate | `0` unalerted fallbacks | `fallback_invocations_total{reason}` separated strictly from upstream success counters |
+
+*No production measurements are claimed; the table defines the instrumentation contract for evaluating rollout.*
+
+## Cascading failures, gray failure, and metastability
+
+### Failure taxonomy
+
+Ordered roughly by increasing detection cost and cascade risk:
+
+| Failure class | Behavior | Detection signal | Operational implication |
+| :--- | :--- | :--- | :--- |
+| **Fail-stop** | Process crashes and stays down | Missed heartbeats, supervisor exit | Cleanest to recover; crash-only design favors exiting over corrupting state |
+| **Crash-recovery** | Restarts with partial or stale state | Epoch/generation cookies + WAL replay | Recovery handlers must be idempotent; in-flight work may replay |
+| **Omission** | Drops outbound (send) or inbound (receive) messages | Missing ACKs, sequence gaps | Critical paths need acknowledgement and bounded retry |
+| **Timing** | Correct answer arrives late | Caller deadline fires | Indistinguishable from omission once timeout expires |
+| **Byzantine** | Arbitrary or corrupted output | Integrity checks, signatures, `3f + 1` quorum | Expensive; internal services assume crash-recovery plus auth/checksums |
+| **Gray failure** | Partial degradation that passes synthetic probes | **Observer divergence** between probes and real traffic | Most damaging production class; health checks stay green while callers burn out |
+
+[Huang et al. (HotOS '17)](https://www.microsoft.com/en-us/research/publication/gray-failure-achilles-heel-cloud-scale-systems/) formalized **gray failure** around observer divergence: different vantage points disagree about health. A storage front-end or WAF can stall on one code path while replying `200 OK` to `/healthz`.
+
+### Queueing collapse and metastability
+
+Resource exhaustion bends sharply before hitting 100% capacity. In an idealized single-server M/M/1 queue with utilization `ρ = λ / μ`, expected waiting time scales as:
+
+```text
+W = 1 / (μ × (1 - ρ))
+```
+
+Past `ρ ≈ 0.7`, latency curves upward; past `ρ ≈ 0.9`, waiting time spikes vertically. By **Little's Law** (`L = λW`), when per-request hold time `W` jumps 200× (from `50 ms` to `10 s`), a service holding constant arrival rate `λ` requires 200× more in-flight workers, sockets, or connection slots.
+
+Once retries, timeouts, and queue backlog kick in, the system can enter a **metastable failure** ([Brooker, 2021](https://brooker.co.za/blog/2021/05/24/metastable.html); Google SRE [*Addressing Cascading Failures*](https://sre.google/sre-book/addressing-cascading-failures/)): even after the original trigger disappears, the accumulated feedback loop (retries + expired queued work + cold caches + lock contention) keeps the service stuck in degraded throughput until operators shed load or restart callers.
+
+| Cascade mechanism | How it spreads | Documented incident example |
+| :--- | :--- | :--- |
+| **Retry storms** | Degraded dependency triggers synchronized retries, blocking recovery | [Discord (Mar 2017)](https://status.discordapp.com/incidents/dj3l6lw926kl): Erlang reconnect storm re-killed presence nodes and OOM'd one-third of session nodes |
+| **Non-idempotent retry loop** | Failed state update leaves retry condition true indefinitely | [Twilio (Jul 2013)](https://www.twilio.com/en-us/blog/company/communications/billing-incident-post-mortem-breakdown-analysis-and-root-cause-html): read-only Redis config made balance writes fail; auto-recharge billed ~1.4% of customers repeatedly |
+| **Gray failure bypassing probes** | CPU pinned on traffic path while synthetic checks miss it | [Cloudflare (Jul 2019)](https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/): catastrophic regex backtracking in WAF pinned CPUs and returned `502` to ~82% of HTTP traffic for 27 min |
+| **Shared-fate dependency** | Control plane and recovery tooling depend on the failed system | [Meta (Oct 2021)](https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/): backbone disconnect triggered BGP withdrawal of DNS; internal recovery tools lost reachability over the same backbone |
+| **Recovery-time amplification** | Downstream retries and latent races extend recovery long after root trigger | [AWS S3 (Feb 2017)](https://aws.amazon.com/message/41926/) and [AWS DynamoDB (Oct 2025)](https://aws.amazon.com/message/101925/): DNS Planner/Enactor race emptied regional endpoint records; recovery automation depended on resolving the failed endpoint |
+
+### Detection: separate liveness from readiness
+
+Health checks that mask gray failures or ping shared databases create cascades. Following [Kubernetes probe semantics](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/):
+
+| Probe / signal | Question answered | Failure behavior | Anti-pattern |
+| :--- | :--- | :--- | :--- |
+| **Liveness** | Should this process be restarted? | Restart container | Pinging Postgres/Redis — a slow DB restarts the entire healthy fleet |
+| **Readiness** | Should load balancers route traffic here? | Remove pod from endpoints | Passing unconditionally when queues are saturated or warm-up is incomplete |
+| **Differential observability** | Do probes and real traffic disagree? | Page on `probe_pass && !real_traffic_healthy` | Trusting a single synthetic probe over per-route p99 and error rates |
+
+## Timeouts and deadline propagation
+
+Every outbound network call needs three distinct bounds:
+
+| Timeout type | What it bounds | Failure if omitted or too large |
+| :--- | :--- | :--- |
+| **Connect timeout** | TCP handshake + TLS negotiation (fast; `ASSUMPTION:` typically `250 ms–2 s` inside a region) | Dropped SYN packets stall workers for OS default minutes |
+| **Read / idle timeout** | Time waiting for bytes after connection opens | Half-open sockets or GC-paused servers pin threads indefinitely |
+| **Total request deadline** | End-to-end budget across DNS, connect, retries, body read, and downstream hops | Chained retries keep callers waiting long after the upstream user gave up |
+
+**Why default infinite timeouts kill services:** [gRPC explicitly sets no default deadline](https://grpc.io/docs/guides/deadlines/)—clients can wait forever if omitted. Similarly, several HTTP libraries leave read timeouts unbounded by default unless explicitly configured (`ASSUMPTION:` verify exact client version defaults; see AWS Builders' Library [*Timeouts, retries, and backoff with jitter*](https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter)). One black-holed upstream silently absorbs every worker thread and file descriptor until the caller collapses.
+
+### Static sizing baseline
+
+When latency is stable:
+
+```text
+timeout = healthy_p99 × safety_factor + network_jitter
+
+Example (ASSUMPTION: illustrative starting heuristic):
+  healthy_p99    = 100 ms
+  safety_factor  = 2.5×
+  network_jitter = 10 ms
+  timeout        = 260 ms (round to 300 ms)
+```
+
+### Deadline propagation (avoid clock skew)
+
+Independent per-hop timeouts waste capacity. If Service A calls B with a `2 s` budget and B calls C with its own `5 s` timeout, C keeps running `3 s` after A returned `DEADLINE_EXCEEDED` to the user.
+
+```text
+Client ──(deadline: +2,000 ms)──► API Service (spends 500 ms)
+                                      │
+                                      └──(remaining timeout: 1,500 ms)──► Billing Service
+                                              │
+                                              └──(cancels work when remaining reaches 0 ms)
+```
+
+[gRPC deadline propagation](https://grpc.io/docs/guides/deadlines/) converts the incoming absolute deadline to a **relative remaining timeout** after deducting elapsed processing time. Sending relative duration instead of wall-clock timestamps shields services from NTP clock skew between hosts. Server handlers must still inspect cancellation signals (`context.Done()`, `AbortSignal`) and abort spawned database queries or downstream RPCs—otherwise cancelled work continues burning CPU.
+
+## Retries, backoff, jitter, budgets, and hedging
+
+### Precondition: idempotency before retries
+
+Retries convert transient failures into duplicate requests. Repeating `GET`, `HEAD`, `PUT`, or `DELETE` is normally safe under HTTP semantics, whereas `POST` writes (charge a card, send an SMS, create an order) require an explicit `Idempotency-Key` header so the server deduplicates replays. The active IETF draft [`draft-ietf-httpapi-idempotency-key-header`](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/) is at revision **`-09`** (checked `2026-12-22`; expires May 2027).
+
+### What to retry (and what to fail fast)
+
+| Response / status | Retry? | Rationale / nuance |
+| :--- | :--- | :--- |
+| HTTP `500`, `502`, `503`, `504` | Conditional | Retry only if idempotent and within retry budget; `503` may carry `Retry-After` |
+| HTTP `429 Too Many Requests` | Yes, honor `Retry-After` | Server requests slowdown; add jitter even on `Retry-After` ([RFC 9110 §10.2.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3)) |
+| HTTP `408 Request Timeout` | Yes, with backoff | Often transient connection/read stall |
+| HTTP `4xx` (except `408`/`429`) | **No** | Malformed or rejected request; retrying wastes capacity and hides bugs |
+| gRPC `UNAVAILABLE` | Yes | Transient; retry failing call on another backend ([gRPC status codes](https://grpc.io/docs/guides/status-codes/)) |
+| gRPC `RESOURCE_EXHAUSTED` | **No immediate retry** | Quota/rate/capacity limit; retry only with backpressure and budget |
+| gRPC `ABORTED` | Retry higher level | Concurrency conflict (e.g., transaction abort); re-run the sequence |
+| gRPC `DEADLINE_EXCEEDED` | Caution | Server may still have committed the side effect; treat writes as indeterminate |
+| Connection refused / reset | Limited yes | Host restart or transient packet drop |
+| TLS handshake error | **No** | Certificate or config failure; never transient under immediate retry |
+
+### Exponential backoff and jitter
+
+Capped exponential backoff spreads attempts over time:
+
+```text
+delay = min(cap, base × 2^attempt)
+```
+
+Pure exponential backoff is deterministic: 1,000 clients that fail together at `t = 0` retry together at `t = 100 ms`, `200 ms`, and `400 ms`, turning recovery into a repeating **thundering herd**. Jitter decorrelates clients. From Marc Brooker's 2015 AWS analysis ([*Exponential Backoff and Jitter*](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)):
+
+| Strategy | Formula | Spread & work profile | Caveat |
+| :--- | :--- | :--- | :--- |
+| **None** | `delay` | Zero spread; synchronized spikes | Keeps degraded services knocked over |
+| **Full jitter** (default) | `random(0, delay)` | Maximum spread; lowest server work in Brooker's 100-client simulation (less than half the work of unjittered backoff) | Occasional near-zero waits |
+| **Equal jitter** | `delay/2 + random(0, delay/2)` | Guarantees minimum sleep `delay/2`; halves spread | Higher peak contention than full jitter |
+| **Decorrelated jitter** | `min(cap, random(base, prev_sleep × 3))` | Grows from previous sleep; slightly faster completion | Once `prev_sleep × 3 > cap`, clamping clusters draws near `cap`, re-correlating clients |
+
+Use **full jitter** unless callers strictly require a minimum wait floor to release local buffers or sockets.
+
+### Retry amplification and retry budgets
+
+Uncoordinated retries across `h` hops with `r` retries per hop (`1 + r` max attempts) produce worst-case multiplicative load:
+
+```text
+worst_case_multiplier = (1 + r)^h
+
+Example (h = 3 hops, r = 3 retries/hop):
+  (1 + 3)^3 = 4^3 = 64× leaf load
+
+At Northloom peak:
+  Checkout (1,000 req/min) → 64,000 req/min hitting the payment/DB leaf
+  Catalog  (100,000 req/min) → 6,400,000 req/min hitting the catalog leaf
+```
+
+Per [Google SRE *Handling Overload*](https://sre.google/sre-book/handling-overload/) (verified `2026-12-22`), three rules prevent combinatorial blow-ups:
+
+1. **Per-request retry limit:** cap at **3 attempts** total per request; beyond that, bubble failure upward.
+2. **Per-client retry budget:** allow retries only while `retries / (requests + retries) < 0.10`. Because `0.10 / 0.90 ≈ 0.111`, worst-case per-hop load stays at `1 / 0.90 ≈ 1.11×` (often approximated as `~1.1×`). Across 3 hops, `1.111^3 ≈ 1.37×`—a **98% reduction** from `64×`.
+3. **Retry at one layer only:** retry solely at the layer immediately above the rejecting layer. When that layer exhausts its budget, return an explicit "overloaded; do not retry" signal upstream so outer layers fail fast rather than multiplying retries.
+
+Envoy exposes a cluster-level retry budget in [`CircuitBreakers.Thresholds.RetryBudget`](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/cluster/v3/circuit_breaker.proto) defaulting to **`budget_percent = 20%`** and **`min_retry_concurrency = 3`**. AWS SDKs provide comparable token-bucket throttling in adaptive/standard retry modes ([AWS SDK retry behavior](https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html)).
+
+### Minimal retry helper (full jitter + `AbortSignal` + `Retry-After`)
+
+```ts title="retry-with-backoff.ts"
+export type JitterFn = (delayMs: number) => number;
+
+export const fullJitter: JitterFn = (delayMs) => Math.random() * delayMs;
+export const equalJitter: JitterFn = (delayMs) => delayMs / 2 + Math.random() * (delayMs / 2);
+
+export function parseRetryAfterMs(header: string | null): number | null {
+  if (!header) return null;
+  const trimmed = header.trim();
+  if (/^\d+$/.test(trimmed)) return Math.max(0, Number(trimmed) * 1000);
+  const ts = Date.parse(trimmed);
+  return Number.isNaN(ts) ? null : Math.max(0, ts - Date.now());
+}
+
+export async function retryWithBackoff<T>(
+  operation: (signal?: AbortSignal) => Promise<T>,
+  opts: {
+    maxRetries?: number;
+    baseMs?: number;
+    capMs?: number;
+    jitter?: JitterFn;
+    isRetryable?: (err: unknown) => boolean;
+    getRetryAfterMs?: (err: unknown) => number | null;
+    signal?: AbortSignal;
+  } = {},
+): Promise<T> {
+  const {
+    maxRetries = 3,
+    baseMs = 100,
+    capMs = 10_000,
+    jitter = fullJitter,
+    isRetryable = (err) => !(err instanceof Error && err.name === 'AbortError'),
+    getRetryAfterMs = () => null,
+    signal,
+  } = opts;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    try {
+      return await operation(signal);
+    } catch (err) {
+      if (!isRetryable(err) || attempt === maxRetries || signal?.aborted) throw err;
+      const backoffMs = Math.min(capMs, baseMs * Math.pow(2, attempt));
+      const hintMs = getRetryAfterMs(err);
+      // Add jitter even when honoring Retry-After to prevent synchronized waves.
+      const waitMs = hintMs !== null ? Math.min(capMs, hintMs + jitter(baseMs)) : jitter(backoffMs);
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          signal?.removeEventListener('abort', onAbort);
+          resolve();
+        }, waitMs);
+        const onAbort = () => {
+          clearTimeout(timer);
+          reject(new DOMException('Aborted', 'AbortError'));
+        };
+        signal?.addEventListener('abort', onAbort, { once: true });
+      });
+    }
+  }
+  throw new Error('Retry loop exhausted');
+}
+```
+
+### Request hedging vs retries
+
+Retries handle **failures** serially; **hedging** masks **tail latency** by issuing a duplicate request to a different replica after the primary has been in flight past roughly **p95** latency, then cancelling the loser (Dean & Barroso, [*The Tail at Scale*](https://research.google/pubs/the-tail-at-scale/), 2013). Firing at p50 doubles traffic needlessly; firing near p95 caps extra load at ~5% while trimming p99/p99.9 outliers.
+
+Per [gRFC A6](https://github.com/grpc/proposal/blob/master/A6-client-retries.md) (see gRPC [Retry](https://grpc.io/docs/guides/retry/) and [Request Hedging](https://grpc.io/docs/guides/request-hedging/) guides), a gRPC method uses **either** `retryPolicy` **or** `hedgingPolicy`, never both. Only hedge idempotent reads (or writes with deduplication keys).
+
+## Circuit breakers and adaptive throttling
+
+### State machine
+
+A circuit breaker (popularized for production software by Nygard, *Release It!*, 2nd ed. 2018) converts slow dependency failures into fast local failures so caller threads and sockets return promptly:
+
+| State | Behavior | Exit condition |
+| :--- | :--- | :--- |
+| **CLOSED** | Calls pass through; outcomes enter a sliding window | Sample count ≥ `minimumNumberOfCalls` AND (`failureRate` ≥ threshold OR `slowCallRate` ≥ threshold) → **OPEN** |
+| **OPEN** | Calls rejected locally without touching dependency | `waitDurationInOpenState` elapses → **HALF_OPEN** |
+| **HALF_OPEN** | Admits bounded probe set (`permittedNumberOfCallsInHalfOpenState`) | Probe set meets thresholds → **OPEN**; otherwise → **CLOSED** |
+
+[Resilience4j](https://resilience4j.readme.io/docs/circuitbreaker) adds three operational overrides outside the steady-state loop: `METRICS_ONLY`, `DISABLED`, and `FORCED_OPEN` (useful for chaos tests and deploy kill switches).
+
+### Window type and slow-call detection
+
+- **Count-based sliding window:** tracks the last `N` calls in a ring buffer (`O(1)` snapshot via running totals). Simple for steady traffic; under quiet traffic, stale errors vote for minutes or hours.
+- **Time-based sliding window:** aggregates per-second buckets across the last `N` seconds. Preferred for diurnal or bursty workloads, paired with a `minimumNumberOfCalls` floor.
+- **Slow-call threshold:** trips when calls stay below error status yet hang past a duration ceiling (e.g., `2 s` DB lock stalls), catching overload before timeouts flood the pool.
+
+### Verified library and proxy defaults (checked `2026-12-22`)
+
+| Implementation | Key defaults (from primary docs) | Notes |
+| :--- | :--- | :--- |
+| **[Resilience4j CircuitBreaker](https://resilience4j.readme.io/docs/circuitbreaker)** | `failureRateThreshold=50%`, `slowCallRateThreshold=100%`, `slowCallDurationThreshold=60,000 ms`, `slidingWindowSize=100`, `minimumNumberOfCalls=100`, `waitDurationInOpenState=60,000 ms`, `permittedNumberOfCallsInHalfOpenState=10` | Lower `minimumNumberOfCalls` for low-QPS routes; lower `slowCallDurationThreshold` below caller timeout |
+| **[Envoy `circuit_breakers`](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/cluster/v3/circuit_breaker.proto)** | `max_connections=1024`, `max_pending_requests=1024`, `max_requests=1024`, `max_retries=3`, `budget_percent=20%`, `min_retry_concurrency=3` | Hard concurrency caps (closer to a bulkhead than a state-machine breaker); no HALF_OPEN phase |
+| **[Envoy `outlier_detection`](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/cluster/v3/outlier_detection.proto)** | `consecutive_5xx=5`, `interval=10s`, `base_ejection_time=30s`, `max_ejection_percent=10%` | Per-host passive breaker; ejection duration scales by `base_ejection_time × ejection_count` |
+| **[Netflix Hystrix](https://github.com/Netflix/Hystrix)** | `requestVolumeThreshold=20`, `errorThresholdPercentage=50%`, `sleepWindowInMilliseconds=5,000 ms` | **Maintenance mode since Nov 2018**; single-probe HALF_OPEN is fragile |
+| **[Polly v8 (.NET)](https://www.pollydocs.org/strategies/circuit-breaker.html)** | `FailureRatio`, `SamplingDuration`, `MinimumThroughput`, `BreakDuration` | Supports `BreakDurationGenerator` for exponential open-state backoff |
+| **[Sony gobreaker v2 (Go)](https://github.com/sony/gobreaker)** | `MaxRequests=1` (half-open), `Timeout=60s`, custom `ReadyToTrip` callback | Typed generic `Execute` wrapper; zero-dependency Go idiom |
+
+**Do not double-stack per-host breakers:** if Envoy/Istio already runs `outlier_detection` per endpoint, do not add another per-host breaker inside application code.
+
+### The Shopify Semian calibration lesson (2020)
+
+In Shopify's [*Your Circuit Breaker is Misconfigured*](https://shopify.engineering/circuit-breaker-misconfigured), a Rails worker with 2 threads talking to 42 Redis instances configured `error_timeout: 2 s` and `half_open_resource_timeout: 250 ms` (matching the normal call timeout). When all 42 instances degraded simultaneously, probe wait time pushed required worker utilization to **263%**—impossible on a 100%-bounded worker, locking the service in oscillation.
+
+Two changes resolved it:
+1. Lower `half_open_resource_timeout` from `250 ms` to **`50 ms`** (healthy Redis p99, not user SLA).
+2. Raise `error_timeout` (OPEN cooldown) from `2 s` to **`30 s`**.
+
+Required overhead dropped from **263% to 4%**. Add random jitter to OPEN cooldown across fleets so instances do not enter `HALF_OPEN` simultaneously.
+
+### Error classification matters
+
+Count infrastructure faults (`5xx`, connect failure, timeout). Exclude caller mistakes (`4xx`), business-domain exceptions (`NotFound`), and downstream `CallNotPermittedException` rejections unless explicitly modeled—otherwise one buggy client trips the breaker for every caller.
+
+### Adaptive throttling vs hard circuit breakers
+
+Marc Brooker's [*Will circuit breakers solve my problems?*](https://brooker.co.za/blog/2022/02/16/circuit-breakers.html) identifies a structural flaw: a global breaker turns a **partial failure** on a sharded or cell-based service into a **total failure**. With 3 shards and 1 down (~33% error rate), a 50% breaker never opens; lower the threshold to 25% and it drops the healthy 67%.
+
+Two modern alternatives avoid binary modal behavior:
+
+1. **Google SRE client-side adaptive throttling** ([*Handling Overload*](https://sre.google/sre-book/handling-overload/)): each client tracks `requests` (attempted) and `accepts` (backend-accepted) over a rolling **2-minute window**. Once `requests` exceeds `K × accepts` (commonly **`K = 2`**), the client probabilistically drops excess calls locally via `max(0, (requests - K × accepts) / (requests + 1))`. Unlike a hard breaker, traffic smoothly ramps down and up as `accepts` changes.
+2. **Adaptive concurrency control** ([Netflix `concurrency-limits`](https://github.com/Netflix/concurrency-limits)): infers queue depth from RTT inflation (`VegasLimit`, `Gradient2Limit`, `AIMDLimit`) instead of static percentage thresholds.
+
+Use hard breakers for non-sharded external APIs (payment gateway, legacy ERP) or specifically to gate the **retry path** while letting first-attempt traffic flow ([Brooker, 2022](https://brooker.co.za/blog/2022/02/28/retries.html)).
+
+## Bulkheads and blast-radius isolation
+
+A circuit breaker stops calling an unhealthy dependency; a **bulkhead** caps how many concurrent calls can hold resources while that dependency is slowing down—before the breaker even opens.
+
+### Thread-pool vs semaphore isolation
+
+| Dimension | Thread-pool bulkhead | Semaphore bulkhead |
+| :--- | :--- | :--- |
+| **Execution thread** | Dedicated pool per dependency | Caller's thread |
+| **Timeout enforcement** | Hard caller release (`Future.get(timeout)`) | Cooperative only; hangs if client ignores interrupts |
+| **Latency overhead** | Historical Hystrix report: `0 ms` (p50), `~3 ms` (p90), `~9 ms` (p99) (`ASSUMPTION:` workload-dependent; re-measure on target runtime) | Sub-millisecond (atomic counter) |
+| **Memory cost** | `O(pools × pool_size)` threads + context switches | Negligible |
+| **[Resilience4j Bulkhead](https://resilience4j.readme.io/docs/bulkhead) defaults** | `maxThreadPoolSize = cores`, `coreThreadPoolSize = cores - 1`, `queueCapacity = 100`, `keepAliveDuration = 20 ms` | `maxConcurrentCalls = 25`, `maxWaitDuration = 0 ms` |
+| **Best fit** | Unreliable remote network I/O | Fast in-memory caches or non-blocking async I/O |
+
+### Connection-pool partitioning and per-tenant fairness
+
+The most frequent production bulkhead failure is mis-sized database pools across scaled-out pods:
+
+```text
+App replicas:                    20
+Per-replica Postgres pool size:  25
+Total worst-case connections:    500
+Postgres max_connections:        200  → exhaustion under traffic surge
+```
+
+Size pools against **dependency capacity**, not replica expectations. Place a multiplexer (e.g., PgBouncer) in front of Postgres, and split critical read/write pools from batch or analytics jobs so one long query cannot starve checkout.
+
+For **noisy-neighbor fairness**, partition capacity across **per-tenant quotas**, **cells** (full-stack isolation per customer subset per [AWS Well-Architected](https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/what-is-a-cell-based-architecture.html)), or **shuffle sharding** ([AWS Builders' Library](https://builder.aws.com/content/3F06NpJ8YeoIGP8VHTw4n81pFn8/workload-isolation-using-shuffle-sharding)): assigning each customer `k` random workers from a pool of `W` produces `C(W, k)` combinations (`W = 8, k = 2` → 28; `W = 100, k = 4` → 3.92M). Route 53 assigns 4 of 2,048 virtual nameservers per hosted zone.
+
+### Zone capacity trade-off
+
+To tolerate losing 1 of 3 availability zones at `1,000 req/s` (`60,000 req/min`):
+
+- **Option A — degraded headroom (`0%` spare on zone loss):** provision `500 req/s` per zone (`1,500 req/s` total); losing 1 zone leaves `1,000 req/s` (`0%` headroom), requiring tight load shedding for bursts ([AWS Builders' Library](https://builder.aws.com/content/3Eun1EEyX6p2e3VYNyRLSJzLuMV/using-load-shedding-to-avoid-overload)).
+- **Option B — full N-1 headroom:** provision `1,000 req/s` per zone (`3,000 req/s` total, 3× peak); losing 1 zone leaves `2,000 req/s` (`100%` headroom above steady peak).
+
+## Graceful degradation and fallbacks
+
+| Strategy | Behavior | Fit | Risk |
+| :--- | :--- | :--- | :--- |
+| **Fail fast (`503`)** | Return explicit error immediately | Payments, account balances, auth | Honest UX; zero hidden corruption |
+| **Cache fallback** | Serve stale cached payload | Product catalog metadata | Cache must live in a disjoint failure domain |
+| **Degraded mode** | Return partial result (e.g., skip personalization) | Search/home rows | Requires explicit UI state and load testing |
+| **Static default** | Hard-coded safe baseline (e.g., top-10 regional list) | Recommendations | Can drift stale or confuse users if unnoticed |
+| **Fail silent** | Return empty and continue | Non-critical telemetry | Masks silent data loss without alerts |
+
+In AWS Builders' Library [*Avoiding fallback in distributed systems*](https://builder.aws.com/content/3EuS9Sakq7L3VLQIF3qzfMfke1Y/avoiding-fallback-in-distributed-systems/), Jacob Gabrielson warns that most fallbacks turn out net-negative in production: they run rarely, receive less testing than the primary path, hide incidents from alerting, and often share dependencies or load triggers with the primary failure.
+
+**Two hard rules for fallbacks:**
+1. **Disjoint failure domain:** if the fallback hits the same cluster, pool, DNS zone, or control plane as the primary, drop it and fail fast.
+2. **Always observable and exercised:** emit `fallback_invocations_total{service, reason}` on every fallback branch, never count fallback responses as primary successes, and run periodic fault injection to confirm the fallback survives peak load.
+
+## Interactive lab: Retry Amplification & Circuit Breaker Simulator
+
+Use the **Retry Storm Calculator** tab to compare `(1 + r)^h` uncapped fan-out against a `10%` per-client retry budget across Northloom's peak `1,000 checkouts/min` and `100,000 catalog views/min`, and inspect how `None`, `Equal`, and `Full` jitter change arrival spikes across 100 contending clients. Switch to the **Circuit Breaker State Machine** tab to inject successes, `503` errors, and slow calls (`2,500 ms`), watch `CLOSED → OPEN → HALF_OPEN` transitions, verify fast-fail blocking, and test half-open recovery vs re-opening.
+
+<ResilienceLab client:visible />
+
+## Composition order and Northloom hop decisions
+
+Order is mechanical, not cosmetic:
+
+```text
+Caller → [Bulkhead] → [Circuit Breaker] → [Retry + Budget + Jitter] → [Per-Attempt Timeout] → Dependency
+```
+
+- **Bulkhead outermost** prevents slow requests from draining shared caller threads before the breaker trips.
+- **Circuit breaker wraps retries** so one failed retry chain records **one** dependency outcome, and an `OPEN` breaker stops retries immediately rather than letting the retry loop hammer a dead endpoint.
+- **Per-attempt timeout innermost** bounds every individual attempt while remaining inside the propagated parent deadline.
+
+### Northloom hop policy matrix
+
+*All timeout, retry-count, breaker-threshold, and bulkhead-size values below are illustrative `ASSUMPTION:` design-frame targets to calibrate via shadow metrics before enforcement.*
+
+| Hop / path | Timeout & deadline | Retry policy | Breaker / throttling | Bulkhead | Fallback |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Checkout → Payment API** (`1,000/min` peak) | Connect `500 ms`, read `2 s`, total propagated deadline `4 s` | **1–2 retries** on transient `5xx`/reset **only with `Idempotency-Key`**; 10% budget; full jitter | Hard per-dependency breaker (`minCalls=20`, `fail=50%`, `wait=30s`, short half-open timeout) | Dedicated pool (`maxConcurrentCalls=40`, `ASSUMPTION:`) | **Fail fast (`503`)** — never fake or cache payment results |
+| **Product page → Recommendations** (`100,000/min` peak) | Connect `150 ms`, total `250 ms` | **0 retries** (or 1 hedge at p95 if idempotent read) | Adaptive concurrency / Envoy outlier detection; fast shed under overload | Separate pool (`maxConcurrentCalls=60`, `ASSUMPTION:`) | Disjoint local static/popular list + `fallback_invocations_total` |
+| **Checkout → Pricing / Tax** (`1,000/min` peak) | Connect `200 ms`, read `500 ms`, total `1.2 s` | Max 2 retries, full jitter, single layer, 10% budget | Per-host outlier detection + breaker on retry path | Dedicated semaphore / pool | Fail fast (never charge unverified prices) |
+| **Order → Email / Analytics** (async queue) | Per-attempt `5 s` | Async queue consumer with exponential backoff + jitter + DLQ | Consumer pause / rate limit on `429` | Separate worker pool from HTTP serving | Dead-letter queue for replay; zero impact on checkout |
+
+**Rejected alternatives & what would change the call:**
+- **Retries at gateway + BFF + service mesh simultaneously:** rejected due to `(1 + r)^h` blow-up.
+- **Global circuit breaker on sharded product catalog cluster:** rejected because one bad shard produces ~10–33% errors; switch to Envoy `outlier_detection` per host.
+- **What changes the decision:** if payment gateway supports deterministic idempotency keys with `p99 < 250 ms`, raising read timeout headroom becomes unnecessary and hedging may be evaluated only if non-idempotency risks remain strictly zero.
+
+## Failure modes, rollout, rollback, and day-2 observability
+
+### Five failure modes of resilience controls themselves
+
+| Failure mode | Mechanism | Mitigation |
+| :--- | :--- | :--- |
+| **Synchronized retry storms** | Deterministic backoff or unjittered `Retry-After` aligns failing clients | Full jitter everywhere, including on top of `Retry-After`; jittered OPEN cooldowns |
+| **Retry at every layer** | Gateway, mesh, and SDK each retry 3× → `4^3 = 64×` leaf amplification | Single-layer retry ownership + explicit "overloaded; don't retry" header/status + 10% retry budget |
+| **Mis-tuned breaker flapping** | Threshold near baseline noise, low `minimumNumberOfCalls`, or long half-open timeout (Shopify 263% trap) | Set half-open timeout to healthy `p99`, require `≥ 2` probes, alert on state-transition rate |
+| **Shared pool exhaustion** | One slow non-critical endpoint consumes all threads/DB connections | Dedicated per-dependency bulkheads sized to downstream capacity, plus PgBouncer |
+| **Untested or same-fate fallbacks** | Fallback shares DB/DNS with primary or fails under peak traffic because it never ran | Disjoint dependency graph, regular chaos tests (`FORCED_OPEN`), dedicated fallback counter |
+
+### Phased rollout and rollback
+
+| Phase | Scope | Go / no-go gate | Rollback procedure |
+| :--- | :--- | :--- | :--- |
+| **1. Deadlines & visibility** | Set explicit connect/read/total timeouts and propagate remaining deadline; ship metrics only (`METRICS_ONLY` mode) | Zero unexpected deadline cancellations on healthy p99.9 | Config revert to previous timeout ceiling; no schema impact |
+| **2. Budgeted single-layer retries** | Remove duplicate retries from inner hops; enforce full jitter + 10% budget | Retry ratio `< 10%`; no increase in leaf request spikes during canary faults | Feature-flag retry layer back to bounded `maxRetries=0` on failing routes |
+| **3. Bulkheads & breakers** | Enable dedicated bulkheads; flip breakers/outlier detection from `METRICS_ONLY` to active | Verified `FORCED_OPEN` chaos drill; checkout isolated from recommendation stall | Toggle `DISABLED` / `FORCED_OPEN` override via config push |
+| **4. Game-day validation** | Periodic latency injection, partial-shard error injection, and fallback load tests | Checkout error rate stays within SLO during recommendation outage | Abort criteria stop fault injection automatically |
+
+### Day-2 observability metrics and alerting
+
+| Metric | Type | Alert trigger (ASSUMPTION:) |
+| :--- | :--- | :--- |
+| `http_retry_attempts_total` / total requests | Counter ratio | Sustained retry ratio `> 10%` or climbing without recovery |
+| `circuit_breaker_state` | Gauge (`0/1/2`) | `OPEN` for `≥ 2 min` on critical path |
+| `circuit_breaker_transitions_total` | Counter | `≥ 3` `CLOSED → OPEN` transitions in `5 min` (**flapping** alert) |
+| `bulkhead_rejected_total` / `queue_wait_ms` | Counter / Histogram | Rising rejections or queue wait breaching p99 budget |
+| `fallback_invocations_total{reason}` | Counter | Any sustained non-zero rate on non-optional paths |
+| `observer_divergence_flag` | Gauge | Probe passes while real traffic error rate or p99 breaches threshold |
+
+```text
+Alert: payments-gateway circuit breaker flapping
+Transitions: 4 CLOSED → OPEN in 5m (threshold: 3)
+Window: 100 calls | Failure rate: 54% (threshold: 50%) | Slow-call rate: 62%
+Action: inspect payments-gateway p99/error split, check half-open timeout vs healthy p99, verify retry budget < 10%
+```
+
+## Glossary
+
+| Term | Definition |
+| :--- | :--- |
+| **Bulkhead** | Concurrency cap (thread pool, semaphore, connection pool, or cell) isolating a dependency so failures cannot drain shared capacity. |
+| **Circuit breaker** | State machine (`CLOSED`, `OPEN`, `HALF_OPEN`) converting slow dependency failures into fast local rejections. |
+| **Deadline propagation** | Forwarding remaining time budget (elapsed time deducted) across service hops to avoid clock skew and wasted work. |
+| **Gray failure** | Partial degradation undetected by synthetic probes due to observer divergence between probe and real traffic. |
+| **Idempotency key** | Client-generated token allowing a server to safely deduplicate retried write requests. |
+| **Jitter** | Controlled randomness in retry backoff delays that spreads contending clients across time. |
+| **Metastable failure** | Self-sustaining degraded state persisted by feedback loops (retries, backlog, cold cache) after the initial fault clears. |
+| **Request hedging** | Issuing a duplicate request to another replica after roughly p95 latency and cancelling the slower leg. |
+| **Retry amplification** | Multiplicative request growth `(1 + r)^h` when `h` stacked layers each retry `r` times. |
+| **Retry budget** | Cap on total retries relative to outbound requests (e.g., `< 10%`) preventing retry storms. |
+| **Shuffle sharding** | Assigning each tenant a random subset of `k` workers from `W` to make full overlap exponentially rare. |
+
+## References
+
+All primary sources checked as of `2026-12-22`.
+
+**Standards and specifications**
+- IETF. [RFC 9110 — HTTP Semantics, §10.2.3 `Retry-After`](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3).
+- IETF. [`draft-ietf-httpapi-idempotency-key-header` (`-09`)](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/) — active Internet-Draft (expires May 2027).
+- gRPC. [gRFC A6 — Client Retries and Hedging](https://github.com/grpc/proposal/blob/master/A6-client-retries.md).
+
+**Primary documentation and engineering guides**
+- Brooker, M. / AWS Builders' Library. [Timeouts, retries, and backoff with jitter](https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter).
+- Brooker, M. (2015). [Exponential Backoff And Jitter](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/) — AWS Architecture Blog.
+- Gabrielson, J. / AWS Builders' Library. [Avoiding fallback in distributed systems](https://builder.aws.com/content/3EuS9Sakq7L3VLQIF3qzfMfke1Y/avoiding-fallback-in-distributed-systems).
+- MacCárthaigh, C. / AWS Builders' Library. [Using load shedding to avoid overload](https://builder.aws.com/content/3Eun1EEyX6p2e3VYNyRLSJzLuMV/using-load-shedding-to-avoid-overload) and [Workload isolation using shuffle sharding](https://builder.aws.com/content/3F06NpJ8YeoIGP8VHTw4n81pFn8/workload-isolation-using-shuffle-sharding).
+- AWS. [SDK retry behavior](https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html) and [Cell-Based Architecture](https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/what-is-a-cell-based-architecture.html).
+- Google SRE Book. [Handling Overload (Ch. 21)](https://sre.google/sre-book/handling-overload/) and [Addressing Cascading Failures (Ch. 22)](https://sre.google/sre-book/addressing-cascading-failures/).
+- Envoy Proxy. [`circuit_breaker.proto`](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/cluster/v3/circuit_breaker.proto) and [`outlier_detection.proto`](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/cluster/v3/outlier_detection.proto).
+- Resilience4j. [CircuitBreaker](https://resilience4j.readme.io/docs/circuitbreaker) and [Bulkhead](https://resilience4j.readme.io/docs/bulkhead).
+- gRPC. [Deadlines](https://grpc.io/docs/guides/deadlines/), [Retry](https://grpc.io/docs/guides/retry/), [Request Hedging](https://grpc.io/docs/guides/request-hedging/), and [Status Codes](https://grpc.io/docs/guides/status-codes/).
+- Kubernetes. [Configure Liveness, Readiness and Startup Probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/).
+- Polly. [Circuit breaker strategy](https://www.pollydocs.org/strategies/circuit-breaker.html); Sony. [`gobreaker`](https://github.com/sony/gobreaker); Netflix. [Hystrix](https://github.com/Netflix/Hystrix) (maintenance mode Nov 2018) and [`concurrency-limits`](https://github.com/Netflix/concurrency-limits).
+
+**Papers and books**
+- Huang, P. et al. (2017). [Gray Failure: The Achilles' Heel of Cloud-Scale Systems](https://www.microsoft.com/en-us/research/publication/gray-failure-achilles-heel-cloud-scale-systems/) (HotOS '17).
+- Dean, J., & Barroso, L. A. (2013). [The Tail at Scale](https://research.google/pubs/the-tail-at-scale/) — Communications of the ACM, 56(2), 74–80.
+- Nygard, M. *Release It! Design and Deploy Production-Ready Software* (Pragmatic Bookshelf, 2nd ed. 2018).
+
+**Incident postmortems and practitioner analyses**
+- Brooker, M. (2021). [Metastability and Distributed Systems](https://brooker.co.za/blog/2021/05/24/metastable.html).
+- Brooker, M. (2022). [Will circuit breakers solve my problems?](https://brooker.co.za/blog/2022/02/16/circuit-breakers.html) and [Fixing retries with token buckets and circuit breakers](https://brooker.co.za/blog/2022/02/28/retries.html).
+- Shopify Engineering (2020). [Your Circuit Breaker is Misconfigured](https://shopify.engineering/circuit-breaker-misconfigured).
+- Meta Engineering (Oct 2021). [More details about the October 4 outage](https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/).
+- Cloudflare (Jul 2019). [Details of the Cloudflare outage on July 2, 2019](https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/).
+- AWS (Feb 2017). [Summary of the Amazon S3 Service Disruption](https://aws.amazon.com/message/41926/) and (Oct 2025) [Summary of the Amazon DynamoDB Service Disruption](https://aws.amazon.com/message/101925/).
+- Discord (Mar 2017). [Connectivity incident (`dj3l6lw926kl`)](https://status.discordapp.com/incidents/dj3l6lw926kl); Twilio (Jul 2013). [Billing Incident Post-Mortem](https://www.twilio.com/en-us/blog/company/communications/billing-incident-post-mortem-breakdown-analysis-and-root-cause-html).

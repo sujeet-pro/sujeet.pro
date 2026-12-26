@@ -1,0 +1,27 @@
+{
+  "slug": "answer-engine-optimization-3-6-let-agents-check-out",
+  "archetype": "standard",
+  "title": "Let agents check out",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Let agents check out. It frames Agentic checkout protocols (OpenAI and Stripe ACP, Google UCP, AP2 for payments), what a merchant implements, trade-offs; verify the state of each at writing time as a decision for Northloom and proposes a lab about Sequence diagram you can step through.",
+  "phase": "idea",
+  "primarySeries": "answer-engine-optimization",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Let agents check out",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Let agents check out. It frames Agentic checkout protocols (OpenAI and Stripe ACP, Google UCP, AP2 for payments), what a merchant implements, trade-offs; verify the state of each at writing time as a decision for Northloom and proposes a lab about Sequence diagram you can step through."
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "slug": "foundations-f3-4-rate-limiting-and-load-shedding",
+  "archetype": "standard",
+  "title": "Rate limiting and load shedding",
+  "subtitle": "Rate limiting rations callers by quota; load shedding protects the fleet by capacity. Compare the five core algorithms, distributed coordination, HTTP response semantics, and overload controls before picking a layer.",
+  "summary": "A guide to the five rate limiting algorithms (token bucket, leaky bucket, fixed window, sliding window log, sliding window counter), distributed counter coordination, load shedding with priority tiers and adaptive concurrency, RFC 6585 and IETF RateLimit headers, multi-layer placement, failure modes, and rollout.",
+  "phase": "published",
+  "contentStatus": "developed",
+  "primarySeries": "foundations",
+  "tags": [
+    "foundations",
+    "distributed-systems",
+    "reliability",
+    "rate-limiting",
+    "load-shedding",
+    "http"
+  ],
+  "concepts": [
+    "token-bucket",
+    "leaky-bucket",
+    "fixed-window-counter",
+    "sliding-window-log",
+    "sliding-window-counter",
+    "distributed-rate-limiting",
+    "load-shedding",
+    "adaptive-concurrency",
+    "codel",
+    "priority-tiers",
+    "retry-after",
+    "ratelimit-headers"
+  ],
+  "version": 2,
+  "publishedAt": "2026-12-22",
+  "updatedAt": "2026-12-22",
+  "quickRead": {
+    "readingMinutes": 5,
+    "tldr": "Rate limiting decides what each caller may send; load shedding decides what the fleet can survive. Pair sliding window counter or token bucket quotas at the edge and gateway with fleet-state load shedding (priority tiers, CoDel/LIFO queues, adaptive concurrency) inside services, emit 429/503 with Retry-After delta-seconds and IETF RateLimit headers, and shadow-launch every rule before enforcing it.",
+    "keyTakeaways": [
+      "Algorithm choice trades burst tolerance against memory and smoothing: fixed window allows up to 2× the quota across a window boundary, sliding window log costs O(n) memory, sliding window counter holds O(1) memory with ~0.003% wrong decisions in Cloudflare's measurements, token bucket separates burst from sustained rate, and queue-based leaky bucket caps downstream output at 1×.",
+      "Uncoordinated per-instance limiters silently multiply the quota by instance count (N × L). Use Redis/Valkey Lua scripts with hash tags for shared-state atomicity, or hybrid local-burst plus global-sync tiers (Envoy style) when a cross-network hop breaks latency budgets.",
+      "Quotas alone cannot stop overload when request cost varies or fleets degrade. Layer load shedding using Google SRE criticality tiers, LIFO/CoDel queue shedding, and adaptive concurrency limits driven by utilization rather than raw QPS.",
+      "A bare 429 invites retry storms. Return 429 for caller quotas and 503 for fleet overload, include Retry-After in delta-seconds to avoid clock skew, and expose RateLimit-Policy plus RateLimit headers (draft-ietf-httpapi-ratelimit-headers-12) so callers can self-throttle.",
+      "Start every new limit in shadow mode (count, log, do not block), fail open on counter-store outages unless security/cost mandates fail closed, and key only on trusted, bounded-cardinality identifiers."
+    ]
+  },
+  "thumbnailAlt": "Diagram comparing four rate limiting layers from edge to database: edge bot and IP throttling, gateway token bucket and sliding window quotas, service adaptive concurrency and priority load shedding, and database write pacing.",
+  "features": {
+    "audio": false,
+    "pdf": true
+  },
+  "pages": [
+    {
+      "title": "Rate limiting and load shedding",
+      "entry": "pages/index.mdx",
+      "summary": "Five rate limiting algorithms, Redis/Valkey distributed coordination, load shedding with priority tiers and CoDel/LIFO queues, HTTP 429/503 and IETF RateLimit headers, multi-layer placement, Northloom checkout/API/bot decisions, failure modes, rollout, observability, and an interactive Algorithm Burst Simulator."
+    }
+  ],
+  "relations": []
+}

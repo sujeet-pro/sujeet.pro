@@ -4,9 +4,11 @@ import ArticleCard from '../components/ui/ArticleCard.astro';
 import DraftDiscovery from '../components/DraftDiscovery.tsx';
 import { getPublishedArticles } from '../lib/articles/registry';
 import { buildGraphIndex } from '../lib/graph/build-graph';
+import { getDraftIndex } from '../lib/articles/drafts-index';
 
 const articles = getPublishedArticles();
 const series = buildGraphIndex().index.series; // published members only
+const devDraftIndex = import.meta.env.DEV ? getDraftIndex() : undefined;
 const FILTER_LABEL: Record<string, string> = {
   'design-x': 'Design X',
   'building-block': 'Building blocks',
@@ -80,7 +82,7 @@ const archetypes = [...new Set(articles.map((a) => a.manifest.archetype))];
     )
   }
 
-  <DraftDiscovery client:idle />
+  <DraftDiscovery client:idle showInDev={import.meta.env.DEV} initialData={devDraftIndex} />
 </BaseLayout>
 
 <script>

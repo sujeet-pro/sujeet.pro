@@ -1,0 +1,370 @@
+import CacheFailureLab from '../components/CacheFailureLab.tsx';
+
+## Decision brief
+
+Every cache trades **consistency for latency**. You cannot eliminate that trade—you only choose where to spend it and how the system fails when the cache is cold, full, or unreachable.
+
+For **Northloom** (a fictional direct-to-consumer storefront serving 20,000 average page views per minute), start with **cache-aside over a single managed distributed cache** (Valkey or Redis) for hot catalog reads and short-lived session state. Enforce bounded TTLs with `±10–20%` jitter, collapse misses on expensive keys with request coalescing or XFetch, and keep the PostgreSQL origin sized so a cold cache degrades latency instead of causing an outage. Defer L1 near-caches and Bloom filters until telemetry proves a single-shard hot key or nonexistent-key flood.
+
+**Primary outcome lever:** **Latency** (cutting read p95/p99 without overwhelming the primary database).  
+**Guardrails:** explicit maximum staleness per keyspace, origin saturation ceiling during cache loss, memory headroom below `maxmemory`, and minimal invalidation layers. Technical specifications and official documentation links were verified as of **2026-12-22**.
+
+## Mental model and locality
+
+Caches work because real workloads are predictable. Two forms of locality drive every tier from CPU registers to distributed clusters:
+
+- **Temporal locality:** recently read data is likely to be read again (active sessions, trending product pages, hot configuration flags).
+- **Spatial locality:** data adjacent to a recently read byte or row is likely to be read next (contiguous arrays, related columns on the same database page).
+
+The same trade repeats across hardware and network boundaries: place a smaller, faster store closer to the consumer.
+
+| Layer | Typical size | Typical access latency (`ASSUMPTION:` order of magnitude) | Scope |
+| :--- | :--- | :--- | :--- |
+| CPU L1 cache | 32–64 KB | ~1 ns | Per core, split instruction/data |
+| CPU L2 cache | 256 KB–1 MB | ~3–10 ns | Per core or core pair |
+| CPU L3 cache | 8–64 MB | ~10–40 ns | Shared across cores |
+| System DRAM | 16–512 GB | ~50–100 ns | Single host |
+| NVMe SSD | 0.1–10 TB | ~10–100 µs | Persistent local block storage |
+| In-region distributed cache | GBs–TBs (sharded) | ~0.5–1 ms RTT | Shared across app fleet |
+| CDN edge PoP | TBs–PBs (tiered) | ~10–50 ms RTT | Internet-facing edge |
+
+Five design axes determine whether a cache helps or triggers an outage:
+
+1. **Topology:** where entries live (L1 in-process, L2 distributed, tiered L1+L2, or negative cache).
+2. **Read pattern:** who loads on a miss (cache-aside, read-through, refresh-ahead).
+3. **Write policy:** how mutations propagate (write-through, write-behind/write-back, write-around).
+4. **Invalidation:** how stale data leaves (TTL + jitter, event-driven/CDC, probabilistic early refresh).
+5. **Eviction:** what drops when memory hits the ceiling (LRU, LFU, random, TTL-first, scan-resistant policies).
+
+**The miss-path rule:** a cache serving a 99% hit ratio shields the origin from 99% of reads. When hit ratio drops from **99% to 90%**, origin load jumps **10×** (`1% -> 10%`). Always reason about origin survivability at **0%**, **50%**, and **90%** hit ratios—not only at steady state.
+
+**Scope boundary:** This article owns **application-layer and distributed in-memory caching** (Valkey, Redis, Memcached, in-process near-caches). HTTP cache headers, CDN routing, `Vary`, and edge purge planes live in [HTTP caching, CDNs, and cache invalidation](/foundations-f1-1-http-caching-cdns-and-cache-invalidation/). Relational and engine-internal buffer pools (PostgreSQL shared buffers, InnoDB buffer pool) are contrasted here solely to clarify why database replacement policies differ from key-value caches.
+
+## Northloom design frame and traffic arithmetic
+
+Northloom is a fictional storefront used to ground sizing decisions—not a real company or measured benchmark. All rates are kept **per minute** with explicit arithmetic:
+
+| Input / Derived metric | Value | Basis | Arithmetic / note |
+| :--- | :--- | :--- | :--- |
+| Monthly active users | 50M MAU | Design-frame input | Context only; does not determine peak concurrency. |
+| Average page views | 20,000 / min | Design-frame input | `20,000 / 60 = 333.3 views/s` (`1.2M / hr`). |
+| Peak page views | 100,000 / min | `ASSUMPTION:` (5× average) | `100,000 / 60 = 1,666.7 views/s` during launch drops. |
+| Catalog size | 20,000 SKUs, 100,000 variants | `ASSUMPTION:` | Compact working set; fits in single-digit GB of RAM at ~1–2 KB/entry. |
+| Origin views (30% CDN miss) | 6,000 / min avg; 30,000 / min peak | `ASSUMPTION:` (70% CDN hit rate) | `20,000 × 0.30 = 6,000/min`; `100,000 × 0.30 = 30,000/min`. |
+| App read ops (3 reads/origin view) | 18,000 / min avg; 90,000 / min peak | `ASSUMPTION:` (query fan-out) | `6,000 × 3 = 18,000/min` (`300/s`); `30,000 × 3 = 90,000/min` (`1,500/s`). |
+| Origin DB reads at 95% L2 hit rate | 900 / min avg; 4,500 / min peak | `ASSUMPTION:` | `18,000 × 0.05 = 900/min` (`15/s`); `90,000 × 0.05 = 4,500/min` (`75/s`). |
+| Origin DB reads at 50% L2 hit rate | 9,000 / min avg; 45,000 / min peak | `ASSUMPTION:` (eviction storm) | `18,000 × 0.50 = 9,000/min`; `90,000 × 0.50 = 45,000/min` (`750/s` — **10×** spike). |
+| Raw L2 memory (100K variants × 2 KB) | ~200 MB dataset | `ASSUMPTION:` | Plus per-key dict/TTL overhead and replication buffers (`maxmemory` still sized multi-GB for headroom). |
+
+**Sizing conclusion:** at `90,000` app reads/min (`1,500/s`), a single replicated Valkey/Redis node has ample headroom on both CPU and memory. The danger is not average throughput—it is a **miss storm** (from 4,500/min to 90,000/min cold) or a **single hot drop SKU** absorbing most of the 100,000 views/min spike.
+
+## Caching topologies and storage engines
+
+### L1 in-process vs L2 distributed vs tiered vs negative caching
+
+| Topology | Placement | Strengths | Failure modes & costs | Best fit |
+| :--- | :--- | :--- | :--- | :--- |
+| **L1 in-process** | Application heap (e.g., Caffeine, Go map) | Zero network hop, zero serialization; immune to L2 shard limits | Duplicated RAM per pod; cold on restart; skew/staleness across pods | Read-mostly hot reference data, short-TTL (1–5 s) hot-key shields |
+| **L2 distributed** | Shared cluster (Valkey, Redis, Memcached) | Unified view across fleet; survives app restarts; larger combined RAM | `~0.5–1 ms` RTT (`ASSUMPTION:`); serialization overhead; single-shard hot keys | Default shared cache for catalog, sessions, rate counters |
+| **Tiered (L1 + L2 near-cache)** | L1 in front of L2 | Memory-speed hits for hot keys; protects L2 shards from saturation | Two-layer invalidation complexity; brief cross-pod inconsistency | Verified hot keys and sustained high read skew (client-side tracking optional) |
+| **Negative cache / Bloom guard** | Sentinel values in L2 or compact bit array | Stops repeated lookups for missing IDs from hitting origin | False positives (Bloom) or stale misses if an ID is created before TTL expires | Penetration defense for nonexistent SKUs, tombstoned profiles |
+
+Both [Valkey client-side caching](https://valkey.io/topics/client-side-caching/) and [Redis client-side caching](https://redis.io/docs/latest/develop/reference/client-side-caching/) support server-assisted tracking (`CLIENT TRACKING`) to invalidate L1 entries when keys change on the server, trading server-side tracking memory for shorter staleness windows.
+
+### Consistent hashing and virtual nodes
+
+Naive modulo routing (`hash(key) % N`) remaps nearly every key when a shard joins or leaves, triggering a cluster-wide miss storm. [Consistent hashing](https://www.cs.princeton.edu/courses/archive/fall09/cos518/papers/chash.pdf) (Karger et al., STOC 1997) places nodes and keys on a circular hash ring so adding or removing one node moves only about `1/N` of keys.
+
+Plain rings still suffer uneven ownership due to random spacing. Production clients register **virtual nodes (vnodes)**—typically 100–500 positions per physical host (`ASSUMPTION:`)—to smooth load balance. Managed cluster protocols (such as [Valkey Cluster](https://valkey.io/topics/cluster-tutorial/)) map keys deterministically to **16,384 hash slots** via `CRC16(key) mod 16384` and support hash tags (`{user:42}:profile`) to co-locate related keys on one shard.
+
+### Valkey/Redis vs Memcached (and the threading model)
+
+| Dimension | Valkey / Redis | Memcached |
+| :--- | :--- | :--- |
+| Data structures | Strings, hashes, lists, sets, sorted sets, streams, bitmaps | Flat key-value blobs (strings) |
+| Threading model | **Single-threaded command execution**; optional multi-threaded I/O offload introduced in [Redis 6.0](https://redis.io/blog/diving-into-redis-6/) | Multi-threaded worker pool (default `-t 4` per [Memcached docs](https://docs.memcached.org/serverguide/configuring/)) |
+| Clustering | Built-in slot-based cluster mode | Client-side consistent hashing |
+| Persistence & replication | RDB/AOF persistence; async replication + Sentinel/Cluster failover | None (stateless, ephemeral cache) |
+| Pub/Sub & scripting | Built-in Pub/Sub, Lua/Functions, atomic commands | None |
+| Memory layout | Per-object overhead + small-aggregate listpack encoding (`jemalloc`) | Fixed-class slab allocator (predictable, low fragmentation for uniform sizes) |
+
+**Choose Valkey/Redis** when you need rich structures, hashes for compact object grouping, TTL inspection, replication, or cluster failover out of the box (e.g., via managed [Amazon ElastiCache for Valkey](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Valkey.html)). **Choose Memcached** when the workload is strictly `get`/`set`/`delete` of small blobs and stateless multi-core simplicity beats features.
+
+**Threading nuance:** Offloading socket read/write parsing to I/O threads raises network throughput while keeping **command execution serialized**. A single slow command (`KEYS *`, huge `SMEMBERS`, or unbounded `LUA` script) still blocks every other client on that shard—including `PING` and health checks.
+
+## Read and write patterns
+
+### Read patterns
+
+1. **Cache-aside (look-aside):** Application reads the cache; on a miss, reads the origin, stores the result with a TTL, and returns it. Default choice because cache failure falls back to the origin and keeps cache and database decoupled.
+2. **Read-through:** Application calls only `cache.get(key)`; the cache (or proxy library such as [Caffeine](https://github.com/ben-manes/caffeine) or [Amazon DAX](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html)) invokes a registered loader on misses. Centralizes loading logic, but a stalled loader blocks every miss path.
+3. **Refresh-ahead:** Hot entries refresh asynchronously before TTL expiry using traffic-aware timers or probabilistic triggers (XFetch). Eliminates synchronous miss latency for hot keys at the cost of occasional unused refreshes.
+
+```ts
+// Safe cache-aside baseline: jittered TTL, bounded timeout, fail-open to origin.
+function jitteredTtl(baseSec: number, jitterRatio = 0.2): number {
+  const spread = baseSec * jitterRatio;
+  return Math.max(1, Math.round(baseSec - spread + Math.random() * 2 * spread));
+}
+
+async function getSku(skuId: string): Promise<Sku | null> {
+  const key = `catalog:sku:v1:${skuId}`;
+  try {
+    const hit = await cache.get(key);
+    if (hit !== null) return hit === '__MISSING__' ? null : JSON.parse(hit);
+  } catch {
+    // Cache timeout/unavailable: bypass instead of failing the read path.
+  }
+
+  const sku = await db.skus.findById(skuId);
+  const payload = sku === null ? '__MISSING__' : JSON.stringify(sku);
+  const ttlSec = sku === null ? jitteredTtl(30) : jitteredTtl(300);
+  await cache.set(key, payload, { ttlSec }).catch(() => {});
+  return sku;
+}
+```
+
+### Write policies
+
+| Policy | Mechanism | Consistency | Write latency | Data-loss risk on cache crash | Cache pollution | Best fit |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Write-through** | Write synchronously to cache **and** origin before acking | Strong (within one key) | Higher (origin + cache RTT) | None (origin holds copy) | Possible for write-only keys | Read-heavy mutable data where post-write freshness matters |
+| **Write-behind (write-back)** | Ack after writing to cache; flush asynchronously in batches | Eventual | Lowest (cache-speed) | **Yes** — unflushed writes lost on node crash | Possible | View counts, telemetry, coalesced counters tolerating bounded loss |
+| **Write-around** | Write straight to origin; cache populated lazily on read | Strong (on read miss) | Origin-bound only | None | Avoided | Bulk imports, ETL, archival writes rarely re-read |
+
+**Ordering rule for cache-aside mutations:** Do **not** blindly run `db.write(); cache.set()` under concurrency—two writers arriving out of order leave the older value cached until TTL expiry. Prefer `db.write(); cache.delete()`, and close the remaining read-miss/write race with lease tokens, monotonic version keys, or short TTLs (details in [Failure modes](#failure-modes)).
+
+## Invalidation and HTTP/CDN separation
+
+Three invalidation strategies cover almost every application cache:
+
+| Strategy | Staleness bound | Origin traffic shape | Infrastructure | Stampede risk |
+| :--- | :--- | :--- | :--- | :--- |
+| **TTL-based** | Hard bound (`TTL`) | Spiky without jitter | None | High at expiry unless jittered/coalesced |
+| **Event-driven (CDC / pub-sub)** | Delivery lag (ms–s) | Proportional to write rate | Bus, CDC stream, or outbox | Low (only modified keys dropped) |
+| **Probabilistic early refresh (XFetch)** | Bounded, pre-refreshed | Smooth across TTL lifetime | None (stores recompute cost `delta`) | Near-zero for hot keys |
+
+**Keep application caches separate from HTTP/CDN caches.** Browser caches, reverse proxies, and CDNs follow [RFC 9111](https://www.rfc-editor.org/rfc/rfc9111.html) (HTTP Caching) and [RFC 5861](https://www.rfc-editor.org/rfc/rfc5861.html) (`stale-while-revalidate`, `stale-if-error`). Two frequent boundary mistakes:
+
+- Treating `Cache-Control: no-cache` as "do not cache"—it **permits** storage and requires conditional revalidation. Only `no-store` forbids caching (never serve auth tokens with `no-cache` alone).
+- Assuming invalidating an L2 Valkey key purges CDN responses—application keys and edge URLs/surrogate keys have independent TTLs and lifecycles. See [HTTP caching, CDNs, and cache invalidation](/foundations-f1-1-http-caching-cdns-and-cache-invalidation/) for edge key safety and vendor purge planes.
+
+## Eviction policies and memory mechanics
+
+When an in-memory cache reaches its configured ceiling, **eviction policy** and **allocator behavior** decide whether latency stays flat or falls off a cliff.
+
+### Valkey and Redis `maxmemory` policies
+
+Per official [Valkey Key Eviction](https://valkey.io/topics/lru-cache/) and [Redis Key Eviction](https://redis.io/docs/latest/develop/reference/eviction/) documentation (verified **2026-12-22**):
+
+- Eviction triggers whenever `used_memory - mem_not_counted_for_evict > maxmemory`. Replication output buffers and AOF buffers are **excluded** from the eviction check (`mem_not_counted_for_evict`) so evicting keys does not trigger a self-feeding buffer loop. Always size `maxmemory` **below host RAM** to reserve space for those buffers, OS overhead, and fork copy-on-write during snapshots.
+- Setting `maxmemory` to `0` disables limits on 64-bit systems (3 GB implicit cap on 32-bit builds).
+- Policies:
+  - `noeviction`: reject write commands with an OOM error once `maxmemory` is reached (reads still succeed).
+  - `allkeys-lru`: evict least recently used keys across the entire keyspace (good default for power-law popularity).
+  - `allkeys-lfu`: evict least frequently used keys across the entire keyspace.
+  - `allkeys-random`: evict random keys (fits uniform or cyclic scans).
+  - `volatile-lru` / `volatile-lfu` / `volatile-random`: same algorithms restricted to keys **with an explicit TTL**.
+  - `volatile-ttl`: evict keys with the shortest remaining TTL first.
+  - *Redis-specific additions verified 2026-12-22:* Redis 8.6 adds `allkeys-lrm` / `volatile-lrm` (Least Recently Modified, updating timestamps only on writes); Redis 8.12 adds `BLESS SET <key> NO-EVICT` to shield specific keys from eviction (risk: over-blessing can block eviction from freeing memory).
+- **Important fallback:** Every `volatile-*` policy behaves like **`noeviction`** if no keys carry a TTL. Never mix persistent state and volatile cache data in one instance unless separation is impossible. Setting a TTL also adds per-key memory metadata compared to `allkeys-lru`.
+
+### Approximate LRU, Morris-counter LFU, and scan resistance
+
+Neither Valkey nor Redis maintains an exact doubly-linked list for LRU because pointer overhead consumes too much RAM:
+
+- **Approximated LRU:** Samples `maxmemory-samples` random keys (default **`5`**) and feeds an eviction candidate pool. Raising `maxmemory-samples` to **`10`** closely matches exact LRU at modestly higher CPU cost.
+- **Approximated LFU:** Stores an 8-bit probabilistic **Morris counter** (`0–255`) per key, tuned by two knobs: `lfu-log-factor` (default **`10`**, saturates near ~1M hits) and `lfu-decay-time` (default **`1`** minute; `0` disables decay). LFU resists one-off bursts better than LRU, but stale popularity lingers unless decay is tuned.
+- **Scan-resistant alternatives outside Valkey/Redis:**
+
+| Algorithm | Mechanism | Scan resistance | Used in |
+| :--- | :--- | :--- | :--- |
+| **LRU** | Hash map + recency order | Poor (sequential scan evicts hot set) | Basic app caches |
+| **2Q** | FIFO `A1in` + ghost `A1out` + main LRU `Am` | High (scans die in `A1in`) | App-level caches |
+| **ARC** | Self-tuning `T1`/`T2` + ghost lists `B1`/`B2` ([FAST '03](https://www.usenix.org/conference/fast-03/arc-self-tuning-low-overhead-replacement-cache)) | High, adapts automatically | OpenZFS, storage arrays |
+| **W-TinyLFU** | TinyLFU admission filter + segmented LRU ([arXiv 1512.00727](https://arxiv.org/abs/1512.00727)) | High with small frequency sketch | [Caffeine](https://github.com/ben-manes/caffeine) (JVM) |
+| **Clock-sweep + ring buffers** | Per-buffer `usage_count`, clock hand + `256 KB` ring buffers | High for `VACUUM`/seq scans | [PostgreSQL buffer manager](https://www.interdb.jp/pg/pgsql08/04.html) ([`freelist.c`](https://github.com/postgres/postgres/blob/master/src/backend/storage/buffer/freelist.c)) |
+| **Midpoint-insertion LRU** | New pages enter `old` sublist (`3/8`, `innodb_old_blocks_pct = 37`), promote after `1000 ms` | High | [MySQL 8.4 InnoDB buffer pool](https://dev.mysql.com/doc/refman/8.4/en/innodb-buffer-pool.html) ([parameters](https://dev.mysql.com/doc/refman/8.4/en/innodb-parameters.html), §17.5.1 / §17.8.3.3) |
+
+*(Clarification: PostgreSQL replaced 2Q with clock-sweep in version 8.1; citing 2Q as PostgreSQL's current buffer policy is outdated.)*
+
+### Memory fragmentation and encoding overhead
+
+Per [Valkey Memory Optimization](https://valkey.io/topics/memory-optimization/) and [Redis Memory Optimization](https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/memory-optimization/):
+
+- **RSS is not returned immediately on `DEL`:** Allocators (`jemalloc`) keep freed pages to reuse for subsequent writes. Provision RAM for **peak usage**, not average.
+- **Misleading fragmentation ratio:** `mem_fragmentation_ratio = used_memory_rss / used_memory` spikes when memory shrinks after a peak even if the allocator is healthy. Pair it with `allocator_frag_ratio` (`allocator_active / allocator_allocated`) before restarting or enabling active defrag.
+- **Small-aggregate packing:** Small hashes, lists, sets, and sorted sets use contiguous `listpack`/`intset` encodings (defaults such as `hash-max-listpack-entries 512`, `hash-max-listpack-value 64`) that cut memory substantially compared to standalone top-level string keys. Grouping numbered objects into 100-field hashes (`sku:12` field `34`) shrinks key overhead—at the cost of losing per-field TTLs.
+
+## Failure modes
+
+Plan for these eight failure modes **before** traffic arrives:
+
+| Failure mode | Trigger mechanism | Blast radius | Primary defense |
+| :--- | :--- | :--- | :--- |
+| **1. Thundering herd (stampede)** | One popular key expires; hundreds of concurrent misses hit origin simultaneously | Origin CPU/connection exhaustion; self-reinforcing retry spiral | Singleflight, Memcache leases, XFetch, stale-while-revalidate |
+| **2. TTL avalanche** | Thousands of keys warmed together expire at the same second (or whole cluster restarts) | Sudden fleet-wide miss wave exceeding origin capacity | TTL jitter (`±10–20%`), staggered warm-up, circuit breaker + origin shedding |
+| **3. Cache penetration** | Traffic repeatedly queries nonexistent IDs (scrapers, stale links, bots) | Every request misses cache and queries origin | Short-TTL negative caching, Bloom filter (`valkey-bloom`) |
+| **4. Hot key / celebrity SKU** | Consistent hashing maps one viral key to one primary shard | That shard hits 100% CPU/NIC; unrelated keys on the same shard spike p99 | L1 near-cache (1–5 s TTL), key replication/sharding, Count-Min Sketch detection |
+| **5. Stale-on-concurrent-write race** | Out-of-order `update-after-write`, or slow read-miss populating `v1` after `DEL` for `v2` | Cache holds stale data until TTL expires even though DB committed newer state | `delete-after-write` + lease token / monotonic version check, short TTL |
+| **6. Split-brain / replication lag** | Async primary-to-replica replication drops acknowledged writes on failover or serves stale reads | Lost invalidations, stale reads, dual-leader divergence on partition | Never treat cache as source of truth; `min-replicas-to-write` + `min-replicas-max-lag` only narrow the window |
+| **7. Cache poisoning** | Unnormalized keys collide across tenants/locales, or transient 5xx/empty payloads are cached with long TTLs | Cross-tenant leaks or prolonged broken responses served at cache speed | Strict versioned key schemas (`env:svc:ver:tenant:id`), never cache unverified errors with long TTL |
+| **8. OOM eviction cliff** | `used_memory` crosses `maxmemory` during burst or buffer spike (`mem_not_counted_for_evict`), or `volatile-*` has no TTL keys | Synchronous eviction stalls single-threaded loop, or writes fail with OOM errors | Reserve buffer headroom, alert on `evicted_keys` + `total_eviction_exceeded_time`, isolate caches from persistent keys |
+
+**Why `WAIT` does not make Valkey/Redis strongly consistent:** Per official [Valkey Replication](https://valkey.io/topics/replication/) and [`WAIT` command](https://valkey.io/commands/wait/) docs, replication is asynchronous and `WAIT` only blocks until a count of replicas acknowledges receipt—it **does not** turn a replicated instance into a CP consensus system. During partitions or failover, acknowledged writes can still be lost. Use a consensus store or primary SQL database for locks, inventory reservations, and balances.
+
+## Mitigations
+
+### 1. Request coalescing (singleflight)
+
+Deduplicate concurrent misses for the **same key** inside each application process (e.g., Go's [`singleflight`](https://pkg.go.dev/golang.org/x/sync/singleflight) or Caffeine's async loaders). With `10` app pods and `500` concurrent misses, origin load collapses from `500` to at most **`10`** (`1` per pod). Pair with cross-pod leases or XFetch when even `10` concurrent recomputes saturate the origin.
+
+### 2. Memcache-style leases and gutter pool
+
+Nishtala et al. ([*Scaling Memcache at Facebook*, USENIX NSDI '13](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf)) introduced two foundational fixes for cache-aside fleets:
+
+- **Leases:** On a miss, the cache returns a 64-bit lease token. Only the holder of the current valid lease may populate that key—if a `delete` arrives while the caller queries the DB, the lease is invalidated and the stale `set` is dropped. Rate-limiting lease issuance (e.g., one per 10 seconds per key in the paper) also bounds thundering herds.
+- **Gutter pool:** When a cache server dies, naive clients either rehash onto survivors (causing cascading hot shards) or slam the DB. Facebook reserves ~1% of the fleet as a short-TTL fallback pool; clients query the gutter on primary failure, cutting client-visible DB load sharply (gutter entries expire within seconds to limit staleness).
+
+### 3. TTL jitter
+
+Randomize every write's TTL by `±10–20%`. For `1,000` keys warmed at the same instant with a `300 s` base TTL and `±20%` jitter (`240–360 s`, a `120 s` spread), peak expiry drops from **`1,000` keys/s** to **`ceil(1,000 / 120) = 9` keys/s**—a **111×** peak reduction.
+
+### 4. Probabilistic early refresh (XFetch)
+
+Vattani, Chierichetti, and Lowenstein ([*Optimal Probabilistic Cache Stampede Prevention*, PVLDB 2015](https://www.vldb.org/pvldb/vol8/p886-vattani.pdf)) eliminate synchronous expiry cliffs without locks or background workers. On every cache hit, recompute early if:
+
+```text
+now - delta * beta * ln(rand()) >= expiry
+```
+
+- `delta`: measured recomputation latency (same unit as `now`/`expiry`).
+- `rand()`: uniform sample in `(0, 1]`.
+- `beta`: tunable aggressiveness; **`beta = 1.0`** is the paper's recommended default (`beta > 1` refreshes earlier to favor freshness; `beta < 1` refreshes later to favor lower origin load).
+
+As `now` approaches `expiry`, one request probabilistically refreshes the key **before** it expires while concurrent callers keep reading the warm value.
+
+### 5. Negative caching and Bloom filters
+
+- **Short-TTL negative caching:** Store an explicit sentinel (`__MISSING__`) with a short TTL (`15–60 s`) for known-absent lookups. Bound total memory (or separate namespace) so an attacker enumerating random IDs cannot evict hot positive keys.
+- **Bloom filters:** Probabilistic bit arrays returning *definitely absent* (zero false negatives) or *possibly present* (tunable false-positive rate `p`). Standard sizing formulas (Bloom 1970):
+  - `m = -n * ln(p) / (ln 2)^2` bits (for `n = 100,000` SKUs and `p = 0.01`, `m ≈ 958,506` bits ≈ **117 KiB**).
+  - `k = (m / n) * ln 2` hash functions (`≈ 7` hashes at `p = 0.01`).
+  - Use [`valkey-bloom`](https://github.com/valkey-io/valkey-bloom) (`BF.RESERVE`, `BF.ADD`, `BF.EXISTS`) or [Redis Bloom filters](https://redis.io/docs/latest/develop/data-types/probabilistic/bloom-filter/)—and remember standard Bloom filters do not support deletion (rebuild periodically or use a counting/cuckoo filter when deletes matter).
+
+### 6. Local L1 near-cache and hot-key detection
+
+Detect skewed keys with a lightweight **Count-Min Sketch** inside the application data-access layer. Promote only flagged keys into a bounded in-process L1 cache (`1–5 s` TTL) so viral spikes never reach the single L2 shard that owns the key. For write-heavy counters, shard keys (`counter:sku42:0..N`) and aggregate on read.
+
+### 7. Circuit breakers and cache bypass
+
+Wrap every L2 call in an aggressive timeout (for example `5–20 ms`, `ASSUMPTION:`) and a circuit breaker. When L2 fails or trips open, degrade to controlled origin fallback with concurrency limits / load shedding—never let hung cache sockets exhaust app worker threads.
+
+## Interactive cache failure simulator
+
+Use this offline deterministic simulator to test how **Thundering Herd**, **TTL Avalanche (1,000 keys)**, **Cache Penetration**, **Hot Key Spike**, and **Concurrent Read-Miss / Write Race** respond to request coalescing, TTL jitter, Bloom filters, L1 near-caches, and write ordering. No network calls are made; toggle one mitigation at a time to see which defenses address which failure mode.
+
+<CacheFailureLab client:visible />
+
+## Production case studies
+
+| System | Verified scale & approach | Key accepted trade-off | Primary source |
+| :--- | :--- | :--- | :--- |
+| **Netflix EVCache** | ~200 Memcached clusters, ~22,000 instances, ~400M ops/s, ~14.3 PB (~2 trillion items), ~30M cross-region replication events/s; async replication and write-back for selected analytics | Eventual consistency across regions (avoids ≥100 ms cross-region write RTT, `ASSUMPTION:`) and bounded loss on node failure for analytics | [InfoQ architecture deep dive](https://www.infoq.com/articles/netflix-global-cache/) |
+| **Salesforce Marketing Cloud** | Migrated Memcached to Redis Cluster at **1.5M RPS** with ~1 ms P50 and ~20 ms P99 using a **Dynamic Cache Router** (percentage shift), double-writes during warm-up, and **Count-Min Sketch** hot-key detection feeding a near-cache | Temporary dual-write overhead and client-layer routing complexity during cutover | [Salesforce Engineering](https://engineering.salesforce.com/migration-at-scale-moving-marketing-cloud-caching-from-memcached-to-redis-at-1-5m-rps-without-downtime/) |
+| **Facebook Memcache** | Look-aside memcached tier with **leases** (suppresses stale sets and thundering herds) and a **gutter pool** (~1% fallback capacity) with short TTLs | Extra fallback capacity reserved idle; short staleness during gutter failover | [Nishtala et al., NSDI '13](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf) |
+
+## Decision matrix and rollout
+
+### Workload-to-policy matrix
+
+| Use case | Read pattern | Write policy | Invalidation | Topology | Max staleness (`ASSUMPTION:`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Product catalog** | Cache-aside + singleflight | Write-around + `DEL` | Event/CDC + jittered TTL (300 s) + XFetch | CDN + L2 Valkey (L1 on drops) | 1–5 s on price/stock; 5 min on copy |
+| **Session store** | Cache-aside | Write-through | Sliding/fixed TTL | Replicated L2 Valkey (`noeviction` or dedicated) | 0 s after logout (hard `DEL`) |
+| **View / click counters** | Direct read | Write-behind (batched flush) | None (append/periodic reset) | Sharded L2 | Eventual; bounded loss OK |
+| **Auth / permissions / inventory commit** | Bypass cache (or versioned check only) | Origin SQL transaction | N/A | Primary SQL only | **0 s** (never rely on stale cache) |
+| **Public API responses** | Read-through | Origin | `s-maxage` + `stale-while-revalidate` | CDN edge | Controlled by HTTP headers |
+
+### Scale thresholds (`ASSUMPTION:` starting points)
+
+| Peak app ops/sec | Recommended starting topology |
+| :--- | :--- |
+| `< 10,000 / s` (`< 600K / min`) | Single primary + replica Valkey/Redis (or in-process cache if single pod); cache-aside + TTL jitter |
+| `10,000 – 100,000 / s` | Managed replicated cluster with connection pooling, singleflight, per-keyspace metrics |
+| `100,000 – 1,000,000 / s` | Sharded Valkey/Redis Cluster or Memcached fleet + L1 near-cache for detected hot keys |
+| `> 1,000,000 / s` | Multi-tier L1 + sharded L2 + gutter/fallback pool + automated hot-key detection (Count-Min Sketch) |
+
+### Phased rollout and rollback
+
+1. **Shadow / bypass flag first:** Ship cache calls behind a per-keyspace feature flag (`off`, `shadow-read`, `active`). In `shadow-read`, read origin as authoritative, compare decoded cache payload, and log mismatch rate without serving cached bytes.
+2. **Progressive ramp:** Flip `active` from 1% → 10% → 50% → 100% while watching origin CPU, keyspace hit ratio, and decode errors. Pre-warm only top hot keys with **staggered jittered TTLs** to avoid triggering an avalanche 300 s later.
+3. **Go / no-go gates:** Zero cross-tenant key mismatches, p99 latency strictly lower than origin-only baseline, `evicted_keys == 0`, and verified fail-open behavior by blocking cache traffic in staging.
+4. **Rollback procedure:** Flip the per-keyspace bypass flag to `off` (instant revert to origin) **only after confirming origin concurrency limits / load shedding can absorb miss load**. Because cache-aside holds derived copies only, rollback is fully data-reversible; never drop primary DB indexes assuming the cache stays up.
+
+## Day-2 observability
+
+**Do not alert on aggregate cache hit ratio alone.** A noisy low-value keyspace at 99.9% hit ratio masks a checkout-critical keyspace falling to 40%. Emit metrics **tagged by keyspace prefix** (`catalog:sku`, `session`, `neg:missing`).
+
+| Signal / `INFO` field | Healthy target (`ASSUMPTION:` starting points) | Alert condition | Runbook action |
+| :--- | :--- | :--- | :--- |
+| **Per-keyspace hit ratio** | Stable baseline per prefix (e.g., ≥90% catalog) | Drop `> 10` percentage points over 5 min | Check deploy key-version bump, mass `DEL`, TTL change, or penetration spike |
+| **`keyspace_hits` / `keyspace_misses`** | Monotonic counter ratios per shard ([`INFO`](https://valkey.io/commands/info/)) | Miss rate spikes `> 3×` baseline | Identify prefix via sampled key audit (`MEMORY USAGE` / hot-key monitor); inspect origin pool |
+| **Memory headroom** (`used_memory - mem_not_counted_for_evict` vs `maxmemory`) | `< 75–80%` of `maxmemory`; `maxmemory <= 70–80%` of host RAM | `> 85%` sustained 10 min | Audit key TTLs and large values; scale shard or trim oversized payloads |
+| **`evicted_keys` & `total_eviction_exceeded_time`** | `0` for `session`/critical shards; low flat rate for pure LRU | Any sustained spike in evictions or `exceeded_time > 0` | Separate volatile cache from persistent keys; add RAM or lower TTLs |
+| **`expired_time_cap_reached_count`** | `0` or rare | Rising continuously | Lazy/active expire loop falling behind; reduce synchronized TTL spikes with jitter |
+| **`mem_fragmentation_ratio` vs `allocator_frag_ratio`** | `~1.0–1.5` at steady peak | `allocator_frag_ratio > 1.5` (not post-drop RSS) | Confirm peak history first; evaluate `activedefrag` or rolling shard swap |
+| **Cache command p99 & origin p99** | Cache `< 2–5 ms` in-region; origin flat | Cache p99 `> 20 ms` or single shard CPU `> 75%` | Check `SLOWLOG`, hot-key skew, replication fork pauses, or network saturation |
+
+**Quick check:** For any keyspace, document (a) owner team, (b) maximum tolerable staleness, (c) eviction behavior when full, (d) bypass flag name, and (e) origin survivability if that shard disappears.
+
+## Glossary
+
+- **Cache-aside (look-aside):** Pattern where application code checks cache first, queries origin on miss, and populates the cache.
+- **Cache stampede (thundering herd):** Concurrent requests all missing an expired hot key and hitting the origin simultaneously.
+- **Cache avalanche:** Large batch of keys expiring together (or cache cluster outage), shifting massive traffic to the origin at once.
+- **Cache penetration:** Repeated queries for nonexistent keys that bypass positive caches and hit the origin every time.
+- **Hot key:** Single key receiving disproportionate traffic, saturating the single shard that owns it.
+- **Singleflight (request coalescing):** In-process deduplication so concurrent misses for one key share a single origin fetch.
+- **Lease token:** Cache-issued token validating that a repopulating `SET` was not superseded by an intervening `DEL` (NSDI '13).
+- **XFetch:** Probabilistic early refresh algorithm that triggers background/early recomputation before TTL expiry using `delta`, `beta`, and `ln(rand())`.
+- **Bloom filter:** Space-efficient probabilistic bit array with zero false negatives and tunable false-positive rate `p`.
+- **Morris counter:** Probabilistic logarithmic counter used by Valkey/Redis LFU to track approximate access frequency in 8 bits.
+- **Gutter pool:** Small reserved fallback cache cluster absorbing misses during a primary cache server outage with short TTLs.
+- **Near-cache (L1):** Bounded in-process memory cache placed in front of a distributed L2 cache to absorb hot keys locally.
+
+## References
+
+*All links verified on **2026-12-22**.*
+
+### Valkey & Redis official documentation
+
+- Valkey. [Key eviction (`maxmemory`, `allkeys-lru`, `volatile-lfu`, sampling, Morris counters)](https://valkey.io/topics/lru-cache/).
+- Valkey. [Memory optimization (listpack/hash packing, RSS retention, fragmentation)](https://valkey.io/topics/memory-optimization/).
+- Valkey. [Replication (`min-replicas-to-write`, async semantics, expire propagation)](https://valkey.io/topics/replication/) and [`WAIT` command](https://valkey.io/commands/wait/).
+- Valkey. [`INFO` command metrics](https://valkey.io/commands/info/), [Client-side caching](https://valkey.io/topics/client-side-caching/), [Cluster tutorial](https://valkey.io/topics/cluster-tutorial/), and [Persistence](https://valkey.io/topics/persistence/).
+- Valkey. [`valkey-bloom` module repository](https://github.com/valkey-io/valkey-bloom).
+- Redis. [Key eviction (`allkeys-lru`, `allkeys-lrm`, `BLESS SET`, `INFO` metrics)](https://redis.io/docs/latest/develop/reference/eviction/).
+- Redis. [Diving Into Redis 6.0 (single-threaded command execution with I/O threads)](https://redis.io/blog/diving-into-redis-6/).
+- Redis. [Memory optimization](https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/memory-optimization/), [Probabilistic Bloom filters](https://redis.io/docs/latest/develop/data-types/probabilistic/bloom-filter/), [Client-side caching](https://redis.io/docs/latest/develop/reference/client-side-caching/), [Replication](https://redis.io/docs/latest/operate/oss_and_stack/management/replication/), and [Sentinel clients](https://redis.io/docs/latest/develop/reference/sentinel-clients/).
+
+### Research papers & standards
+
+- Nishtala, R. *et al.* (2013). [Scaling Memcache at Facebook](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf). USENIX NSDI '13. (Leases, gutter pool, regional replication.)
+- Vattani, A., Chierichetti, F., & Lowenstein, K. (2015). [Optimal Probabilistic Cache Stampede Prevention](https://www.vldb.org/pvldb/vol8/p886-vattani.pdf). *PVLDB* 8(8). (XFetch formula and `beta = 1.0`.)
+- Karger, D. *et al.* (1997). [Consistent Hashing and Random Trees](https://www.cs.princeton.edu/courses/archive/fall09/cos518/papers/chash.pdf). STOC '97.
+- Megiddo, N., & Modha, D. (2003). [ARC: A Self-Tuning, Low Overhead Replacement Cache](https://www.usenix.org/conference/fast-03/arc-self-tuning-low-overhead-replacement-cache). USENIX FAST '03.
+- Einziger, G., Friedman, R., & Manes, B. (2015/2017). [TinyLFU: A Highly Efficient Cache Admission Policy](https://arxiv.org/abs/1512.00727).
+- Bloom, B. H. (1970). Space/Time Trade-offs in Hash Coding with Allowable Errors. *Communications of the ACM* 13(7), 422–426. (Classic Bloom filter sizing equations.)
+- Fielding, R., Nottingham, M., & Reschke, J. (2022). [RFC 9111 — HTTP Caching](https://www.rfc-editor.org/rfc/rfc9111.html). IETF.
+- Nottingham, M. (2010). [RFC 5861 — HTTP Cache-Control Extensions for Stale Content](https://www.rfc-editor.org/rfc/rfc5861.html). IETF.
+
+### Engines, libraries & production case studies
+
+- Memcached Project. [Configuring Memcached (threads `-t 4`)](https://docs.memcached.org/serverguide/configuring/).
+- AWS. [ElastiCache for Valkey](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Valkey.html) and [DynamoDB Accelerator (DAX)](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html).
+- Suzuki, H. [The Internals of PostgreSQL — Buffer Manager](https://www.interdb.jp/pg/pgsql08/04.html) and PostgreSQL source [`freelist.c`](https://github.com/postgres/postgres/blob/master/src/backend/storage/buffer/freelist.c). (Clock-sweep and 256 KB ring buffers.)
+- Oracle. [MySQL 8.4 Reference Manual §17.5.1 (Buffer Pool)](https://dev.mysql.com/doc/refman/8.4/en/innodb-buffer-pool.html) and [InnoDB parameters](https://dev.mysql.com/doc/refman/8.4/en/innodb-parameters.html) (§17.8.3.3 Midpoint Insertion Strategy, `innodb_old_blocks_pct = 37`, `innodb_old_blocks_time = 1000 ms`).
+- Go standard extension [`golang.org/x/sync/singleflight`](https://pkg.go.dev/golang.org/x/sync/singleflight) and JVM [`ben-manes/caffeine`](https://github.com/ben-manes/caffeine).
+- InfoQ. [Building a Global Caching System at Netflix: a Deep Dive to Global Replication](https://www.infoq.com/articles/netflix-global-cache/).
+- Salesforce Engineering. [Migration at Scale: Moving Marketing Cloud Caching from Memcached to Redis at 1.5M RPS Without Downtime](https://engineering.salesforce.com/migration-at-scale-moving-marketing-cloud-caching-from-memcached-to-redis-at-1-5m-rps-without-downtime/).

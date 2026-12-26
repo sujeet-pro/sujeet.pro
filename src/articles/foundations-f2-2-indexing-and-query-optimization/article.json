@@ -1,0 +1,55 @@
+{
+  "slug": "foundations-f2-2-indexing-and-query-optimization",
+  "archetype": "standard",
+  "title": "Indexing and query optimization",
+  "subtitle": "B-trees, composite ordering, covering scans, planner cost models, and safe index operations.",
+  "summary": "A practical guide to database indexing and query optimization: B+tree and heap vs clustered layouts, composite leftmost-prefix and ESR ordering, covering INCLUDE indexes and the visibility map, specialized PostgreSQL index types, EXPLAIN (ANALYZE, BUFFERS), join algorithms, write amplification and bloat, concurrent builds, keyset pagination, Northloom query decisions, and an interactive Composite Index & Query Plan Explorer.",
+  "phase": "published",
+  "contentStatus": "developed",
+  "primarySeries": "foundations",
+  "tags": [
+    "foundations",
+    "databases",
+    "storage",
+    "performance-engineering"
+  ],
+  "concepts": [
+    "b-tree-indexes",
+    "composite-indexes",
+    "covering-indexes",
+    "index-only-scan",
+    "visibility-map",
+    "query-planner",
+    "explain-analyze-buffers",
+    "write-amplification",
+    "keyset-pagination",
+    "online-indexing"
+  ],
+  "version": 2,
+  "publishedAt": "2026-12-22",
+  "updatedAt": "2026-12-22",
+  "quickRead": {
+    "readingMinutes": 5,
+    "tldr": "Every index trades write work, storage, and vacuum/compaction pressure for bounded read work. Design composite B-trees from actual predicates (equality, then sort/range), cover hot projections with INCLUDE only when the visibility map stays clean, verify plans with EXPLAIN (ANALYZE, BUFFERS) instead of guessing, and roll out every index non-blockingly.",
+    "keyTakeaways": [
+      "Storage layout sets the update tax: PostgreSQL secondary indexes point to physical heap TIDs (requiring HOT eligibility to skip unchanged-index writes), while InnoDB secondary indexes store the primary key (avoiding unchanged-index writes at the cost of a second tree lookup).",
+      "Composite column order drives selectivity: put equality predicates first, keep range predicates after equality (because a range stops standard downstream matching), and account for PostgreSQL 18+ B-tree skip scan only as an optimization—not a substitute for right-ordered indexes.",
+      "Covering indexes (INCLUDE) unlock Index-Only Scans only when the access method supports them, all referenced columns live in the index, and the heap page's visibility map all-visible bit is set; note that PostgreSQL disables B-tree deduplication on INCLUDE indexes and GIN never supports Index-Only Scans.",
+      "The planner chooses sequential scan on cost, not stubbornness: low selectivity, tiny tables, high physical correlation, stale statistics (default_statistics_target = 100), or spinning-disk random_page_cost = 4.0 defaults can all flip the optimal plan.",
+      "Ship and maintain indexes safely: use CREATE INDEX CONCURRENTLY (clean up _ccnew INVALID remnants), paginate deep feeds with keyset cursors instead of OFFSET, and prune zero-scan indexes using pg_stat_user_indexes plus last_idx_scan."
+    ]
+  },
+  "thumbnailAlt": "Diagram comparing composite B-tree column roles, covering index-only scan checks through the visibility map, planner scan selection, and keyset versus OFFSET row reads.",
+  "features": {
+    "audio": false,
+    "pdf": true
+  },
+  "pages": [
+    {
+      "title": "Indexing and query optimization",
+      "entry": "pages/index.mdx",
+      "summary": "B+tree internals, PostgreSQL heap vs InnoDB clustered layouts, composite ESR ordering, INCLUDE covering indexes, GIN/GiST/SP-GiST/BRIN/Hash trade-offs, EXPLAIN (ANALYZE, BUFFERS), join strategies, write amplification, concurrent builds, keyset pagination, Northloom query decisions, and an interactive Composite Index & Query Plan Explorer."
+    }
+  ],
+  "relations": []
+}

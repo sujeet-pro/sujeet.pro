@@ -1,0 +1,27 @@
+{
+  "slug": "catalog-intelligence-1-4-prove-generated-content-is-good-an-eval-harness",
+  "archetype": "business-story",
+  "title": "Prove generated content is good: an eval harness",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Prove generated content is good: an eval harness. It frames Golden sets, rubrics, LLM-as-judge, regression on every prompt change as a decision for Northloom and proposes a lab about Change a prompt, watch eval scores drift.",
+  "phase": "idea",
+  "primarySeries": "catalog-intelligence",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Prove generated content is good: an eval harness",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Prove generated content is good: an eval harness. It frames Golden sets, rubrics, LLM-as-judge, regression on every prompt change as a decision for Northloom and proposes a lab about Change a prompt, watch eval scores drift."
+    }
+  ]
+}

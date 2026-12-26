@@ -1,0 +1,27 @@
+{
+  "slug": "foundations-f8-3-llms-in-production-pipelines-batch-inference-structured-output-cost",
+  "archetype": "standard",
+  "title": "LLMs in production pipelines: batch inference, structured output, cost",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for LLMs in production pipelines: batch inference, structured output, cost. It frames LLMs in production pipelines: batch inference, structured output, cost as a decision for Northloom and proposes a lab about Cost and throughput calculator by model tier.",
+  "phase": "idea",
+  "primarySeries": "foundations",
+  "tags": [
+    "foundations",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "LLMs in production pipelines: batch inference, structured output, cost",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for LLMs in production pipelines: batch inference, structured output, cost. It frames LLMs in production pipelines: batch inference, structured output, cost as a decision for Northloom and proposes a lab about Cost and throughput calculator by model tier."
+    }
+  ]
+}

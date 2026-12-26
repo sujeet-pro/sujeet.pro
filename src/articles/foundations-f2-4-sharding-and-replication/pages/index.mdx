@@ -1,0 +1,385 @@
+import ShardingLab from '../components/ShardingLab.tsx';
+
+## Decision brief
+
+Scaling a data store past one machine rests on two independent choices: **sharding** (horizontal partitioning) splits data across nodes to scale write throughput and storage capacity, while **replication** copies each dataset across nodes to scale read throughput and survive failures.
+
+| Axis | Options | What it governs |
+| :--- | :--- | :--- |
+| **Sharding strategy** | Hash, range, directory, consistent hash, jump hash | Data distribution, range-scan efficiency, resharding cost |
+| **Replication topology** | Single-leader, multi-leader, leaderless quorum | Write serialization, regional latency, conflict handling, failover |
+| **Replication timing** | Synchronous, semi-synchronous, asynchronous | Durability window, write latency, replica availability |
+
+Every pairing across those axes appears in production:
+
+- **CockroachDB:** range partitioning (default `range_max_bytes` = `512 MiB` since v20.1) + Multi-Raft consensus per range ([CockroachDB distribution layer](https://www.cockroachlabs.com/docs/stable/architecture/distribution-layer#range-splits)).
+- **Apache Cassandra / ScyllaDB:** consistent hashing + leaderless replication — vnodes in Cassandra (`num_tokens` default lowered from `256` to `16` in 4.0, [Cassandra 4.0 config](https://cassandra.apache.org/doc/4.0/cassandra/configuration/cass_yaml_file.html)) or [tablets in ScyllaDB (2024)](https://www.scylladb.com/2024/12/03/enterprise-tablets/).
+- **Amazon DynamoDB (2012) vs Amazon Dynamo (2007):** **Dynamo** ([SOSP 2007](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf)) introduced leaderless consistent hashing with sloppy quorums and inspired Cassandra and Riak. Managed **DynamoDB** ([partition docs](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.Partitions.html)) uses hash partitioning with leader-based replication per partition — do not conflate the two papers and architectures.
+- **Vitess:** directory-based shard routing (Vindexes) + single-leader MySQL per shard; Slack runs Vitess at `2.3M` QPS ([Slack engineering write-up](https://slack.engineering/scaling-datastores-at-slack-with-vitess/)).
+
+**Decision for Northloom (primary outcome lever: `Velocity`):** keep transactional data (catalog, users, orders, inventory) on **one PostgreSQL primary with streaming read replicas** until sustained write saturation or dataset bloat forces partitioning. Mitigate flash-drop hot SKUs with caching and atomic updates rather than sharding, and offload raw clickstream events (`~43.2 GB/day`) out of the OLTP primary. PostgreSQL 19 and MySQL 8.4 documentation references below are current as of **2026-12-22**.
+
+## Northloom capacity math and right-sized baseline
+
+Northloom is a fictional direct-to-consumer storefront used to anchor trade-offs with concrete units. All rates are stated **per minute** with derived per-second equivalents:
+
+| Input / workload | Per-minute rate | Derived rate / size | Basis |
+| :--- | :--- | :--- | :--- |
+| Monthly active users | `50M` MAU | Context only | Design-frame input |
+| Average page views | `20,000` / min | `20,000 / 60 = 333.3` / s (`1.2M` / hr) | Design-frame input |
+| Peak page views | `100,000` / min | `100,000 / 60 = 1,666.7` / s (`6.0M` / hr) | `ASSUMPTION:` `5×` average |
+| Catalog footprint | `20,000` SKUs, `100,000` variants | Fits comfortably in RAM on one node | `ASSUMPTION:` |
+| Uncached DB reads (`4` / view) | `80,000` avg · `400,000` peak | `1,333.3` / s avg · `6,666.7` / s peak | `ASSUMPTION:` post-CDN/cache miss factor |
+| Cart/session writes (`5%` of views) | `1,000` avg · `5,000` peak | `16.7` / s avg · `83.3` / s peak | `ASSUMPTION:` |
+| Checkout starts (`1.5%` of views, `5` row writes) | `1,500` writes avg · `7,500` peak | `25.0` / s avg · `125.0` / s peak | `ASSUMPTION:` |
+| **Total OLTP writes** | **`2,500` avg · `12,500` peak** | **`41.7` / s avg · `208.3` / s peak** | Sum of cart + checkout writes |
+| Completed orders (`50%` of checkout starts) | `150` / min avg | `216,000` / day · `78.84M` / yr → `432 MB/day` (`~157.7 GB/yr` at `2 KB`/order) | `ASSUMPTION:` |
+| Hot-SKU flash drop (`40%` of peak checkouts) | `600` checkouts / min | `10.0` checkouts / s on **1** SKU key | `ASSUMPTION:` |
+| Clickstream events (`3` / view, `500 B` each) | `60,000` avg · `300,000` peak | `30 MB/min` avg (`43.2 GB/day`, `~1.30 TB / 30 days`) · `150 MB/min` peak | `ASSUMPTION:` |
+
+**What the math forces:**
+
+1. **`208.3` peak OLTP writes/s and `~158 GB/yr` of orders do not justify sharding PostgreSQL.** One right-sized primary with read replicas absorbs `6,667` reads/s and `208` writes/s while keeping local ACID transactions, joins, and simple operations.
+2. **Sharding does not fix the flash drop.** `600` checkouts/min on a single SKU still land on whichever single shard owns that key. Solve hot keys with caching, request coalescing, queue-based admission control, or key splitting.
+3. **Clickstream events hit storage limits first.** At `43.2 GB/day` (`~1.30 TB` per 30 days), keeping raw telemetry inside the OLTP database triggers bloat, vacuum pressure, and premature sharding. Move events into partitioned append-only or columnar storage before touching transactional tables.
+
+## Replication topologies
+
+Replication copies data across nodes for fault tolerance and read scaling. The topology determines which nodes accept writes, how conflicts resolve, and what happens when a node crashes.
+
+### Single-leader replication
+
+One node (leader/primary) accepts all writes and appends them to a replication stream (WAL or binary log). Followers (standbys/replicas) pull or receive those records and apply them locally.
+
+- **Strengths:** no write conflicts (single serialization point), straightforward reasoning, strong reads when routed to the leader.
+- **Limits:** write throughput caps at one primary; leader loss forces failover downtime; cross-region writes pay WAN round-trip latency to reach the leader.
+
+**PostgreSQL physical vs logical replication:**
+
+| Mechanism | Unit replicated | Key capabilities and limits |
+| :--- | :--- | :--- |
+| **Physical streaming / log shipping** | Exact byte-for-byte disk blocks via `16 MB` WAL segments ([PG 19 warm standby](https://www.postgresql.org/docs/current/warm-standby.html)) | Low overhead, exact replica for HA/failover and read scaling; same major version and platform required. |
+| **Logical replication** | Row-level changes via publication/subscription keyed by replication identity, usually PK ([PG 19 logical replication](https://www.postgresql.org/docs/current/logical-replication.html)) | Replicates table subsets, crosses major versions and OS platforms, feeds CDC/analytics; initial table snapshot streams changes afterward. PG 17 added logical failover slot sync (`sync_replication_slots` and `failover` slot flag, [PG 17 release notes](https://www.postgresql.org/about/news/postgresql-17-released-2936/)). |
+
+Set `wal_level` appropriately: `replica` (default) supports WAL archiving and physical standbys, `logical` adds decoding metadata for logical replication, and `minimal` disables archiving/replication ([PG 19 WAL config](https://www.postgresql.org/docs/current/runtime-config-wal.html)).
+
+### Replication timing: sync, semi-sync, and async
+
+| Mode | Commit waits for | Data loss on leader crash | Latency & availability impact |
+| :--- | :--- | :--- | :--- |
+| **Synchronous** | All configured sync standbys | Zero (assuming standby survives) | Write latency = local + slowest standby RTT; any stalled sync standby blocks writes. |
+| **Semi-synchronous** | At least `k` standby(s) (typically `1`) | Zero if acked standby survives | Balanced durability vs RTT; degrades to async or blocks depending on engine config. |
+| **Asynchronous** | Local commit only | All unshipped writes since last sync | Lowest write latency; replicas lag under load, serving stale reads. |
+
+**PostgreSQL `synchronous_commit` ladder** ([PG async commit docs](https://www.postgresql.org/docs/current/wal-async-commit.html)):
+
+- `off`: returns before local WAL flush (loss window up to `3 × wal_writer_delay`, no corruption; never use on financial ledgers).
+- `local`: flushed to primary disk only; no standby wait.
+- `remote_write`: standby received WAL into OS page cache (survives standby process crash, not simultaneous OS/power loss).
+- `on` (default): when `synchronous_standby_names` is non-empty, waits for standby WAL flush to durable disk.
+- `remote_apply`: waits until standby **replays** WAL and makes changes visible to queries — eliminates read-your-writes lag on that standby at the highest commit latency.
+
+**MySQL 8.4 semi-sync and Group Replication:**
+
+- **Semi-synchronous plugin** ([MySQL 8.4 docs](https://dev.mysql.com/doc/refman/8.4/en/replication-semisync.html)): MySQL defaults to async binary-log replication. With semi-sync enabled, the source waits for replica receipt after syncing its binary log and before committing to the storage engine (`AFTER_SYNC` default). Replicas ack only after flushing to their relay log on disk. **Two operational caveats:** if no replica acks before the timeout expires, the source automatically reverts to async; and after a source crash and failover, the old source must be discarded (not rejoined) because it may hold unacknowledged transactions.
+- **Group Replication** ([MySQL 8.4 docs](https://dev.mysql.com/doc/refman/8.4/en/group-replication.html)): Paxos-based group communication certifying transactions across a cluster so crashed nodes rejoin and catch up automatically. Single-primary mode avoids cross-node write conflicts; multi-primary mode requires careful conflict handling.
+
+### Multi-leader replication
+
+Multiple leaders accept writes independently (usually one per region or offline client device) and replicate asynchronously to one another.
+
+- **Use when:** multi-region deployments demand local write latency, or offline clients must edit locally and sync later (CouchDB, collaborative editors).
+- **Conflict resolution options:**
+  - **Last-write-wins (LWW):** picks the highest wall-clock timestamp. Simple, yet silently drops concurrent writes under clock skew.
+  - **Merge / CRDTs:** data types with commutative, associative, idempotent merges (counters, OR-sets) avoid arbitrary loss at the cost of constrained semantics.
+  - **Custom application resolution:** preserves both versions (siblings) and delegates merge to domain code on read or write.
+- **Hidden costs:** auto-increment keys collide unless partitioned by leader ID, secondary uniqueness checks break across leaders, and triggering rules can fire out of order.
+
+### Leaderless replication and quorum math
+
+Any node can coordinate reads and writes across `N` replicas. Clients write to `W` replicas and read from `R` replicas.
+
+- **Overlap condition:** if `R + W > N`, every read quorum intersects every write quorum on at least one healthy node, so the read sees at least one copy holding the latest acknowledged write (Kleppmann, *DDIA* ch. 5).
+- **Common configurations:**
+
+| Config | Tolerates down (writes) | Tolerates down (reads) | Profile |
+| :--- | :--- | :--- | :--- |
+| `N=3, W=2, R=2` | `1` | `1` | Balanced default (`R + W = 4 > 3`) |
+| `N=3, W=3, R=1` | `0` | `2` | Fast reads; one dead node stalls all writes |
+| `N=3, W=1, R=3` | `2` | `0` | Fast writes; one dead node stalls all reads |
+| `N=5, W=3, R=3` | `2` | `2` | Multi-AZ/regional tolerance (`R + W = 6 > 5`) |
+| `N=3, W=1, R=1` | `2` | `2` | No overlap (`2 ≤ 3`); high stale-read risk |
+
+**Why `R + W > N` still does not guarantee linearizability:**
+
+- **Sloppy quorums and hinted handoff:** during partitions, writes may temporarily land on fallback nodes outside the home `N`, breaking intersection with later reads until replay completes.
+- **Concurrent writes and LWW:** two racing writes with skewed timestamps can silently discard one update even with overlapping quorums.
+- **Failed or recovering nodes:** if a replica holding the newest value dies before read repair runs, remaining replicas may fall below the latest version.
+- **No atomic read-modify-write:** overlapping quorums do not prevent lost updates or non-monotonic reads across independent clients.
+
+Background convergence relies on **read repair** (client writes newer value back to stale responders during a read) and **anti-entropy** (Merkle-tree diffing between replicas).
+
+### Replication model decision matrix
+
+| Factor | Single-leader | Multi-leader | Leaderless |
+| :--- | :--- | :--- | :--- |
+| Write consistency | Strong (serialized at leader) | Eventual; conflicts possible | Tunable; conflicts possible |
+| Write availability | Blocked during leader failover | High (local leader accepts writes) | High (any `W` of `N` replicas) |
+| Write throughput | Bounded by one primary | Scales per leader | Scales across partitions, bounded by `W` |
+| Read consistency | Leader = strong; follower = lag-bounded | Eventual | Tunable via `R` and repair |
+| Operational complexity | Low | High (conflict & schema edge cases) | Medium (repair, tombstones, hints) |
+| Leader failover needed | Yes | No (per-region) | No |
+
+## Replication lag and consistency anomalies
+
+Whenever reads hit asynchronous followers, lag creates four distinct anomalies. Naming the exact guarantee avoids overbuilding global consistency where a narrower invariant works.
+
+**Sources of lag:** network transfer delay, follower WAL/binlog apply time (amplified by heavy indexes or DDL locks), follower CPU/I/O saturation (such as SSTable compaction storms), and cross-region WAN latency (`50–300 ms` typical, `ASSUMPTION:` region-pair dependent).
+
+| Anomaly / guarantee | Failure seen by users | Practical fix |
+| :--- | :--- | :--- |
+| **Read-your-writes** | User updates profile, refreshes, sees old value from a lagging replica | Route author's own reads to primary for a short window, track commit LSN/timestamp and wait on replica (PostgreSQL 19 supports `WAIT FOR LSN '0/306EE20'`, [PG 19 warm standby](https://www.postgresql.org/docs/current/warm-standby.html)), or read from primary on critical paths. |
+| **Monotonic reads** | First refresh hits replica A (fresh); second hits replica B (behind), so data appears to jump backward | Pin each session/user ID to one replica (sticky routing) or enforce client-tracked minimum LSN. |
+| **Consistent prefix reads** | Observer reads an answer before the question because two partitions replicated at different speeds | Co-locate causally linked rows on the same partition, or track causal version vectors / Lamport timestamps. |
+| **Bounded staleness** | Analytics or catalog cache lags minutes behind during bursts | Monitor lag per replica; remove replicas whose lag exceeds threshold `T` from the read pool. |
+
+## Sharding and partitioning strategies
+
+Sharding splits a logical dataset across independent storage nodes. Pick the strategy from the query shape and rebalancing cost.
+
+### Hash partitioning
+
+Compute `shard_id = hash(key) % num_shards` with a uniform non-cryptographic or cryptographic hash.
+
+- **Pros:** uniform spread regardless of sequential input keys; O(1) stateless routing.
+- **Cons:** destroys key ordering (range scans require scatter-gather across all shards); changing `N` remaps nearly every key — typically `(N-1)/N` to `N/(N+1)` of the entire dataset.
+- **Production example:** [Amazon DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.Partitions.html) hashes the partition key to locate the storage partition. Skewed access to one key still throttles that partition even when the rest of the table sits idle.
+
+### Range partitioning
+
+Assign contiguous key ranges (for example `[A–M]`, `[N–Z]`, or time buckets) to shards.
+
+- **Pros:** single-shard range scans; natural locality for time-series and archival (drop old partitions).
+- **Cons:** monotonic keys (timestamps, auto-increment IDs) hammer the newest shard; requires split/merge coordination and boundary metadata.
+- **Production examples:**
+  - **CockroachDB:** automatic splits at `range_max_bytes` = **`512 MiB`** (default since v20.1, [distribution layer docs](https://www.cockroachlabs.com/docs/stable/architecture/distribution-layer#range-splits)).
+  - **TiDB / TiKV:** Raft-backed Regions with `region-split-size` historically `96 MiB`, raised to **`256 MiB`** from v8.4.0 ([TiDB region tuning](https://docs.pingcap.com/tidb/stable/tune-region-performance)).
+  - **Google Spanner:** range-partitioned directories split automatically into Paxos-replicated tablets ([Spanner OSDI 2012](https://research.google/pubs/pub39966/)).
+
+### Directory-based sharding
+
+A lookup service or routing metadata table maps keys (or ranges/tenants) to physical shards.
+
+- **Pros:** arbitrary placement (isolate noisy tenants, satisfy EU/US data residency), move individual tenants without full resharding.
+- **Cons:** extra lookup hop (mitigated with aggressive caching) and topology service availability dependency (usually backed by etcd/ZooKeeper).
+- **Production examples:**
+  - **Vitess:** Vindexes map keyspace IDs to shards ([Vitess Vindexes docs](https://vitess.io/docs/concepts/vindexes/)). Slack handles `2.3M` peak QPS (`2M` reads, `300K` writes) at `2 ms` p50 and `11 ms` p99 ([Slack engineering](https://slack.engineering/scaling-datastores-at-slack-with-vitess/)).
+  - **Citus (PostgreSQL):** distributes tables by a chosen distribution column and caches shard placements in coordinator metadata ([Citus data modeling](https://docs.citusdata.com/en/stable/sharding/data_modeling.html)).
+  - **MongoDB 8.0:** embeds config servers to simplify cluster topology and accelerates chunk distribution ([MongoDB 8.0](https://www.mongodb.com/company/blog/mongodb-8-0-raising-the-bar)).
+  - **Pinterest self-routing IDs:** encodes shard location directly in 64-bit primary keys — `16` bits shard ID + `10` bits type ID + `36` bits local ID + `2` reserved bits (`64` bits total) — eliminating directory hops, under the strict rule that data never moves between shards ([Pinterest engineering](https://medium.com/pinterest-engineering/sharding-pinterest-how-we-scaled-our-mysql-fleet-3f341e96ca6f)).
+
+### Consistent hashing and virtual nodes
+
+Place both keys and shards on a circular hash ring; each key maps to the next clockwise token ([Karger et al., STOC 1997](https://dl.acm.org/doi/10.1145/258533.258660)). Adding or removing a node only remaps keys belonging to adjacent arcs — roughly **`1/N`** of all keys instead of nearly `100%` under modulo hashing.
+
+- **Virtual nodes (vnodes):** assign multiple token positions per physical node to smooth load variance, accelerate failover recovery (work spreads across many peers), and weight heterogeneous hardware.
+- **Operational ceiling of high vnode counts:** Apache Cassandra originally shipped `num_tokens: 256`, then **lowered the default to `16` in 4.0** ([Cassandra 4.0 config](https://cassandra.apache.org/doc/4.0/cassandra/configuration/cass_yaml_file.html), [CASSANDRA-13701](https://issues.apache.org/jira/browse/CASSANDRA-13701)) because too many tokens increased metadata overhead, repair complexity, and correlated outage blast radius.
+- **Beyond static vnodes:** as Kleppmann highlights (*DDIA* ch. 6), minimizing *how many* keys change owner still requires physically moving those keys and updating routing tables. ScyllaDB's [tablet architecture (2024)](https://www.scylladb.com/2024/12/03/enterprise-tablets/) replaces legacy vnodes with dynamically balanced tablets for faster scaling and lower streaming overhead.
+
+### Jump consistent hash
+
+[Lamping & Veach (2014)](https://arxiv.org/abs/1406.2294) computes a consistent hash bucket in `O(ln n)` time with **zero memory overhead** (no ring structure or token array):
+
+```text
+int32_t JumpConsistentHash(uint64_t key, int32_t num_buckets) {
+    int64_t b = -1, j = 0;
+    while (j < num_buckets) {
+        b = j;
+        key = key * 2862933555777941757ULL + 1;
+        j = (b + 1) * (double(1LL << 31) / double((key >> 33) + 1));
+    }
+    return b;
+}
+```
+
+- **Strengths:** near-perfect balance, moves only `1/(n+1)` keys when scaling from `n` to `n+1`, tiny CPU/memory footprint.
+- **Hard constraint:** only supports contiguous bucket IDs `0 .. n-1`. Removing an arbitrary middle shard (for example shard `2` out of `0..4`) remaps all higher indices — use it for stateless cache/proxy pools or append-only logical shards mapped via a small directory, not arbitrary node removal.
+
+### Sharding strategy decision matrix
+
+| Factor | Hash (`% N`) | Range | Consistent hash + vnodes | Jump hash | Directory |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Point lookup | Single shard | Single shard | Single shard | Single shard | Single shard (+ cache) |
+| Range scan | Scatter-gather | Single shard | Scatter-gather | Scatter-gather | Depends on mapping |
+| Key distribution | Uniform | Hot-spot risk | Smooth with vnodes | Near-perfect | Configurable |
+| Adding 1 node | Near-100% remap | Split hot range | `~1/N` remap | `1/(N+1)` remap | Move chosen ranges |
+| Remove arbitrary node | Near-100% remap | Merge neighbors | `~1/N` remap | Poor (shifts indices) | Reassign entry |
+| Routing state | None | Range map | Ring/token table | None | Replicated directory |
+
+## Interactive partition ring and replication quorum explorer
+
+Test two core mechanics offline: compare consistent hashing key movement and skew against naive `hash % N`, then adjust `N, W, R` and inject leader or replica outages to check overlap and availability.
+
+<ShardingLab client:visible />
+
+## Shard-key design, hot keys, and salting
+
+A uniform hash function does not guarantee uniform traffic. Shard keys succeed or fail based on **access patterns**, not schema aesthetics.
+
+- **Align with the dominant query:** sharding e-commerce `orders` by `order_id` spreads storage evenly, yet turns "list my orders" into a scatter-gather across every shard. Sharding by `user_id` (or `tenant_id` in B2B SaaS) keeps common reads and writes local to one shard.
+- **Avoid monotonic keys in range stores:** sequential IDs and raw timestamps direct `100%` of inserts onto the tail shard. Prefix with a short hash byte (salting) or reverse-timestamp only if losing pure range scans is acceptable.
+- **Hot / celebrity keys:** one viral post, flash-drop SKU, or massive multi-tenant org overwhelms a single shard even under cryptographic hashing.
+  - **Write salting (write sharding):** append a random suffix (`sku_id#0` through `sku_id#9`) so writes fan across `10` partitions; reads aggregate across all `10` suffixes. Trade read fan-out for write throughput.
+  - **Key-level granularity:** Discord moved away from server-level partitioning toward channel/bucket-level partitioning so huge servers did not concentrate all writes on one partition ([Discord engineering](https://discord.com/blog/how-discord-stores-trillions-of-messages)).
+  - **Caching & coalescing:** absorb read-heavy celebrity keys in Redis/CDN with single-flight coalescing before modifying storage topology.
+
+## Cross-shard queries, joins, and transactions
+
+Once data spans `S` shards, operations that were free on one node gain network round-trips and tail-latency multipliers.
+
+- **Scatter-gather tail amplification:** if each shard has independent latency where `p99 = 10 ms` (1% chance of exceeding `10 ms`), the chance that **at least one** shard exceeds `10 ms` on a parallel fan-out is `1 - 0.99^S`:
+  - `S = 20` shards → `1 - 0.8179 = 18.2%` of requests exceed `10 ms`.
+  - `S = 50` shards → `1 - 0.6050 = 39.5%` exceed `10 ms`.
+  - `S = 100` shards → `1 - 0.3660 = 63.4%` exceed `10 ms`.
+- **Co-located joins:** in Citus and Vitess, tables sharing the same shard key join locally inside each shard; small lookup tables replicate as reference tables on every shard. Non-co-located joins require cross-shard shuffling or application-side stitching.
+- **Secondary indexes:**
+  - **Local (document-partitioned) index:** each shard indexes only its own rows. Writes stay fast and single-shard; queries by non-shard-key must scatter-gather across all `S` shards.
+  - **Global (term-partitioned) index:** the index itself is sharded by the indexed attribute. Reads hit one index shard, but writes must asynchronously or transactionally update multiple shards (higher write amplification and eventual lag unless backed by distributed transactions).
+- **Cross-shard transactions:** synchronous two-phase commit (2PC) blocks participants holding locks if the coordinator crashes. Prefer keeping transactions inside one shard key, and bridge cross-shard side effects with the transactional outbox, idempotency keys, or compensating sagas — unless your engine provides built-in consensus-backed transactions (Spanner, CockroachDB, TiDB) and you budget the cross-node latency.
+
+## Resharding and rebalancing
+
+Growing shards eventually require splitting or moving data without taking downtime.
+
+| Approach | How it balances | Operational trade-off |
+| :--- | :--- | :--- |
+| **Fixed partition count** | Pre-allocate far more logical shards than physical nodes (e.g., `1,024` logical shards across `8` hosts); rebalance by moving whole shards | Zero key rehashing; initial count must cover long-term growth without over-fragmenting metadata. |
+| **Dynamic split/merge** | Split when size/load exceeds a threshold (CockroachDB `512 MiB`, TiDB `256 MiB`) | Self-healing, but sudden splits during peak load consume I/O — keep a pause switch for peak events. |
+| **Consistent-hash reassignment** | Add/remove ring tokens or tablets and stream affected ranges | Moves `~1/N` keys, but physical streaming bandwidth and compaction load still hurt neighbors. |
+
+**Six-phase zero-downtime CDC migration** (modeled on Stripe's DocDB Data Movement Platform, serving `5M` QPS across `2,000+` shards, [Stripe engineering](https://stripe.com/blog/how-stripes-document-databases-supported-99.999-uptime-with-zero-downtime-data-migrations)):
+
+1. **Setup:** register migration intent in coordination metadata, build destination indexes, start Change Data Capture (CDC) on source.
+2. **Bulk copy:** snapshot source at a consistent point in time and bulk-load in sort order (B-tree friendly).
+3. **Catch-up:** replay CDC stream onto destination until lag shrinks to seconds.
+4. **Cutover:** brief write pause (`< 2 s` in Stripe's design), drain final CDC batch, flip routing metadata, resume writes.
+5. **Verification:** compare source vs destination checksums/rows; auto-rollback on mismatch.
+6. **Cleanup:** tombstone source range and tear down the CDC stream.
+
+## Consensus protocols in practice
+
+Strongly consistent replicated databases rely on Raft or Paxos state machines to order writes without a single point of failure.
+
+- **Raft extensions required in production** ([Raft](https://raft.github.io/), [etcd Raft](https://github.com/etcd-io/raft)):
+  - **PreVote:** rejoining stale nodes check whether they *could* win before bumping their term, avoiding disruptive elections.
+  - **Leadership transfer:** orderly step-down during rolling restarts and maintenance.
+  - **Single-server membership changes:** add/remove one voter at a time so two disjoint majorities can never form.
+  - **Odd node counts:** `3` and `4` nodes both tolerate only `1` failure; `5` nodes tolerate `2`. Even clusters risk symmetric partitions where neither side reaches majority.
+- **Multi-Raft:** giving thousands of shards separate Raft timers wastes threads and heartbeats. CockroachDB coalesces heartbeats between peer nodes into shared batches, holding Raft goroutines to **`3` per node** regardless of range count ([CockroachDB: Scaling Raft](https://www.cockroachlabs.com/blog/scaling-raft/)). TiDB/TiKV uses a similar Multi-Raft Region design.
+- **Paxos + TrueTime (Google Spanner):** each tablet runs leader-leased Paxos. TrueTime exposes clock uncertainty `[earliest, latest]` with half-width `ε` typically **`1–7 ms`** (`< 10 ms` steady state, [Spanner OSDI 2012 §3](https://research.google/pubs/pub39966/)). Commit wait delays visibility by `~2ε` so external consistency holds without sub-millisecond clocks.
+
+## Failure modes, failover budgets, and recovery
+
+| Failure mode | Root cause | Guardrail / mitigation |
+| :--- | :--- | :--- |
+| **Split-brain** | Isolated old leader keeps accepting writes after a new leader is elected | Strict majority quorum (`> N/2`), fencing tokens checked by storage, lease expiry shorter than client timeouts, STONITH power-off in unmanaged HA. |
+| **Stale reads / data loss after failover** | Async follower promoted before receiving latest committed writes | Semi-sync or `synchronous_commit = on` on critical paths; discard crashed MySQL semi-sync source; read commit LSN after reconnect. |
+| **Failover retry storm** | Apps assume instant failover; aggressive retries pile onto promoting node | Budget real failover times: **AWS RDS Multi-AZ DB instance typically takes `60–120 s`** ([RDS instance failover](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html)); **Multi-AZ DB cluster typically `< 35 s`** ([RDS cluster failover](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts-failover.html)). Use bounded exponential backoff + jitter + circuit breakers. |
+| **Fan-out storm** | Missing shard key or broad range query hits all `S` shards concurrently | Require shard key on hot endpoints, cap concurrency, reject unbounded queries at proxy/router layer. |
+| **Hot shard / compaction storm** | Skewed traffic or background SSTable merges saturate one shard's replicas | Cache hot keys, rate-limit per tenant, salt writes, separate noisy tenants onto dedicated shards (Discord's GC/compaction pauses pushed Cassandra p99 reads from [`40 ms` to `125 ms`](https://discord.com/blog/how-discord-stores-trillions-of-messages)). |
+| **Flapping failure detector** | Fixed heartbeat timeout triggers false failovers on brief GC/network pauses | Tune grace windows; Cassandra uses the **Phi Accrual Failure Detector** ([Hayashibara et al., SRDS 2004](https://doi.org/10.1109/RELDIS.2004.1353004)) outputting continuous suspicion `φ`. |
+
+**Production reference points:**
+
+| System | Reported throughput | Latency | Scale & topology |
+| :--- | :--- | :--- | :--- |
+| **Slack (Vitess, 2020)** | `2.3M` QPS (`2M` R, `300K` W) | `2 ms` p50, `11 ms` p99 | [Tens of PB](https://slack.engineering/scaling-datastores-at-slack-with-vitess/) · directory + single-leader MySQL |
+| **Stripe DocDB (2024)** | `5M` QPS | n/a (`< 2 s` cutover pause) | `2,000+` shards, [`5,000+` collections](https://stripe.com/blog/how-stripes-document-databases-supported-99.999-uptime-with-zero-downtime-data-migrations) · directory + CDC migration |
+| **Uber Docstore (Aug 2024 → Aug 2025)** | `40M+` → `150M+` reads/s (CacheFront) | n/a | Tens of PB · partitioned + Raft + Redis cache ([2024](https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/), [2025](https://www.uber.com/blog/how-uber-serves-over-150-million-reads/)) |
+| **Discord (ScyllaDB, 2023)** | [`~3.2M` rec/s](https://discord.com/blog/how-discord-stores-trillions-of-messages) during migration | [`15 ms` p99 read, `5 ms` p99 write](https://discord.com/blog/how-discord-stores-trillions-of-messages) | Trillions of messages · [`177` Cassandra → `72` ScyllaDB nodes](https://discord.com/blog/how-discord-stores-trillions-of-messages) in `~9 days` |
+
+## Phased evolution, rollout, and rollback
+
+Right-size topology changes so you only pay operational overhead when an observed signal forces the next step:
+
+| Stage | Trigger | Minimum architecture | Deliberately deferred | Exit criteria to next stage |
+| :--- | :--- | :--- | :--- | :--- |
+| **L0 — Single primary + backup** | Launch / `< 10K` ops/s, `< 100 GB` (`ASSUMPTION:`) | One managed PostgreSQL primary, automated backups, tuned indexes | Read replicas, sharding, CDC | Read saturation, HA SLA requirement, or failover RTO violation |
+| **L1 — Primary + replicas + cache** *(Northloom target)* | HA needed, `10K–100K` ops/s or `100 GB–1 TB` (`ASSUMPTION:`) | Streaming read replicas, Redis cache, LSN-pinned read-your-writes, offload `43.2 GB/day` event stream | OLTP sharding, multi-leader | Sustained primary write CPU/IOPS `> 70%` after query tuning, or OLTP `> 1 TB` |
+| **L2 — Vertical/logical split + sharding** | Write bottleneck or tenant residency rule | Split hot domain DBs first; then shard largest write table via Vitess/Citus/directory | Multi-region active-active writes | Cross-region write RTT violates product SLA |
+| **L3 — Multi-region / consensus DB** | Multi-region write SLO or zero-RPO regional outage | Spanner / CockroachDB / regional Multi-Leader with explicit conflict policy | Custom consensus engine | Re-evaluate only on regulatory or latency shifts |
+
+**Safe sharding rollout & rollback discipline:**
+
+1. **Expand:** provision target shards, deploy routing layer with dual-write or CDC replication behind a feature flag.
+2. **Shadow-read & verify:** compare reads from old primary vs target shard asynchronously; track mismatch count and p99 delta.
+3. **Canary cutover:** shift reads first (`1% → 10% → 100%`), then writes with a brief pause to drain final CDC lag.
+4. **Rollback triggers:** any checksum divergence, sustained error-rate jump, p99 latency `> 2×` baseline (`ASSUMPTION:`), or lag failing to converge during catch-up. Revert routing pointer back to source while source remains writable/synced until verification closes.
+
+## Day-2 observability and runbooks
+
+| Metric | Warning (`ASSUMPTION:`) | Critical (`ASSUMPTION:`) | Notes |
+| :--- | :--- | :--- | :--- |
+| Replication lag (seconds) | `> 10 s` | `> 60 s` | Track p50/p99 **per replica** (averages hide stalling followers). In PostgreSQL prefer `pg_stat_replication.replay_lag` and LSN byte diff. In MySQL avoid relying blindly on `Seconds_Behind_Source` (formerly `Seconds_Behind_Master`) — it reflects relay-log timestamp delta and can read `0` even when behind or disconnected. |
+| Shard size / throughput skew | `> 20%` | `> 50%` | Flags hot keys or poor hash/range balance. |
+| Query latency p99 per shard | `> 2×` baseline | `> 5×` baseline | Correlate with compaction, locks, and vacuum lag. |
+| Cross-shard query share | `> 10%` | `> 25%` | Signals misaligned shard key or missing co-location. |
+
+**Compact runbooks:**
+
+- **Lag spike:** inspect follower CPU/I/O saturation → check network/packet loss → find long-running queries blocking replay (`hot_standby_feedback` or DDL locks) → remove lagged replica from read pool before promoting or restarting.
+- **Hot shard:** capture top normalized queries and keys → enable hot-key cache / request coalescing → shed or rate-limit abusive tenant → split or salt the hot key offline.
+- **Suspected split-brain:** verify network partitions and quorum state on every node → fence/isolate the minority side immediately → halt automated failovers → reconcile divergent writes from WAL/CDC audit logs before rejoining.
+
+## Glossary
+
+- **Shard / partition:** one horizontal subset of a dataset stored independently.
+- **Replica:** a copy of a dataset maintained on another node for durability or read scaling.
+- **WAL (Write-Ahead Log):** append-only durability log shipped to standbys in physical replication.
+- **Vnode (virtual node):** one token position owned by a physical node on a consistent hashing ring.
+- **Quorum:** minimum responding replicas (`W` or `R`) required to acknowledge an operation across `N` replicas.
+- **Sloppy quorum / hinted handoff:** temporary acceptance of writes by fallback nodes during a partition, weakening strict overlap until healed.
+- **CDC (Change Data Capture):** row-level change stream used for online migrations, replicas, and downstream pipelines.
+- **Fencing token:** monotonically increasing epoch checked by storage so stale leaders cannot corrupt state after failover.
+- **Multi-Raft:** coalesced execution of many independent Raft consensus groups sharing peer heartbeats and threads.
+
+## References
+
+### Official documentation
+
+- [PostgreSQL WAL configuration (`runtime-config-wal.html`)](https://www.postgresql.org/docs/current/runtime-config-wal.html) — `wal_level` (`minimal`, `replica`, `logical`), `summarize_wal` *(as of 2026-12-22, PG 19 docs)*.
+- [PostgreSQL warm standby (`warm-standby.html`)](https://www.postgresql.org/docs/current/warm-standby.html) — `16 MB` WAL segments, async log shipping, `WAIT FOR LSN` *(as of 2026-12-22, PG 19 docs)*.
+- [PostgreSQL logical replication (`logical-replication.html`)](https://www.postgresql.org/docs/current/logical-replication.html) — publish/subscribe, replication identity, initial snapshot *(as of 2026-12-22, PG 19 docs)*.
+- [PostgreSQL asynchronous commit (`wal-async-commit.html`)](https://www.postgresql.org/docs/current/wal-async-commit.html) — `synchronous_commit` semantics and `wal_writer_delay`.
+- [PostgreSQL replication settings (`runtime-config-replication.html`)](https://www.postgresql.org/docs/current/runtime-config-replication.html) — `synchronous_standby_names`, `sync_replication_slots`.
+- [PostgreSQL 17 release notes](https://www.postgresql.org/about/news/postgresql-17-released-2936/) — logical replication slot failover.
+- [MySQL 8.4 semisynchronous replication](https://dev.mysql.com/doc/refman/8.4/en/replication-semisync.html) — `AFTER_SYNC`, relay-log flush ack, timeout fallback, discarding crashed source *(as of 2026-12-22)*.
+- [MySQL 8.4 Group Replication](https://dev.mysql.com/doc/refman/8.4/en/group-replication.html) — Paxos-based replicated group certification.
+- [Vitess Vindexes](https://vitess.io/docs/concepts/vindexes/) — shard routing definitions and keyspace IDs.
+- [Citus distributed data modeling](https://docs.citusdata.com/en/stable/sharding/data_modeling.html) — distribution columns and co-located joins.
+- [Amazon DynamoDB partitions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.Partitions.html) — partition key hashing and hot partitions.
+- [Apache Cassandra 4.0 `cassandra.yaml`](https://cassandra.apache.org/doc/4.0/cassandra/configuration/cass_yaml_file.html) & [CASSANDRA-13701](https://issues.apache.org/jira/browse/CASSANDRA-13701) — `num_tokens` default lowered from `256` to `16`.
+- [CockroachDB distribution layer](https://www.cockroachlabs.com/docs/stable/architecture/distribution-layer#range-splits) & [replication zones](https://www.cockroachlabs.com/docs/stable/configure-replication-zones) — `512 MiB` range splits.
+- [TiDB region-size tuning](https://docs.pingcap.com/tidb/stable/tune-region-performance) — `96 MiB` → `256 MiB` default from v8.4.0.
+- [MongoDB 8.0 release](https://www.mongodb.com/company/blog/mongodb-8-0-raising-the-bar) — embedded config servers and sharding distribution.
+- [AWS RDS Multi-AZ instance failover](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html) (`60–120 s`) & [Multi-AZ DB cluster failover](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts-failover.html) (`< 35 s`).
+
+### Foundational papers and books
+
+- Karger, Lehman, Leighton, Panigrahy, Levine, Lewin (1997): [Consistent Hashing and Random Trees](https://dl.acm.org/doi/10.1145/258533.258660), STOC 1997.
+- Lamping & Veach (2014): [A Fast, Minimal Memory, Consistent Hash Algorithm](https://arxiv.org/abs/1406.2294) (Jump Consistent Hash).
+- DeCandia et al. (2007): [Dynamo: Amazon's Highly Available Key-value Store](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf), SOSP 2007.
+- Corbett et al. (2012): [Spanner: Google's Globally-Distributed Database](https://research.google/pubs/pub39966/), OSDI 2012.
+- Ongaro & Ousterhout (2014): [Raft Consensus Algorithm](https://raft.github.io/) & [etcd Raft](https://github.com/etcd-io/raft).
+- Hayashibara et al. (2004): [The φ Accrual Failure Detector](https://doi.org/10.1109/RELDIS.2004.1353004), SRDS 2004.
+- Kleppmann (2017): [*Designing Data-Intensive Applications*](https://dataintensive.net/), Chapters 5–6 (Replication & Partitioning).
+
+### Engineering case studies
+
+- [Slack: Scaling Datastores at Slack with Vitess](https://slack.engineering/scaling-datastores-at-slack-with-vitess/) (`2.3M` QPS).
+- [Stripe: Zero-Downtime Data Migrations (DocDB)](https://stripe.com/blog/how-stripes-document-databases-supported-99.999-uptime-with-zero-downtime-data-migrations) (`5M` QPS, `2,000+` shards).
+- [Discord: How Discord Stores Trillions of Messages](https://discord.com/blog/how-discord-stores-trillions-of-messages) (Cassandra → ScyllaDB migration).
+- [ScyllaDB: Enterprise Tablets (2024)](https://www.scylladb.com/2024/12/03/enterprise-tablets/) (replacing vnodes).
+- [CockroachDB: Scaling Raft](https://www.cockroachlabs.com/blog/scaling-raft/) (Multi-Raft coalescing).
+- [Pinterest: Sharding MySQL](https://medium.com/pinterest-engineering/sharding-pinterest-how-we-scaled-our-mysql-fleet-3f341e96ca6f) (64-bit self-routing IDs).
+- [Uber Docstore CacheFront (40M reads/s, Aug 2024)](https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/) & [150M reads/s (Aug 2025)](https://www.uber.com/blog/how-uber-serves-over-150-million-reads/).

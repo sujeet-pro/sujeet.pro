@@ -1,0 +1,27 @@
+{
+  "slug": "seo-at-catalog-scale-2-10-out-of-stock-discontinued-seasonal-and-multi-market-urls",
+  "archetype": "standard",
+  "title": "Out of stock, discontinued, seasonal, and multi-market URLs",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Out of stock, discontinued, seasonal, and multi-market URLs. It frames Keep vs redirect vs 404, variant URLs, hreflang, redirects at scale as a decision for Northloom and proposes a lab about Decision tree with outcomes.",
+  "phase": "idea",
+  "primarySeries": "seo-at-catalog-scale",
+  "tags": [
+    "vertical",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Out of stock, discontinued, seasonal, and multi-market URLs",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Out of stock, discontinued, seasonal, and multi-market URLs. It frames Keep vs redirect vs 404, variant URLs, hreflang, redirects at scale as a decision for Northloom and proposes a lab about Decision tree with outcomes."
+    }
+  ]
+}

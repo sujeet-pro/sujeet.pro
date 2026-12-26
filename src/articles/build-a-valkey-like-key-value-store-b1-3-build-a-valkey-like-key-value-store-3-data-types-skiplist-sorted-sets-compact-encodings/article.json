@@ -1,0 +1,27 @@
+{
+  "slug": "build-a-valkey-like-key-value-store-b1-3-build-a-valkey-like-key-value-store-3-data-types-skiplist-sorted-sets-compact-encodings",
+  "archetype": "building-block",
+  "title": "Build a Valkey-like key-value store: 3. Data types: skiplist sorted sets, compact encodings",
+  "subtitle": "AI-generated planning outline; owner, technical, and factual review required.",
+  "summary": "AI-generated, self-contained outline for Build a Valkey-like key-value store: 3. Data types: skiplist sorted sets, compact encodings. It frames 3. Data types: skiplist sorted sets, compact encodings as a decision for Northloom and proposes a lab about A runnable, keyboard-accessible build step for 3. Data types: skiplist sorted sets, compact encodings, followed by a documented correctness check; this is a proposal, not an existing lab..",
+  "phase": "idea",
+  "primarySeries": "build-a-valkey-like-key-value-store",
+  "tags": [
+    "building-block",
+    "northloom-planning"
+  ],
+  "concepts": [],
+  "version": 1,
+  "updatedAt": "2026-12-21",
+  "features": {
+    "audio": false,
+    "pdf": false
+  },
+  "pages": [
+    {
+      "title": "Build a Valkey-like key-value store: 3. Data types: skiplist sorted sets, compact encodings",
+      "entry": "pages/index.mdx",
+      "summary": "AI-generated, self-contained outline for Build a Valkey-like key-value store: 3. Data types: skiplist sorted sets, compact encodings. It frames 3. Data types: skiplist sorted sets, compact encodings as a decision for Northloom and proposes a lab about A runnable, keyboard-accessible build step for 3. Data types: skiplist sorted sets, compact encodings, followed by a documented correctness check; this is a proposal, not an existing lab.."
+    }
+  ]
+}
