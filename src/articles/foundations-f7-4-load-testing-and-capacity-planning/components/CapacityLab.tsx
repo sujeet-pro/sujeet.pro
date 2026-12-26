@@ -704,10 +704,9 @@ export default function CapacityLab() {
         <svg
           viewBox={`0 0 ${svgW} ${svgH}`}
           width="100%"
-          height="auto"
           role="img"
           aria-label={`Illustrative M/M/1 response factor curve showing 1/(1-rho) equals ${fmtDec(results.mm1ResponseFactor, 2)}x at ${inputs.targetUtilPct}% utilization.`}
-          style={{ display: 'block', maxWidth: 560 }}
+          style={{ display: 'block', maxWidth: 560, height: 'auto' }}
         >
           {/* Knee zone highlight 70%..95% */}
           <rect

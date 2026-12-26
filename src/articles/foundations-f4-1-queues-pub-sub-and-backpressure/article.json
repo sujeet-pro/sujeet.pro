@@ -43,7 +43,8 @@
   "thumbnailAlt": "Diagram comparing a point-to-point queue delivering each job to one competing worker, a pub/sub topic fanning events out to every subscriber, and a partitioned append-only log serving multiple independent consumer groups with bounded backpressure and a dead-letter queue.",
   "features": {
     "audio": false,
-    "pdf": true
+    "pdf": false,
+    "thumbnails": false
   },
   "pages": [
     {

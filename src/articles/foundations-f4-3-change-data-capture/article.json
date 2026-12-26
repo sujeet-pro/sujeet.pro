@@ -42,7 +42,8 @@
   "thumbnailAlt": "Diagram showing a PostgreSQL primary database writing committed changes and outbox events to WAL, decoded through a bounded logical replication slot by Debezium into Kafka topics that feed a search index, cache invalidator, and warehouse sink with tombstones and incremental snapshot watermarks.",
   "features": {
     "audio": false,
-    "pdf": true
+    "pdf": false,
+    "thumbnails": false
   },
   "pages": [
     {

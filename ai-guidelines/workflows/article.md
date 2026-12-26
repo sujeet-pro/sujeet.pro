@@ -24,9 +24,9 @@ stateDiagram-v2
 | `idea` | Create `src/articles/<slug>/` with `article.json` (`phase: "idea"`) and `pages/index.mdx` outline. Pick the archetype. Check `RESERVED_SLUGS` in `src/lib/articles/schema.ts` | Slug, archetype, title, one-line summary agreed with the owner |
 | `discussing` | Socratic discussion with the owner. For evolution articles, **walk the evolution level by level** (below). Delegate fact-finding to the `article-researcher` agent | Ladder table (or outline for `standard`) agreed and recorded in `logs/`; open facts listed as `ASSUMPTION:` or research tasks |
 | `prototyping` | Build `prototypes/v1.html` (or the next `vN`) via the [`article-prototype`](article-prototype.md) workflow | Owner picks a version/variant; pick + rationale logged in `logs/` |
-| `building` | Implement data files, MDX pages, islands (delegate to `article-builder`); run media via [`article-media`](article-media.md); social via [`article-social`](article-social.md) | `npm run validate:junie`, `npx astro check`, `npm run build` green (plus `npm run validate` / `validate:dist` once they exist); every fact sourced or labelled |
+| `building` | Implement the **single-file** responsive blog (`pages/index.mdx`), any supporting data files/islands, and supporting concept images (`diagrams/`, via `npm run diagrams -- --slug <slug>`). Do **not** generate PDF, audio, monologue script, thumbnails, LinkedIn copy, or slides while in progress | `npm run validate:junie`, `npm run validate`, `npx astro check`, `npm run build` green; `features` stays `{ "audio": false, "pdf": false, "thumbnails": false }`; every fact sourced or labelled |
 | `review` | Run the `article-reviewer` agent, then the [`article-qa`](article-qa.md) workflow | No open blocker findings; QA checklist green |
-| `published` | Set `phase: "published"`, `publishedAt`, `updatedAt`; satisfy the publish gate (plan §11) | Owner approves the live preview |
+| `published` | Set `phase: "published"`, `publishedAt`, `updatedAt`; satisfy the publish gate (`llms-notes.md`, `tests/article.e2e.ts`). Keep `audio`, `pdf`, and `thumbnails` `false` at publish. **Only after publish**, produce the post-publish bundle below (LinkedIn article, LinkedIn post, 20–30 min slides + script, and any opted-in audio/PDF/thumbnails) | Owner approves the live preview |
 
 ### `discussing` for evolution articles (Design X; Building Block / Business Story where useful)
 
@@ -62,15 +62,18 @@ The Zod schemas in `src/lib/articles/schema.ts` are the authoritative templates;
 
 | File | Schema / reference | Notes |
 | :--- | :--- | :--- |
-| `article.json` | `ArticleManifestSchema` | Folder name = `slug`. `archetype`: `standard` / `design-x` / `business-story` / `building-block`. Drafts: no `publishedAt`. `features: { audio, pdf }` flip to `true` only after the pipeline has run |
-| `pages/index.mdx` (+ more pages) | `pages[].entry` regex `^pages\/[a-z0-9-]+\.mdx$` | Statically import islands (P4). Evolution index: Summary → `<EvolutionLadder />` → `<EvolutionStage />` L0…Ln (ids `evolution-ladder`, `stage-l<n>`) |
+| `article.json` | `ArticleManifestSchema` | Folder name = `slug`. `archetype`: `standard` / `design-x` / `business-story` / `building-block`. Drafts: no `publishedAt`. `features: { audio, pdf, thumbnails }` all default to `false` and flip to `true` only after publish (opt-in) |
+| `pages/index.mdx` | `pages[].entry` regex `^pages\/[a-z0-9-]+\.mdx$` | **Single-file rule:** keep the entire blog in `pages/index.mdx` (do not split into multiple tabs). Statically import islands (P4). Evolution index: Summary → `<EvolutionLadder />` → `<EvolutionStage />` L0…Ln (ids `evolution-ladder`, `stage-l<n>`) |
+| `diagrams/*` | Supporting concept images | Created during drafting to explain concepts (no thumbnails). Evolution drafts use `npm run diagrams -- --slug <slug>` |
 | `prototypes/v1.html` | [article-prototype.md](article-prototype.md) | Standalone, `noindex` |
 | `data/evolution.json` | `EvolutionSchema` (E1–E6) + `checkEvolutionRefs` (E7–E10) | One stage per agreed ladder row; `figures[].visual` = `stage-l<n>` |
 | `data/topology.json` | `TopologySchema` | All nodes across all levels with fixed `x`/`y`; `awsLabel` for the Generic ↔ AWS toggle |
 | `data/cost-models.json` | `CostModelSchema` | One tier per level (`l0`…`ln`); `pricingAsOf`, `sources[]` with official URLs; each component's `assumption` text |
-| `audio/script.json` | `AudioScriptSchema` | Podcast order (not reading order); `{ text, spoken? }` paragraphs; `lexicon` for acronyms; chapters target `stage-l<n>` / `evolution-ladder` |
+| `slides/deck.html` | Post-publish, local-only | Screen-share recording deck (capped at ≤ 25 slides for a 20–30 min video); [article-social.md](article-social.md) |
+| `audio/script.json` | `AudioScriptSchema` (post-publish, local-only) | Podcast/video script capped at ≤ 4,350 spoken words (~20–30 min at 145 WPM `ASSUMPTION:`); `{ text, spoken? }` paragraphs; `lexicon` for acronyms |
 | `diagrams/architecture.diagram.json` | `TopologySchema` alias `SystemTopologySchema` | Optional for evolution articles |
-| `social/linkedin.md`, `social/linkedin.json` | `LinkedInMetadataSchema` | [article-social.md](article-social.md) |
+| `social/linkedin-article.md` | Post-publish | Long-form LinkedIn Article adaptation; [article-social.md](article-social.md) |
+| `social/linkedin.md`, `social/linkedin.json` | `LinkedInMetadataSchema` (post-publish) | Short-form LinkedIn post (≤ 1,300 chars); [article-social.md](article-social.md) |
 | `llms-notes.md` | free text | What an LLM should know that the page does not say; [article-social.md](article-social.md) |
 | `logs/session-NNN.md` | free text | Decisions, owner feedback, prototype picks |
 | `tests/article.e2e.ts` | Playwright | Ladder links, each stage toggle, level picker, cost values derived from `cost-models.json` (not hard-coded) |
@@ -89,7 +92,7 @@ Minimal `article.json` for a new draft:
   "concepts": [],
   "version": 1,
   "updatedAt": "<YYYY-MM-DD>",
-  "features": { "audio": false, "pdf": false },
+  "features": { "audio": false, "pdf": false, "thumbnails": false },
   "pages": [{ "title": "<title>", "entry": "pages/index.mdx", "summary": "<one line>" }]
 }
 ```

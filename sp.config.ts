@@ -11,10 +11,21 @@ export const spConfig = {
     pagefindSearch: true,
     exploreGraph: true,
     indexedDbCache: false, // opt-in hash-keyed IDB; default uses hashed URL + memory + HTTP ETag
-    audioCompanion: true,
-    brandedPdfExport: true,
+    audioCompanion: true,    // platform capability; per-article opt-in only after publish
+    brandedPdfExport: true,  // platform capability; per-article opt-in only after publish
+    defaultAudio: false,
+    defaultPdf: false,
+    defaultThumbnails: false,
     printGuard: true,
     draftDiscoveryParam: 'drafts',
+  },
+  companion: {
+    // Post-publish recording bundle budgets (20-30 min screen-share video; ASSUMPTION: ~145 WPM speaking pace).
+    minVideoMinutes: 20,
+    maxVideoMinutes: 30,
+    wordsPerMinute: 145,
+    maxScriptWords: 4350,
+    maxSlides: 25,
   },
   shortcuts: {
     palette: 'mod+k',

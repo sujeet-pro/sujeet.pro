@@ -15,7 +15,7 @@ test.describe('foundations f3.1: consistency models and cap, pacelc', () => {
     for (const heading of [
       'Core argument',
       'Situation, constraints, and metrics',
-      'CAP "C" vs ACID "C"',
+      /CAP .C. vs ACID .C./,
       'The CAP theorem and common misunderstandings',
       'PACELC: the latency trade-off on every request',
       'The consistency spectrum',

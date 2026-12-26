@@ -56,7 +56,7 @@ test.describe('foundations f3.2: time, ordering, and clocks', () => {
     await expect(lab.locator('[data-sp-concurrent-panel]')).toContainText('L(c1)=1 < L(a2)=2');
 
     // Set skew to 0 ms via preset -> zero causal inversions
-    await lab.getByRole('button', { name: '0 ms' }).click();
+    await lab.getByRole('button', { name: '0 ms', exact: true }).click();
     await expect(lab).toHaveAttribute('data-sp-skew-b', '0');
     await expect(lab).toHaveAttribute('data-sp-inversions', '0');
     await expect(lab.locator('[data-sp-metric="physical-verdict"]')).toContainText('Order intact');

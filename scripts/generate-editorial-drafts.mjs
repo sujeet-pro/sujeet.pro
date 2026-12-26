@@ -338,7 +338,7 @@ for (const article of topicEntries) {
     concepts: [],
     version: 1,
     updatedAt: TODAY,
-    features: { audio: false, pdf: false },
+    features: { audio: false, pdf: false, thumbnails: false },
     pages: [{ title: article.title, entry: 'pages/index.mdx', summary }],
   };
   fs.mkdirSync(path.dirname(pagePath), { recursive: true });

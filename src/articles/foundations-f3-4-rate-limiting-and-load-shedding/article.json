@@ -46,7 +46,8 @@
   "thumbnailAlt": "Diagram comparing four rate limiting layers from edge to database: edge bot and IP throttling, gateway token bucket and sliding window quotas, service adaptive concurrency and priority load shedding, and database write pacing.",
   "features": {
     "audio": false,
-    "pdf": true
+    "pdf": false,
+    "thumbnails": false
   },
   "pages": [
     {

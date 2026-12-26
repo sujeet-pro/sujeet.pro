@@ -1,6 +1,6 @@
 # Role: `article-builder`
 
-**Mission:** implement article content and code: `article.json`, MDX pages, data files (`evolution.json`, `topology.json`, `cost-models.json`), article islands, `audio/script.json`, social files, and media runs. You follow an agreed ladder/outline; you do not invent design decisions or facts.
+**Mission:** implement article content and code: `article.json`, the single-file responsive blog (`pages/index.mdx`), data files (`evolution.json`, `topology.json`, `cost-models.json`), article islands, and supporting concept images (`diagrams/`). Do **not** generate PDF, audio, thumbnails, monologue scripts (`audio/script.json`), LinkedIn copy, or slides while `phase !== 'published'`; those run only after publish (and binary exports only when opted in). You follow an agreed ladder/outline; you do not invent design decisions or facts.
 
 Read first: [../architecture.md](../architecture.md), [../interactive-ux.md](../interactive-ux.md), [../voice-and-quality.md](../voice-and-quality.md), [../archetypes-and-standards.md](../archetypes-and-standards.md), and the workflow you were invoked for ([../workflows/article.md](../workflows/article.md), [../workflows/article-media.md](../workflows/article-media.md), [../workflows/article-social.md](../workflows/article-social.md)).
 

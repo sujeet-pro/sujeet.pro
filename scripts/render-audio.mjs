@@ -348,14 +348,15 @@ const round3 = (x) => Math.round(x * 1000) / 1000;
 // ---------------------------------------------------------------------------
 
 function parseArgs(argv) {
-  const o = { slug: null, force: false, articlesDir: path.join(REPO_ROOT, 'src/articles') };
+  const o = { slug: null, force: false, allowDraft: false, articlesDir: path.join(REPO_ROOT, 'src/articles') };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--force') o.force = true;
+    else if (a === '--allow-draft') o.allowDraft = true;
     else if (a === '--slug') o.slug = argv[++i];
     else if (a === '--articles-dir') o.articlesDir = path.resolve(argv[++i]);
     else if (a === '-h' || a === '--help') {
-      process.stdout.write('Usage: node scripts/render-audio.mjs [--slug <slug>] [--force] [--articles-dir <dir>]\n');
+      process.stdout.write('Usage: node scripts/render-audio.mjs [--slug <slug>] [--force] [--allow-draft] [--articles-dir <dir>]\n');
       process.exit(0);
     } else throw new Error(`unknown argument: ${a}`);
     if ((a === '--slug' || a === '--articles-dir') && !argv[i]) throw new Error(`${a} needs a value`);
@@ -363,9 +364,14 @@ function parseArgs(argv) {
   return o;
 }
 
-function selectArticles({ slug, articlesDir }) {
+function selectArticles({ slug, allowDraft, articlesDir }) {
   if (slug) {
     const dir = path.join(articlesDir, slug);
+    const manifestPath = path.join(dir, 'article.json');
+    if (fs.existsSync(manifestPath) && !allowDraft) {
+      const m = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      if (m.phase !== 'published') throw new Error(`${slug}: phase is "${m.phase}" (audio is post-publish only; publish first or pass --allow-draft)`);
+    }
     if (!fs.existsSync(path.join(dir, 'audio/script.json'))) throw new Error(`${slug}: no audio/script.json in ${dir}`);
     return [dir];
   }
@@ -376,7 +382,8 @@ function selectArticles({ slug, articlesDir }) {
     .filter((dir) => {
       const manifest = path.join(dir, 'article.json');
       if (!fs.existsSync(manifest)) return false;
-      if (JSON.parse(fs.readFileSync(manifest, 'utf8')).features?.audio !== true) return false;
+      const m = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+      if (m.phase !== 'published' || m.features?.audio !== true) return false;
       if (!fs.existsSync(path.join(dir, 'audio/script.json'))) throw new Error(`${path.basename(dir)}: features.audio is true but audio/script.json is missing`);
       return true;
     })

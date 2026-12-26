@@ -16,6 +16,7 @@
     "validate:junie": "node scripts/validate-junie.mjs",
     "scaffold:editorial": "node scripts/generate-editorial-drafts.mjs",
     "test:e2e": "playwright test",
+    "diagrams": "node scripts/render-diagrams.mjs",
     "visuals": "node scripts/render-visuals.mjs",
     "audio": "node scripts/render-audio.mjs",
     "pdf": "node scripts/render-pdf.mjs"

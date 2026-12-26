@@ -64,3 +64,6 @@ Use the smallest interaction that exposes the decision: a phase picker, fault in
 - Generated drafts begin at `idea`. Their prose is an AI-generated outline that requires owner, technical, and factual review. Do not represent an outline, legacy source pointer, or proposed lab as final content.
 - Move phases only under [the article workflow](workflows/article.md), recording owner decisions and open facts in the session log.
 - Only the owner can approve `published`; the site-wide WIP notice stays until the owner removes it.
+- Keep each new blog in one responsive content file (`pages/index.mdx`). While in progress (`phase !== 'published'`), produce only the blog and supporting concept images (`diagrams/`) — never PDF, audio, monologue script, thumbnails, LinkedIn copy, or slides.
+- Publish the blog first with `features: { "audio": false, "pdf": false, "thumbnails": false }`. Drafts deploy directly at `/<slug>/` with `noindex, nofollow` and are listed only at `/drafts/`.
+- After `phase === 'published'`, produce the companion bundle: long-form LinkedIn article (`social/linkedin-article.md`), short-form LinkedIn post (`social/linkedin.md`), screen-share slides (`slides/deck.html`, ≤ 25 slides), and recording script (`audio/script.json`, ≤ 4,350 spoken words for a 20–30 min video at ~145 WPM `ASSUMPTION:`). Audio, PDF, and thumbnails remain opt-in.

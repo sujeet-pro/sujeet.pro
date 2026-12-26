@@ -172,16 +172,22 @@ for (const [slug, a] of articles) {
     relationEdges.push({ from: slug, to: r.targetSlug, kind: r.kind, file: mf, field });
   });
 
-  // audio/script.json (+ unique chapter ids, targetPage resolves)
+  // audio/script.json (+ unique chapter ids, targetPage resolves, 20-30 min word budget)
   if (has('audio/script.json')) {
     const s = parseWith(AudioScriptSchema, f('audio/script.json'), 'schema');
     if (s) {
       const seen = new Set();
+      let spokenWords = 0;
       s.data.chapters.forEach((c, i) => {
         if (seen.has(c.id)) error(f('audio/script.json'), `chapters.${i}.id`, `Duplicate chapter id "${c.id}"`, 'audio');
         seen.add(c.id);
         if (c.targetPage && !pageSlugs.has(c.targetPage)) error(f('audio/script.json'), `chapters.${i}.targetPage`, `Unknown page "${c.targetPage}"`, 'audio');
+        for (const p of c.paragraphs) spokenWords += (p.spoken ?? p.text).trim().split(/\s+/).filter(Boolean).length;
       });
+      if (spokenWords > spConfig.companion.maxScriptWords) {
+        const estMin = (spokenWords / spConfig.companion.wordsPerMinute).toFixed(1);
+        warn(f('audio/script.json'), 'chapters', `${spokenWords} spoken words (~${estMin} min at ${spConfig.companion.wordsPerMinute} WPM) exceeds ${spConfig.companion.maxVideoMinutes} min cap`, 'companion-budget');
+      }
     }
   }
   if (has('audio/chapters.json')) {
@@ -268,6 +274,18 @@ for (const [slug, a] of articles) {
     a.lock = l?.data;
   }
 
+  // Post-publish opt-in rule: drafts must not enable audio, PDF, or thumbnails.
+  if (!published) {
+    for (const key of ['audio', 'pdf', 'thumbnails']) {
+      if (manifest.features[key]) {
+        error(mf, `features.${key}`, `features.${key} must stay false while phase is "${manifest.phase}" (post-publish opt-in only)`, 'publish-first');
+      }
+    }
+    for (const p of ['audio/script.json', 'audio/episode.mp3', `exports/${slug}.pdf`, 'social/linkedin.md', 'social/linkedin-article.md', 'slides']) {
+      if (has(p)) warn(f(p), '(file)', `Post-publish artifact present while phase is "${manifest.phase}"`, 'publish-first');
+    }
+  }
+
   // Completeness of generated artifacts per features.* (error when published, warning on drafts; §7)
   const gate = published ? error : warn;
   if (manifest.features.audio) {
@@ -282,10 +300,15 @@ for (const [slug, a] of articles) {
     if (!has(p)) gate(mf, 'features.pdf', `features.pdf is true but ${p} is missing`, 'publish-gate');
     else if (!a.lock?.artifacts[p]) gate(f('generated.lock.json'), `artifacts.${p}`, 'No lock entry (run npm run pdf)', 'publish-gate');
   }
+  if (manifest.features.thumbnails) {
+    for (const p of ['social/thumbnail-light.webp', 'social/thumbnail-dark.webp', 'social/thumbnail.png']) {
+      if (!has(p)) gate(f(p), '(file)', `features.thumbnails is true but ${p} is missing`, 'publish-gate');
+    }
+  }
 
-  // Publish gate (§11): schema already enforces publishedAt/quickRead/thumbnailAlt when published.
+  // Publish gate (§11): thumbnails, audio, and PDF are opt-in after publish.
   if (published) {
-    for (const p of ['social/thumbnail-light.webp', 'social/thumbnail-dark.webp', 'social/thumbnail.png', 'llms-notes.md', 'tests/article.e2e.ts']) {
+    for (const p of ['llms-notes.md', 'tests/article.e2e.ts']) {
       if (!has(p)) error(f(p), '(file)', 'Missing (publish gate §11)', 'publish-gate');
     }
   }

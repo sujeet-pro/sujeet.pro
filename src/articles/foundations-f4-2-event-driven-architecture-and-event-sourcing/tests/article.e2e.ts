@@ -29,7 +29,7 @@ test.describe('foundations f4.2: event-driven architecture and event sourcing', 
       'Glossary',
       'References',
     ]) {
-      await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+      await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
     }
   });
 
