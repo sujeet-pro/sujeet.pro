@@ -22,23 +22,29 @@ Manage the background server with `astro dev stop`, `astro dev status`, and `ast
 | `npx astro check` | Types + `.astro` diagnostics | ready |
 | `npm run build` | `astro build && npx pagefind --site dist` | ready |
 | `npm run validate:junie` | Validates `ai-guidelines/` + `.junie/` + `.claude/` wiring (runs in CI) | ready |
-| `npm run audio -- --slug <slug>` | Local MLX Kokoro podcast render (Apple Silicon; setup: `bash scripts/setup-audio.sh`) | ready |
-| `npm run validate` / `validate:dist` / `test:e2e` / `visuals` / `pdf` | Validators, E2E, media | not built yet (see `docs/implementation-plan.md` §1) |
+| `npm run validate` | Pre-build manifest, evolution, publish-first, and script-budget checks | ready |
+| `npm run validate:dist` | Post-build link, anchor, leak, and PDF checks | ready |
+| `npm run test:e2e` | Playwright E2E against `dist/` | ready |
+| `npm run diagrams -- --slug <slug>` | Supporting concept diagram WebPs only (no thumbnails/social cards; safe for drafts) | ready |
+| `npm run audio -- --slug <slug>` | Post-publish opt-in: local MLX Kokoro podcast render (Apple Silicon; setup: `bash scripts/setup-audio.sh`) | ready |
+| `npm run pdf -- --slug <slug>` | Post-publish opt-in: branded PDF export | ready |
+| `npm run visuals -- --slug <slug>` | Post-publish opt-in: diagrams + thumbnails + LinkedIn card | ready |
 
 Full table and verify chains: [ai-guidelines/commands.md](ai-guidelines/commands.md).
 
 ## Architecture map
 
 ```text
-sp.config.ts              typed config: features, shortcuts, audio, pdf, layout (hybrid), qaBudgets
-src/articles/<slug>/      ONE folder per article: article.json, pages/*.mdx, components/, data/{evolution,topology,cost-models}.json,
-                          diagrams/, prototypes/vN.html, audio/, exports/, social/, logs/, llms-notes.md, tests/
+sp.config.ts              typed config: features (audio/pdf/thumbnails default false), companion (20-30 min budgets), shortcuts, audio, pdf, layout (hybrid), qaBudgets
+src/articles/<slug>/      ONE folder per article: article.json, pages/index.mdx (single-file blog), components/, data/{evolution,topology,cost-models}.json,
+                          diagrams/, prototypes/vN.html, slides/deck.html (post-publish), audio/, exports/, social/{linkedin-article.md,linkedin.md,linkedin.json},
+                          logs/, llms-notes.md, tests/
 src/series/series.json    series membership + order (single source)
 src/components/           palette, shortcuts, theme, explore graph; ui/, evolution/, interactive/
 src/layouts/              BaseLayout (pre-paint prefs, ClientRouter, WIP banner), ArticleLayout
 src/lib/                  articles/{schema,registry,evolution}.ts, graph/, keyboard/dispatcher.ts, prefs.ts, media.ts
-src/pages/                index, 404, explore, [...slug], [slug]/prototype/[...variant], series/[series], drafts-index, graph-index
-scripts/                  render-audio.mjs, audio/synthesize_mlx.py, setup-audio.sh, validate-junie.mjs
+src/pages/                index, 404, explore, [...slug], [slug]/prototype/[...variant], series/[series], drafts, drafts-index, graph-index
+scripts/                  render-diagrams.mjs, render-visuals.mjs, render-audio.mjs, render-pdf.mjs, render-standard-thumbnails.mjs, validate*.mjs
 docs/                     implementation-plan.md (canonical plan), preview-guide.md
 ```
 
@@ -49,11 +55,12 @@ Details: [ai-guidelines/architecture.md](ai-guidelines/architecture.md).
 | Tier | What | Rule |
 | :--- | :--- | :--- |
 | `published` | `phase === 'published'` | Listed everywhere: home, series, `/explore/`, sitemap, RSS, Pagefind, graph index, `/llms.txt` |
-| `unlisted` | Drafts (any other phase) + `prototypes/vN.html` | Direct URL only, `noindex, nofollow`; only `/drafts-index.json` (`/?drafts=true`) lists them. Never an `href` in published HTML, sitemap, RSS, Pagefind, graph index or `llms.txt` |
-| `local-only` | `/print-export/`, `audio/.cache/`, `audio/script.json`, `diagrams/.cache.json`, raw `prototypes/` files | Never under `dist/` |
+| `unlisted` | Drafts (any other phase) + `prototypes/vN.html` | Direct URL only, `noindex, nofollow`; only `/drafts/` and `/drafts-index.json` (`/?drafts=true`) list them. Never an `href` in published HTML, sitemap, RSS, Pagefind, graph index or `llms.txt` |
+| `local-only` | `/print-export/`, `slides/`, `audio/.cache/`, `audio/script.json`, `diagrams/.cache.json`, raw `prototypes/` files | Never under `dist/` |
 
 ## Hard rules (summary — details in ai-guidelines)
 
+- **Default-off media & publish-first:** `features.audio`, `features.pdf`, and `features.thumbnails` default to `false`. While in progress (`phase !== 'published'`), create only the single-file blog (`pages/index.mdx`) and supporting concept images (`diagrams/`). Publish first; only after `phase === 'published'` produce the companion bundle (LinkedIn article `social/linkedin-article.md`, short LinkedIn post `social/linkedin.md`, screen-share `slides/deck.html` ≤ 25 slides, recording `audio/script.json` ≤ 4,350 spoken words for 20–30 min at 145 WPM `ASSUMPTION:`) and any opted-in audio/PDF/thumbnails.
 - **Accuracy first.** Cite official sources for every quota, limit, latency and price; label anything unverifiable `ASSUMPTION:`. Never invent links, numbers or CLI flags.
 - **Voice:** senior-engineer register, but UI copy never names the audience (the Quick Read label is `Summary`). Banned: `in conclusion`, `it's worth noting`, `robust`, `seamless`, `leverage`, `delve`.
 - **Evolution-first, right-sized:** every stage has a concrete trigger, a deferred list, exit criteria, a build-vs-buy verdict and a cost band; no component before the level that justifies it (E1–E10).

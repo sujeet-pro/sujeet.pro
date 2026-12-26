@@ -45,7 +45,8 @@
   "thumbnailAlt": "Diagram showing a command handler appending immutable past-tense domain events with optimistic concurrency to an append-only stream, snapshots accelerating tail replay, upcasters normalizing v1 events to v2, and asynchronous projections feeding separate read stores with PII redacted after key erasure.",
   "features": {
     "audio": false,
-    "pdf": true
+    "pdf": false,
+    "thumbnails": false
   },
   "pages": [
     {

@@ -49,8 +49,9 @@ export const ArticleManifestBaseSchema = z.strictObject({
   thumbnailAlt: z.string().min(1).optional(), // paths derived by convention under social/thumbnail*
   features: z.strictObject({
     audio: z.boolean().default(false),
-    pdf: z.boolean().default(true),
-  }).default({ audio: false, pdf: true }),
+    pdf: z.boolean().default(false),
+    thumbnails: z.boolean().default(false),
+  }).default({ audio: false, pdf: false, thumbnails: false }),
   pages: z.array(z.strictObject({
     slug: Slug.optional(), // omit for index; must be unique
     title: z.string().min(1),
@@ -65,7 +66,7 @@ export const ArticleManifestSchema = ArticleManifestBaseSchema.superRefine((m, c
   if (m.phase !== 'published') return;
   if (!m.publishedAt) ctx.addIssue({ code: 'custom', path: ['publishedAt'], message: 'Required when published' });
   if (!m.quickRead) ctx.addIssue({ code: 'custom', path: ['quickRead'], message: 'Required when published' });
-  if (!m.thumbnailAlt) ctx.addIssue({ code: 'custom', path: ['thumbnailAlt'], message: 'Required when published' });
+  if (m.features.thumbnails && !m.thumbnailAlt) ctx.addIssue({ code: 'custom', path: ['thumbnailAlt'], message: 'Required when published with features.thumbnails enabled' });
   const pageSlugs = m.pages.map((p) => p.slug ?? '');
   if (new Set(pageSlugs).size !== pageSlugs.length) ctx.addIssue({ code: 'custom', path: ['pages'], message: 'Duplicate page slug' });
 });

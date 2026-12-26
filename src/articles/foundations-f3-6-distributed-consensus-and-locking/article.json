@@ -42,7 +42,8 @@
   "thumbnailAlt": "Two-panel technical diagram: a 5-node Raft quorum partitioned into a 3-node majority that elects a leader and accepts writes versus a 2-node minority that rejects writes, paired with a storage fencing check rejecting stale token 33 after accepting token 34.",
   "features": {
     "audio": false,
-    "pdf": true
+    "pdf": false,
+    "thumbnails": false
   },
   "pages": [
     {

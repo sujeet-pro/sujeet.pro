@@ -158,18 +158,33 @@ function parseArgs(argv) {
   const slugs = [];
   let allStandard = false;
   let force = false;
+  let allowDraft = false;
+  let forceThumbnails = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--slug') slugs.push(argv[++i]);
     else if (a === '--all-standard') allStandard = true;
     else if (a === '--force') force = true;
+    else if (a === '--allow-draft') allowDraft = true;
+    else if (a === '--force-thumbnails') forceThumbnails = true;
     else throw new Error(`unknown argument: ${a}`);
   }
-  return { slugs, allStandard, force };
+  return { slugs, allStandard, force, allowDraft, forceThumbnails };
 }
 
-function selectSlugs({ slugs, allStandard }) {
-  if (slugs.length) return slugs;
+function selectSlugs({ slugs, allStandard, allowDraft, forceThumbnails }) {
+  if (slugs.length) {
+    return slugs.filter((slug) => {
+      const m = JSON.parse(fs.readFileSync(path.join(ARTICLES_DIR, slug, 'article.json'), 'utf8'));
+      if (m.phase !== 'published' && !allowDraft) {
+        throw new Error(`${slug}: phase is "${m.phase}" (thumbnails are post-publish opt-in only; publish first or pass --allow-draft)`);
+      }
+      if (m.features?.thumbnails !== true && !forceThumbnails) {
+        throw new Error(`${slug}: features.thumbnails is not true (opt in via article.json or pass --force-thumbnails)`);
+      }
+      return true;
+    });
+  }
   if (!allStandard) throw new Error('pass --slug <slug> or --all-standard');
   return fs
     .readdirSync(ARTICLES_DIR, { withFileTypes: true })
@@ -181,7 +196,7 @@ function selectSlugs({ slugs, allStandard }) {
       if (!fs.existsSync(mf)) return false;
       if (fs.existsSync(path.join(dir, 'data/evolution.json'))) return false;
       const m = JSON.parse(fs.readFileSync(mf, 'utf8'));
-      return m.phase === 'published';
+      return m.phase === 'published' && m.features?.thumbnails === true;
     })
     .sort();
 }

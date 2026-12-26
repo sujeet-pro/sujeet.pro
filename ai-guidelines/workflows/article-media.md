@@ -1,27 +1,31 @@
 # Workflow: `article-media` — visuals, audio, PDF, lock hashes
 
-Use when an article needs generated binaries: diagram WebPs (including per-stage figures), thumbnails, the LinkedIn card, podcast audio, or the branded PDF. All of it runs **locally on the owner's Apple-Silicon Mac**; CI never runs media pipelines. Read first: [../architecture.md](../architecture.md) (visibility tiers), [../commands.md](../commands.md).
+Use when an article needs generated visuals, optional thumbnails/LinkedIn card, podcast audio, or branded PDF. All of it runs **locally**; CI never runs media pipelines. Read first: [../architecture.md](../architecture.md) (visibility tiers), [../commands.md](../commands.md).
+
+**Default policy (publish-first, opt-in):** `audio`, `pdf`, and `thumbnails` default to `false` in `article.json` (`src/lib/articles/schema.ts` and `sp.config.ts`). While an article is in progress (`phase !== 'published'`), generate **only** supporting concept images (`diagrams/`). Do not generate PDF, audio, monologue script, thumbnails, or social cards until **after** `phase === 'published'` and the owner opts in.
 
 ## Pipelines
 
-| Pipeline | Command | Status (2026-11-23) | Outputs (inside `src/articles/<slug>/`) |
+| Pipeline | Command | When allowed | Outputs (inside `src/articles/<slug>/`) |
 | :--- | :--- | :--- | :--- |
-| Visuals | `npm run visuals -- --slug <slug>` | **Not built yet** (Stage 4.1) | `diagrams/<name>-{light,dark}.webp`, per-stage `diagrams/stage-l<n>-{light,dark}.webp`, `social/thumbnail-{light,dark}.webp` (800×450), `social/thumbnail.png`, `social/linkedin-card.png` (1200×628, < 5 MB) |
-| Audio | `npm run audio -- --slug <slug>` | **Built** (`scripts/render-audio.mjs` + `scripts/audio/synthesize_mlx.py`) | `audio/episode.mp3`, `audio/chapters.json` |
-| PDF | `npm run pdf -- --slug <slug>` | **Not built yet** (Stage 4.4) | `exports/<slug>.pdf` |
+| Diagrams only | `npm run diagrams -- --slug <slug>` | **In progress or published** (evolution articles) | `diagrams/<name>-{light,dark}.webp` (no thumbnails, no social card) |
+| Visuals + social cards | `npm run visuals -- --slug <slug>` | **Post-publish opt-in** (`features.thumbnails: true`) | `diagrams/<name>-{light,dark}.webp`, `social/thumbnail-{light,dark}.webp` (800×450), `social/thumbnail.png`, `social/linkedin-card.png` (1200×628, < 5 MB) |
+| Standard thumbnails | `node scripts/render-standard-thumbnails.mjs --slug <slug>` | **Post-publish opt-in** (`features.thumbnails: true`; refuses drafts unless `--allow-draft` / `--force-thumbnails`) | `social/thumbnail-{light,dark}.webp`, `social/thumbnail.png`, `social/linkedin-card.png` |
+| Audio | `npm run audio -- --slug <slug>` | **Post-publish opt-in** (`features.audio: true`; refuses drafts unless `--allow-draft`) | `audio/episode.mp3`, `audio/chapters.json` |
+| PDF | `npm run pdf -- --slug <slug>` | **Post-publish opt-in** (`features.pdf: true`) | `exports/<slug>.pdf` |
 
-Every pipeline writes `generated.lock.json` (`GeneratedLockSchema`): per artifact `pipeline`, `inputHash`, `outputHash`, `toolVersion`, `generatedAt`. Re-runs with unchanged inputs are no-ops, so `git status` stays clean (P19).
+`visuals`, `audio`, and `pdf` write `generated.lock.json` (`GeneratedLockSchema`): per artifact `pipeline`, `inputHash`, `outputHash`, `toolVersion`, `generatedAt`. Re-runs with unchanged inputs are no-ops, so `git status` stays clean (P19).
 
 ## When to run
 
 | Change | Run |
 | :--- | :--- |
-| `data/evolution.json` / `data/topology.json` / diagram spec changed | `visuals` (per-stage WebPs must match the interactive topology; E9 turns into an error once a lock exists or the article is published) |
-| `audio/script.json` or `sp.config.ts` `audio` changed | `audio` |
-| Any page content changed and `features.pdf` is true | `pdf` |
-| Title / Quick Read / ladder changed | `visuals` (thumbnails, LinkedIn card) |
+| In-progress evolution diagram data changed | `npm run diagrams -- --slug <slug>` |
+| Published article with `features.thumbnails: true` changed | `npm run visuals -- --slug <slug>` (evolution) or `node scripts/render-standard-thumbnails.mjs --slug <slug>` (standard) |
+| Published article with `features.audio: true` and `audio/script.json` changed | `npm run audio -- --slug <slug>` |
+| Published article with `features.pdf: true` and content changed | `npm run pdf -- --slug <slug>` |
 
-Set `features.audio` / `features.pdf` to `true` in `article.json` only after the corresponding pipeline has produced its outputs.
+Set `features.audio`, `features.pdf`, or `features.thumbnails` to `true` in `article.json` **only after** the article is published and you want to generate and commit that artifact.
 
 ## Audio
 

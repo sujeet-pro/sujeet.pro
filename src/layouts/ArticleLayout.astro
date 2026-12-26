@@ -25,7 +25,8 @@ const { article, page, isDraft, navSeries, seriesSlugs } = Astro.props;
 const { manifest } = article;
 const fmt = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
-const pdfUrl = manifest.features.pdf ? `/${article.slug}/${article.slug}.pdf` : undefined;
+const pdfExists = fs.existsSync(path.join(process.cwd(), 'src', 'articles', article.slug, 'exports', `${article.slug}.pdf`));
+const pdfUrl = manifest.features.pdf && pdfExists ? `/${article.slug}/${article.slug}.pdf` : undefined;
 const title = page.isIndex ? manifest.title : `${page.title} · ${manifest.title}`;
 const description = page.isIndex ? manifest.summary : page.summary;
 
@@ -124,7 +125,7 @@ const noscriptCss = primarySlug
   canonicalPath={page.url}
   noindex={isDraft}
   pagefindBody={!isDraft}
-  hasPdf={manifest.features.pdf}
+  hasPdf={!!pdfUrl}
   pdfUrl={pdfUrl}
   navSeries={navSeries}
   audioHost={false}
@@ -255,25 +256,25 @@ const noscriptCss = primarySlug
     <h1 class="sp-article-title">{manifest.title}</h1>
     {manifest.subtitle && <p class="sp-article-subtitle sp-measure">{manifest.subtitle}</p>}
 
-    <div class="sp-article-actions" role="group" aria-label="Article actions">
-      {
-        audio ? (
-          <button type="button" class="sp-action-btn" data-sp-audio-listen={article.slug} aria-controls="sp-audio-bar">
-            ▶ Listen · {formatTime(audio.durationSec)}
-          </button>
-        ) : (
-          <button type="button" class="sp-action-btn" aria-disabled="true" title="Coming in a later stage">Listen</button>
-        )
-      }
-      {
-        pdfUrl ? (
-          <a class="sp-action-btn" href={pdfUrl} download data-sp-pdf-link title="Download the PDF edition">↓ PDF</a>
-        ) : (
-          <button type="button" class="sp-action-btn" aria-disabled="true" title="Coming in a later stage">PDF</button>
-        )
-      }
-      {!isDraft && <CopyAiPrompt client:idle slug={article.slug} title={manifest.title} />}
-    </div>
+    {
+      (audio || pdfUrl || !isDraft) && (
+        <div class="sp-article-actions" role="group" aria-label="Article actions">
+          {
+            audio && (
+              <button type="button" class="sp-action-btn" data-sp-audio-listen={article.slug} aria-controls="sp-audio-bar">
+                ▶ Listen · {formatTime(audio.durationSec)}
+              </button>
+            )
+          }
+          {
+            pdfUrl && (
+              <a class="sp-action-btn" href={pdfUrl} download data-sp-pdf-link title="Download the PDF edition">↓ PDF</a>
+            )
+          }
+          {!isDraft && <CopyAiPrompt client:idle slug={article.slug} title={manifest.title} />}
+        </div>
+      )
+    }
   </header>
 
   {page.isIndex && manifest.quickRead && <QuickRead {...manifest.quickRead} />}

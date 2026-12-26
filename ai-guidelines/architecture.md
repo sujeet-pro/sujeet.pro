@@ -48,14 +48,15 @@ Everything for an article lives in `src/articles/<slug>/` and the folder name eq
 
 | Path | Purpose |
 | :--- | :--- |
-| `article.json` | Manifest (`ArticleManifestSchema`): `archetype`, `phase`, `primarySeries`, `quickRead`, `features`, `pages[]`, `relations[]` |
-| `pages/*.mdx` | Every page is MDX. Full-React pages are 4-line MDX wrappers that statically import and mount the island (P4) |
+| `article.json` | Manifest (`ArticleManifestSchema`): `archetype`, `phase`, `primarySeries`, `quickRead`, `features` (`audio`, `pdf`, `thumbnails` all default `false`), `pages[]`, `relations[]` |
+| `pages/index.mdx` | Single-file responsive blog for new articles. Full-React islands are statically imported and mounted with `client:*` (P4). (Legacy flagship keeps `interactive-lab.mdx`.) |
 | `components/*.tsx` | Article-specific islands (e.g. `RedirectorLab.tsx`) |
 | `data/evolution.json`, `data/topology.json`, `data/cost-models.json` | Evolution body, topology nodes, sourced cost tiers |
-| `diagrams/` | Specs + rendered `<name>-{light,dark}.webp`, per-stage `stage-l<n>-{light,dark}.webp` |
+| `diagrams/` | Supporting concept images (`<name>-{light,dark}.webp`, per-stage `stage-l<n>-{light,dark}.webp`), safe to generate while in progress |
 | `prototypes/vN.html` | Standalone previews. **v1 and v2 are frozen** — never edit; iterate via `v3.html` |
-| `audio/script.json` → `audio/episode.mp3`, `audio/chapters.json` | Podcast companion (`script.json` and `audio/.cache/` are local-only) |
-| `exports/<slug>.pdf`, `social/*`, `logs/*.md`, `llms-notes.md`, `tests/article.e2e.ts`, `generated.lock.json` | PDF, social, decisions log, LLM notes, E2E, staleness hashes |
+| `slides/deck.html` | Post-publish, local-only screen-share slide deck (capped ≤ 25 slides for 20–30 min recording) |
+| `audio/script.json` → `audio/episode.mp3`, `audio/chapters.json` | Post-publish recording script (≤ 4,350 spoken words) and opt-in audio (`script.json` and `audio/.cache/` are local-only) |
+| `exports/<slug>.pdf`, `social/*`, `logs/*.md`, `llms-notes.md`, `tests/article.e2e.ts`, `generated.lock.json` | Opt-in PDF, LinkedIn article (`social/linkedin-article.md`) + short post (`social/linkedin.md`) + optional thumbnails/card, decisions log, LLM notes, E2E, staleness hashes |
 
 `status` is **derived**, never stored: `phase === 'published' ? 'published' : 'draft'`.
 
@@ -64,8 +65,8 @@ Everything for an article lives in `src/articles/<slug>/` and the folder name eq
 | Tier | What | Appears in | Must never appear in |
 | :--- | :--- | :--- | :--- |
 | `published` | `phase === 'published'` | Homepage, series hubs, `/explore/`, sitemap, RSS, Pagefind, `graph-index.<hash>.json`, `/llms.txt`, `/<slug>/llms-full.txt` | — |
-| `unlisted` | Drafts (any other phase) + `prototypes/vN.html` | Direct URL only, `noindex, nofollow`; listed only by `/drafts-index.json` (fetched client-side on `/?drafts=true`) | Any `href` in published HTML, sitemap, RSS, Pagefind, `graph-index`, `/llms.txt`, OG/JSON-LD of other pages |
-| `local-only` | `/print-export/<slug>/`, `audio/.cache/`, `audio/script.json`, `diagrams/.cache.json`, raw `prototypes/` | Developer machine | Anything under `dist/` |
+| `unlisted` | Drafts (any other phase) + `prototypes/vN.html` | Direct URL only, `noindex, nofollow`; listed only by `/drafts/` and `/drafts-index.json` (fetched client-side on `/?drafts=true`) | Any `href` in published HTML, sitemap, RSS, Pagefind, `graph-index`, `/llms.txt`, OG/JSON-LD of other pages |
+| `local-only` | `/print-export/<slug>/`, `slides/`, `audio/.cache/`, `audio/script.json`, `diagrams/.cache.json`, raw `prototypes/` | Developer machine | Anything under `dist/` |
 
 - `<ArticleRef slug="…">` to a draft renders an **unlinked** "Coming Soon" card: title + archetype, no `href`, no slug in attributes.
 - Only published `<main>` carries `data-pagefind-body` (allowlist). Draft and prototype pages never do.
