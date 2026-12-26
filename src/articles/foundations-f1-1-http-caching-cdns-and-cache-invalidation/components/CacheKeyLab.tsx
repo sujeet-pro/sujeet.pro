@@ -57,6 +57,8 @@ interface FreshnessState {
 }
 
 const labBoxStyle: CSSProperties = {
+  gridTemplateColumns: 'minmax(0, 1fr)',
+  maxWidth: '100%',
   margin: '1.5rem 0',
   padding: '18px 20px',
   border: '1px solid var(--sp-border-strong)',
