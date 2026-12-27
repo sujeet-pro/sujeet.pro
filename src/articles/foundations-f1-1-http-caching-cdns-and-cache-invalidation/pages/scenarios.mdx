@@ -1,0 +1,113 @@
+import ScenarioExplorer from '../../../components/interactive/ScenarioExplorer.tsx';
+
+export const scenarios = [
+  {
+    id: 'f11-vary-trap',
+    tag: 'Cache key vs privacy',
+    title: 'A 97% hit ratio hides an account-page leak',
+    setup: 'A storefront sets `Vary: Cookie` off to improve hit ratio on `/account/orders`, assuming the CDN will respect the logged-in user automatically.',
+    constraints: [
+      'Authenticated users share the same URL: `/account/orders`',
+      'Middleware accidentally strips `Cache-Control: private`',
+      'CDN default key is `{scheme}://{host}{path}`',
+    ],
+    question: 'What happens to the second shopper hitting the same PoP?',
+    choices: [
+      {
+        id: 'vary-fixes',
+        label: 'Add `Vary: Cookie` so each user gets their own shared cache entry.',
+        verdict: 'risky',
+        consequence: 'Vary is not a privacy boundary. Raw cookies fragment the cache across every analytics/tracking token and still risk leaks if a proxy ignores or normalizes headers differently.',
+        nextQuestion: 'Which exact `Cache-Control` directive forbids shared caches from storing the response at all?',
+      },
+      {
+        id: 'private-nostore',
+        label: 'Emit `Cache-Control: private, no-store` and bypass the shared cache entirely on authenticated routes.',
+        verdict: 'strong',
+        consequence: 'Shared caches refuse storage completely, eliminating cross-user reuse regardless of cookies or proxies.',
+        nextQuestion: 'How would you verify in CI/staging that zero authenticated routes can ever emit a cacheable header?',
+      },
+      {
+        id: 'short-ttl',
+        label: 'Keep caching enabled with `s-maxage=5` to limit exposure.',
+        verdict: 'risky',
+        consequence: 'Even a 5-second leak serves User A’s order history to hundreds of concurrent users during a peak wave.',
+        nextQuestion: 'Where should user-specific fragments live if you still want the outer page shell cached?',
+      },
+    ],
+    reflectionPrompts: [
+      'If a route serves both anonymous and logged-in users at the same URL, how should you split the cache boundary?',
+      'What automated test catches a middleware regression that drops `private, no-store`?',
+    ],
+  },
+  {
+    id: 'f11-deploy-race',
+    tag: 'Deploy + purge race',
+    title: 'Old prices keep reappearing 10 minutes after a deploy',
+    setup: 'CI triggers a blue/green deploy at T=0 and immediately fires a cache purge at T=1s. One region finishes draining old containers at T=25s.',
+    constraints: [
+      'HTML TTL (`s-maxage`): 3600 s',
+      'Purge latency: <150 ms globally',
+      'Old origin remains reachable behind the load balancer until T=25s',
+    ],
+    question: 'Why are some users stuck seeing stale prices for an entire hour after a fast purge?',
+    choices: [
+      {
+        id: 'poisoned-refill',
+        label: 'Edge PoPs missed immediately after the T=1s purge, fetched from old containers before T=25s, and cached the stale bytes for 3600 s.',
+        verdict: 'strong',
+        consequence: 'A fast purge makes the race window worse when executed before the new origin is globally authoritative.',
+        nextQuestion: 'Where in the rollout pipeline should purge fire — and what fallback protects you if purge fails?',
+      },
+      {
+        id: 'cdn-ignored',
+        label: 'The CDN probably dropped the purge API call silently.',
+        verdict: 'tradeoff',
+        consequence: 'Always inspect purge status/rate limits, but even a 100% successful purge repopulates stale data if an old origin node still answers misses.',
+        nextQuestion: 'Why does probing a single `curl` immediately after purge create false confidence?',
+      },
+    ],
+    reflectionPrompts: [
+      'What happens to hashed JS/CSS asset references if HTML caches for 1 hour across deploys?',
+      'How long must previous deploy assets stay on object storage / CDN?',
+    ],
+  },
+  {
+    id: 'f11-soft-vs-hard',
+    tag: 'Soft vs hard purge',
+    title: 'Legal takedown vs. routine catalog price update',
+    setup: 'On the same afternoon, you must (A) remove a leaked private document immediately, and (B) roll out a price change across 40,000 cached product pages during Northloom LT peak (1,000 PV/s).',
+    constraints: [
+      'Event A: zero stale reads permitted',
+      'Event B: origin can absorb background revalidation, not a 50× simultaneous miss storm',
+    ],
+    question: 'How should you handle A and B differently?',
+    choices: [
+      {
+        id: 'both-hard',
+        label: 'Hard-purge both so origin always serves the latest bytes immediately.',
+        verdict: 'risky',
+        consequence: 'Event A needs hard eviction, but hard-purging 40,000 hot PDPs turns a 2% miss rate into a 50× origin spike.',
+        nextQuestion: 'Which CDN feature prevents a single PoP miss storm even during a hard purge?',
+      },
+      {
+        id: 'split-strategy',
+        label: 'Hard-purge Event A (evict immediately); soft-purge Event B (mark stale with SWR + tag purge).',
+        verdict: 'strong',
+        consequence: 'Event A enforces zero stale exposure; Event B keeps serving stale while asynchronously revalidating one fetch per key per tier.',
+        nextQuestion: 'Does your CDN retain soft-purged objects in L2/persistent cache tiers (and at what storage cost)?',
+      },
+    ],
+    reflectionPrompts: [
+      'How do you verify whether `invalidate_cache` / `Soft-Purge` applies to your exact cache tier (e.g., edge vs. Workers Cache vs. Cache Reserve)?',
+      'If origin returns 503 during Event B’s refresh, what header keeps the storefront online?',
+    ],
+  },
+];
+
+<ScenarioExplorer
+  client:load
+  scenarios={scenarios}
+  articleUrl="/foundations-f1-1-http-caching-cdns-and-cache-invalidation/"
+  articleTitle="HTTP caching, CDNs, and cache invalidation"
+/>

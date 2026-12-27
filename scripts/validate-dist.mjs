@@ -77,7 +77,9 @@ for (const d of fs.existsSync(ARTICLES_DIR) ? fs.readdirSync(ARTICLES_DIR) : [])
     /* validate.mjs reports manifest errors */
   }
 }
-const draftSlugs = [...articles.values()].filter((a) => !a.published).map((a) => a.manifest.slug);
+const draftSlugs = [...articles.values()].filter((a) => !a.published && a.manifest.phase !== 'review').map((a) => a.manifest.slug);
+const inReviewSlugs = [...articles.values()].filter((a) => a.manifest.phase === 'review').map((a) => a.manifest.slug);
+const unindexedSlugs = [...draftSlugs, ...inReviewSlugs];
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Tier of a site path (decoded pathname). */
@@ -85,6 +87,7 @@ function tierOf(pathname) {
   if (/^\/drafts\/?$/.test(pathname)) return 'draft-catalog';
   if (/^\/[^/]+\/prototype(\/|$)/.test(pathname)) return 'prototype';
   const first = pathname.split('/')[1];
+  if (inReviewSlugs.includes(first)) return 'in-review';
   if (draftSlugs.includes(first)) return 'draft';
   return 'published';
 }
@@ -230,10 +233,18 @@ for (const [file, page] of pages) {
     if (cu.search || href.includes('?')) error(file, 'link[rel=canonical]', `Canonical has a query string: ${href}`, 'canonical');
     if (cu.hash) error(file, 'link[rel=canonical]', `Canonical has a fragment: ${href}`, 'canonical');
     if (cu.origin !== SITE.origin) error(file, 'link[rel=canonical]', `Canonical origin ${cu.origin} ≠ ${SITE.origin}`, 'canonical');
-    else if (file !== '404.html' && cu.pathname !== url) error(file, 'link[rel=canonical]', `Canonical ${cu.pathname} ≠ page URL ${url}`, 'canonical');
+    else if (file !== '404.html' && cu.pathname !== url) {
+      const [first, second] = url.split('/').filter(Boolean);
+      const art = first ? articles.get(first) : undefined;
+      const pg = art?.manifest.pages?.find((p) => p.slug === second);
+      const isSimplifiedCanonical = pg?.viewKind === 'simplified' && cu.pathname === `/${first}/`;
+      if (!isSimplifiedCanonical) {
+        error(file, 'link[rel=canonical]', `Canonical ${cu.pathname} ≠ page URL ${url}`, 'canonical');
+      }
+    }
   }
 
-  // noindex on draft/prototype pages; no data-pagefind-body there.
+  // noindex on draft/in-review/prototype pages; no data-pagefind-body there.
   if (tier !== 'published') {
     const robots = root.querySelectorAll('meta').filter((m) => (m.getAttribute('name') ?? '').toLowerCase() === 'robots');
     if (!robots.some((m) => /\bnoindex\b/i.test(m.getAttribute('content') ?? ''))) {
@@ -241,6 +252,8 @@ for (const [file, page] of pages) {
     }
     if (root.querySelector('[data-pagefind-body]')) error(file, '[data-pagefind-body]', `${tier} page is marked for Pagefind indexing`, 'pagefind');
   }
+
+  const isListingPage = url === '/' || url === '/series/' || url.startsWith('/series/');
 
   // Links: resolve, fragments, print-export, published -> draft/prototype leaks.
   const check = (el, attr, raw) => {
@@ -256,7 +269,9 @@ for (const [file, page] of pages) {
     const pathname = safeDecode(u.pathname);
     if (tier === 'published') {
       const t = tierOf(pathname);
-      if (t !== 'published') error(file, field, `Published page references a ${t} URL (${pathname})`, 'leak');
+      if (t !== 'published' && !(t === 'in-review' && isListingPage)) {
+        error(file, field, `Published page references a ${t} URL (${pathname})`, 'leak');
+      }
     }
     const target = fileFor(u.pathname);
     if (!target) {
@@ -415,10 +430,10 @@ for (const f of [...fileSet].filter((f) => /^graph-index\.[^/]+\.json$/.test(f))
   };
   walkJson(g, '');
   (g.articles ?? []).forEach((a, i) => {
-    if (draftSlugs.includes(a.slug)) error(f, `articles.${i}.slug`, `Draft article "${a.slug}" in graph-index`, 'leak');
+    if (unindexedSlugs.includes(a.slug)) error(f, `articles.${i}.slug`, `Unindexed article "${a.slug}" in graph-index`, 'leak');
   });
   (g.edges ?? []).forEach((e, i) => {
-    if (draftSlugs.includes(e?.to?.article)) error(f, `edges.${i}.to.article`, `Edge to draft "${e.to.article}"`, 'leak');
+    if (unindexedSlugs.includes(e?.to?.article)) error(f, `edges.${i}.to.article`, `Edge to unindexed "${e.to.article}"`, 'leak');
   });
 }
 
@@ -434,8 +449,8 @@ if (fileSet.has('llms.txt')) {
   });
 } else warn('llms.txt', '(file)', 'Missing', 'feeds');
 
-for (const slug of draftSlugs) {
-  if (fileSet.has(`${slug}/llms-full.txt`)) error(`${slug}/llms-full.txt`, '(file)', 'llms-full.txt emitted for a draft', 'leak');
+for (const slug of unindexedSlugs) {
+  if (fileSet.has(`${slug}/llms-full.txt`)) error(`${slug}/llms-full.txt`, '(file)', 'llms-full.txt emitted for an unindexed article', 'leak');
 }
 
 // Pagefind: fragments are gzipped "pagefind_dcd" + JSON; check every `url`.

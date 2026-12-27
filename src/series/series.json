@@ -3,15 +3,28 @@
     "slug": "system-design",
     "title": "System Design",
     "description": "Evolution-first system designs: start with the simplest thing that works and earn every component after that.",
+    "tldr": "Production-grounded system designs that start from the smallest working baseline, define concrete traffic tiers and constraints, and add components only when a measurable trigger demands them.",
+    "overview": [
+      "Shared e-commerce reference architectures and traffic tiers (Northloom LT / AT / HT) grounded in public retail engineering benchmarks",
+      "End-to-end designs with evolution stages, failure modes, cost bands, and explicit build-vs-buy trade-offs",
+      "Interactive labs and scenario exercises alongside every published deep dive"
+    ],
     "pillarSlug": "design-url-redirection-service",
     "articles": [
-      "design-url-redirection-service"
+      "design-url-redirection-service",
+      "northloom-reference-architecture-and-traffic-tiers"
     ]
   },
   {
     "slug": "edge-and-traffic-architecture",
     "title": "Edge & Traffic Architecture",
     "description": "Routing, redirection, caching and traffic control at the edge.",
+    "tldr": "How traffic reaches your origin safely and quickly: DNS and Anycast routing, edge compute, cache keys, purge planes, and redirection pipelines.",
+    "overview": [
+      "Request routing, TLS termination, and edge caching trade-offs",
+      "High-throughput redirection and rate-limiting patterns",
+      "Origin protection via tiered shielding and request collapsing"
+    ],
     "articles": [
       "design-url-redirection-service"
     ]
@@ -20,6 +33,13 @@
     "slug": "foundations",
     "title": "Foundations",
     "description": "Self-contained base-knowledge articles, written just ahead of the vertical posts that need them.",
+    "tldr": "Core engineering primitives verified against RFCs, specifications, and official docs — covering web delivery, storage, distributed systems, messaging, networking, security, observability, and applied AI.",
+    "overview": [
+      "Web delivery & performance: HTTP caching, CDNs, rendering strategies, Core Web Vitals, network path, and image delivery",
+      "Storage & caching: SQL/NoSQL trade-offs, indexing, transactions, sharding, replication, and caching failure modes",
+      "Distributed systems & messaging: consistency, clocks, fault tolerance, rate limiting, idempotency, consensus, queues, event sourcing, and CDC",
+      "Observability & capacity: load testing, SLOs, progressive delivery, and capacity modeling"
+    ],
     "articles": [
       "foundations-f1-1-http-caching-cdns-and-cache-invalidation",
       "foundations-f1-2-rendering-strategies-csr-ssr-ssg-isr-streaming-islands",

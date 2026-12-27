@@ -1,4 +1,10 @@
 import CacheKeyLab from '../components/CacheKeyLab.tsx';
+import SourceRef from '../../../components/ui/SourceRef.astro';
+import SourceLegend from '../../../components/ui/SourceLegend.astro';
+import FactCheck from '../../../components/ui/FactCheck.astro';
+import ArticleRef from '../../../components/ui/ArticleRef.astro';
+
+<SourceLegend />
 
 ## Decision brief and mental model
 
@@ -25,15 +31,11 @@ Browser (private cache)
 
 Each layer answers two questions: *do I have a stored response under this key?* and *is it still usable?* The **cache key** controls what gets deduplicated and who may share it; `Cache-Control` freshness and stale directives control how long it stays usable; **invalidation** overrides freshness when origin state changes early; **tier topology** controls how many remaining misses reach origin.
 
-### Baseline design frame (Northloom)
+### Baseline traffic slice (Northloom LT)
 
-The examples below reuse **Northloom**, a fictional direct-to-consumer storefront. These numbers are a design frame, not measured production traffic:
+The sizing examples in this article use **Northloom LT** (`ASSUMPTION:` **~500 PV/s average**, **200–1,000 PV/s** typical range, up to **5,000 PV/s** at a 10× flash/BFCM burst; **10–20 JS/CSS assets** and **20–50 images** per cold page load, midpoint **51 edge req/PV** → **~25,500 edge req/s** avg, **~51,000 edge req/s** typical peak). See the shared reference article below for all three tiers (LT / AT / HT) and public retail benchmarks.
 
-- **Supplied baseline:** 50M monthly active users; **20,000 average page views/minute** (`20,000 / 60 ≈ 333 views/s`).
-- **`ASSUMPTION:` peak rate (5× average):** **100,000 page views/minute** (`100,000 / 60 ≈ 1,667 views/s`).
-- **Monthly HTML volume (30-day month = 43,200 min):** `20,000 × 43,200 = 864,000,000` (864M HTML page views/month).
-- **`ASSUMPTION:` static fan-out (10 assets/page):** `100,000 × 11 = 1,100,000 total edge requests/minute` (`≈ 18,333 RPS`) at peak.
-- **`ASSUMPTION:` catalog size:** 20K SKUs and 100K variants.
+<ArticleRef slug="northloom-reference-architecture-and-traffic-tiers" note="Full LT / AT / HT traffic tiers, cold vs. warm fan-out multipliers, and Shopify/Zalando/Amazon benchmarks." />
 
 ---
 
@@ -52,11 +54,11 @@ CDNs steer clients to an edge Point of Presence (PoP) using DNS, Anycast, or HTT
 | Connection persistence | Good | BGP route flaps can reset TCP/TLS connections | Good (after redirect RTT) |
 | Extra RTT | None (after DNS) | None | One extra redirect round-trip |
 
-Amazon CloudFront uses DNS-based routing across **750+ PoPs** in **100+ cities** across **50+ countries**, **1,140+ embedded ISP PoPs** across **300+ cities**, and **15 Regional Edge Caches** (AWS features page, checked `2026-12-22`). Cloudflare runs Anycast end-to-end across **330 cities** in **120+ countries** (Cloudflare Instant Purge blog, checked `2026-12-22`).
+Amazon CloudFront uses DNS-based routing across **750+ PoPs** in **100+ cities** across **50+ countries**, **1,140+ embedded ISP PoPs** across **300+ cities**, and **15 Regional Edge Caches** <SourceRef category="docs" label="AWS CloudFront features" title="Performance, Security – Amazon CloudFront" url="https://aws.amazon.com/cloudfront/features/" publisher="AWS" checkedAt="2026-12-22" description="Official CloudFront feature specification covering global PoPs (750+), embedded ISP PoPs (1,140+), and Regional Edge Caches (15)." /> <FactCheck status="verified" claim="CloudFront operates 750+ PoPs, 1,140+ embedded ISP PoPs, and 15 Regional Edge Caches" sourceTitle="AWS CloudFront Features Page" sourceUrl="https://aws.amazon.com/cloudfront/features/" sourceCategory="docs" checkedAt="2026-12-22" method="Verified directly on the official AWS CloudFront features page." statement="CloudFront has 750+ POPs in 100+ cities across 50+ countries, 1,140+ embedded POPs across 300+ cities, and 15 RECs globally." />. Cloudflare runs Anycast end-to-end across **330 cities** in **120+ countries** <SourceRef category="blog" label="Cloudflare Instant Purge blog" title="Instant Purge: invalidating cached content in under 150ms" url="https://blog.cloudflare.com/instant-purge/" publisher="Cloudflare Blog" publishedAt="2024-09-24" checkedAt="2026-12-22" description="Cloudflare engineering deep dive detailing the coreless CacheDB (Rust + RocksDB) purge architecture and global P50 purge latency (149 ms) across 330 cities in 120+ countries." /> <FactCheck status="verified" claim="Cloudflare runs Anycast across 330 cities in 120+ countries with 149 ms global P50 coreless purge" sourceTitle="Cloudflare Blog — Instant Purge (Sep 24, 2024)" sourceUrl="https://blog.cloudflare.com/instant-purge/" sourceCategory="blog" checkedAt="2026-12-22" method="Verified directly against the published Cloudflare engineering blog benchmark table." statement="Global P50 Aug 2024 (Coreless): 149ms across all 330 cities in 120+ countries, down from 1,570ms in May 2022 (90.5% improvement)." />.
 
 ### Inside the PoP: stateless L4 load balancing
 
-Anycast chooses *which* PoP receives a packet; inside that PoP, stateless layer-4 load balancers hash each packet's 5-tuple to keep TCP/QUIC flows pinned to the same cache server without shared connection state. Google's **Maglev** design (NSDI 2016) computes a consistent-hash lookup table from the backend set so removing one of `N` backends remaps roughly `1/N` of flows during drains or failures. Cloudflare's **Unimog** applies the same principle at edge scale.
+Anycast chooses *which* PoP receives a packet; inside that PoP, stateless layer-4 load balancers hash each packet's 5-tuple to keep TCP/QUIC flows pinned to the same cache server without shared connection state. Google's **Maglev** design <SourceRef category="paper" label="Maglev (NSDI 2016)" title="Maglev: A Fast and Reliable Software Network Load Balancer" url="https://www.usenix.org/conference/nsdi16/technical-sessions/presentation/eisenbud" publisher="USENIX NSDI 2016" publishedAt="2016-03" description="Consistent-hash lookup table design for stateless software L4 load balancing minimizing connection remaps on backend changes." /> computes a consistent-hash lookup table from the backend set so removing one of `N` backends remaps roughly `1/N` of flows during drains or failures. Cloudflare's **Unimog** <SourceRef category="blog" label="Unimog blog" title="Unimog: Cloudflare's edge load balancer" url="https://blog.cloudflare.com/unimog-cloudflares-edge-load-balancer/" publisher="Cloudflare Blog" description="Cloudflare's XDP/eBPF-based stateless L4 edge load balancer keeping connections pinned across data center servers." /> applies the same principle at edge scale.
 
 ### Transport and edge compression
 
@@ -86,7 +88,7 @@ Health checks should verify five layers: DNS resolution, TCP/TLS reachability, H
 
 ## HTTP caching semantics (RFC 9111, RFC 9110, RFC 8246, RFC 5861, RFC 9213)
 
-HTTP caching distinguishes **private caches** (single-user browser storage) from **shared caches** (CDNs and reverse proxies serving multiple users). [RFC 9111](https://www.rfc-editor.org/rfc/rfc9111.html) (STD 98, June 2022; obsoletes RFC 7234) defines what may be stored and reused.
+HTTP caching distinguishes **private caches** (single-user browser storage) from **shared caches** (CDNs and reverse proxies serving multiple users). <SourceRef category="spec" label="RFC 9111" title="RFC 9111: HTTP Caching (STD 98)" url="https://www.rfc-editor.org/rfc/rfc9111.html" publisher="IETF" publishedAt="2022-06" checkedAt="2026-12-22" description="Defines HTTP caching semantics: cache keys (§2), authenticated responses (§3.5), freshness (§4.2), validation (§4.3), unsafe-method invalidation (§4.4), Age (§5.1), and Cache-Control directives (§5.2.2). Obsoletes RFC 7234." /> defines what may be stored and reused.
 
 ### Response directives that govern edge behavior
 
@@ -101,7 +103,7 @@ HTTP caching distinguishes **private caches** (single-user browser storage) from
 | `must-revalidate` | All caches | Must not serve stale after expiry without successful validation (§5.2.2.2) | Financial or strict-freshness payloads |
 | `proxy-revalidate` | Shared caches only | Like `must-revalidate` for shared caches; does **not** authorize storing authenticated requests (§5.2.2.8) | Strict stale ban at CDN without restricting browser offline reuse |
 | `must-understand` | All caches | Store only if cache understands the status code (§5.2.2.3) | Non-standard or error-handling safety |
-| `immutable` | All caches | Resource will not change while fresh ([RFC 8246](https://www.rfc-editor.org/rfc/rfc8246), Standards Track) | Content-hashed JS/CSS/media; skips conditional reload checks |
+| `immutable` | All caches | Resource will not change while fresh (<SourceRef category="spec" label="RFC 8246" title="RFC 8246: HTTP Immutable Responses" url="https://www.rfc-editor.org/rfc/rfc8246" publisher="IETF" publishedAt="2017-09" description="Standards Track extension declaring a fresh stored response will not change, letting browsers skip conditional reload validation." />) | Content-hashed JS/CSS/media; skips conditional reload checks |
 
 **Common trap — `no-cache` is not `no-store`:** Treating `no-cache` as "never cache" has caused repeated credential-exposure incidents. Use `private, no-store` (or `no-store`) when a response must never sit in a cache.
 
@@ -111,8 +113,8 @@ HTTP caching distinguishes **private caches** (single-user browser storage) from
 
 Standard `Cache-Control` applies to both browsers and intermediaries. To set independent CDN rules without leaking directives to clients:
 
-- **`CDN-Cache-Control` ([RFC 9213](https://www.rfc-editor.org/rfc/rfc9213.html), Standards Track, June 2022):** Standard header using `Cache-Control` syntax targeting CDNs specifically. Supported by Cloudflare and other modern platforms; prefer this for greenfield designs.
-- **`Surrogate-Control` ([W3C Edge Architecture Note, 2001](https://www.w3.org/TR/edge-arch/)):** Non-RFC vendor convention authored by Akamai and Oracle; honored by Fastly and parts of Akamai, stripped before reaching browsers.
+- **`CDN-Cache-Control` (<SourceRef category="spec" label="RFC 9213" title="RFC 9213: Targeted HTTP Cache Control" url="https://www.rfc-editor.org/rfc/rfc9213.html" publisher="IETF" publishedAt="2022-06" description="Standards Track specification introducing CDN-Cache-Control so origins can direct CDN caching independently from browser Cache-Control." />):** Standard header using `Cache-Control` syntax targeting CDNs specifically. Supported by Cloudflare and other modern platforms; prefer this for greenfield designs.
+- **`Surrogate-Control` (<SourceRef category="spec" label="W3C Edge Arch (2001)" title="W3C Edge Architecture Specification 1.0" url="https://www.w3.org/TR/edge-arch/" publisher="W3C Note" publishedAt="2001-08" description="Non-RFC historical note by Akamai and Oracle defining Surrogate-Control and Surrogate-Capability headers." />):** Non-RFC vendor convention authored by Akamai and Oracle; honored by Fastly and parts of Akamai, stripped before reaching browsers.
 
 ### Freshness lifetime precedence and `Age`
 
@@ -127,7 +129,7 @@ The `Age` header (RFC 9111 §5.1) estimates seconds elapsed since the response w
 
 ### Heuristically cacheable status codes
 
-Per [RFC 9110 §15.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.1), these status codes are heuristically cacheable unless restricted by method or explicit headers:
+Per <SourceRef category="spec" label="RFC 9110 §15.1" title="RFC 9110: HTTP Semantics — Status Codes" url="https://www.rfc-editor.org/rfc/rfc9110.html#section-15.1" publisher="IETF" publishedAt="2022-06" description="Lists the exact HTTP status codes permitted to be heuristically cached in the absence of explicit freshness directives." />, these status codes are heuristically cacheable unless restricted by method or explicit headers:
 
 `200`, `203`, `204`, `206`, `300`, `301`, `308`, `404`, `405`, `410`, `414`, and `501`.
 
@@ -141,7 +143,7 @@ Per RFC 9111 §4.4, a cache receiving a non-error response to an unsafe method (
 
 ### `stale-while-revalidate` and `stale-if-error` (RFC 5861)
 
-[RFC 5861](https://www.rfc-editor.org/rfc/rfc5861) (Informational, May 2010 — **not** folded into RFC 9111) defines two extensions:
+<SourceRef category="spec" label="RFC 5861" title="RFC 5861: HTTP Cache-Control Extensions for Stale Content" url="https://www.rfc-editor.org/rfc/rfc5861" publisher="IETF" publishedAt="2010-05" description="Informational RFC (not folded into RFC 9111) defining stale-while-revalidate and stale-if-error Cache-Control extensions." /> defines two extensions:
 
 ```http
 Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=600, stale-if-error=86400
@@ -152,8 +154,8 @@ Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=600, sta
 
 **Corrected vendor behavior (as of `2026-12-22`):**
 
-- **Amazon CloudFront:** Natively supports both `stale-while-revalidate` and `stale-if-error` (added May 17, 2023; **no Lambda@Edge required**), capped by the distribution's Maximum TTL setting ([AWS Expiration docs](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Expiration.html)).
-- **Cloudflare:** As of February 26, 2026, SWR is **fully asynchronous** — the first request after expiry receives stale content with status `UPDATING` instead of blocking on origin ([Cloudflare changelog](https://developers.cloudflare.com/changelog/post/2026-02-26-async-stale-while-revalidate/)). Per that changelog, the rollout is live for all Free, Pro, and Business zones, with approximately 75% of Enterprise zones migrated at announcement and the remaining zones rolling out throughout the quarter.
+- **Amazon CloudFront:** Natively supports both `stale-while-revalidate` and `stale-if-error` (added May 17, 2023; **no Lambda@Edge required**), capped by the distribution's Maximum TTL setting <SourceRef category="docs" label="AWS Expiration docs" title="Manage how long content stays in the cache (expiration)" url="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Expiration.html" publisher="AWS" checkedAt="2026-12-22" description="CloudFront Developer Guide detailing TTL precedence, SWR, and SIE support capped by Maximum TTL." /> <FactCheck status="verified" claim="CloudFront natively supports SWR and SIE without Lambda@Edge (since May 2023)" sourceTitle="AWS What's New & Expiration Docs" sourceUrl="https://aws.amazon.com/about-aws/whats-new/2023/05/amazon-cloudfront-stale-while-revalidate-stale-if-error-cache-control-directives/" sourceCategory="blog" checkedAt="2026-12-22" method="Verified against AWS What's New announcement and CloudFront Expiration docs." />.
+- **Cloudflare:** As of February 26, 2026, SWR is **fully asynchronous** — the first request after expiry receives stale content with status `UPDATING` instead of blocking on origin <SourceRef category="docs" label="Cloudflare async SWR changelog" title="Asynchronous stale-while-revalidate" url="https://developers.cloudflare.com/changelog/post/2026-02-26-async-stale-while-revalidate/" publisher="Cloudflare" publishedAt="2026-02-26" checkedAt="2026-12-22" description="Cloudflare changelog announcing fully asynchronous SWR serving stale content with UPDATING status instead of blocking." />. Per that changelog, the rollout is live for all Free, Pro, and Business zones, with approximately 75% of Enterprise zones migrated at announcement and the remaining zones rolling out throughout the quarter.
 
 ### Immutable assets (RFC 8246)
 
@@ -310,16 +312,17 @@ Because short-TTL `GET` routes count as dynamic for Origin Shield billing, enabl
 
 ### Cache stampede (thundering herd)
 
-At Northloom's `ASSUMPTION:` **100,000 page views/minute** peak and a **98% cache hit ratio**:
+At **Northloom LT's** typical peak (`ASSUMPTION:` **1,000 PV/s** = `60,000 PV/min`) and a **98% cache hit ratio**:
 
-- **Steady-state origin load (2% miss):** `100,000 × 0.02 = 2,000 req/min` (`≈ 33.3 req/s`).
-- **Simultaneous expiry or hard purge (100% miss):** `100,000 req/min` (`≈ 1,667 req/s`) — a **50× spike** (`1 / 0.02 = 50`).
+- **Steady-state origin load (2% miss):** `1,000 × 0.02 = 20 req/s` (`1,200 req/min`).
+- **Simultaneous expiry or hard purge (100% miss):** `1,000 req/s` (`60,000 req/min`) — a **50× spike** (`1 / 0.02 = 50`).
+- At LT's **10× extreme burst** (`5,000 PV/s`), a 100% miss hits `5,000 SSR req/s` (and **10,000–25,000 upstream RPCs/s** under the `2–5×` fan-out rule).
 
 Stack four defenses:
 
 1. **Request collapsing + Origin Shield** (coalesce concurrent misses within and across PoPs).
 2. **`stale-while-revalidate`** (keep serving stale while one background fill runs).
-3. **Probabilistic early expiration — XFetch** ([Vattani, Chierichetti, Lowenstein, VLDB 2015](https://www.vldb.org/pvldb/vol8/p886-vattani.pdf)): Store `(value, delta, expiry)` where `delta` is the last recomputation duration. On each read, draw `rand` in `(0, 1]` and recompute early when:
+3. **Probabilistic early expiration — XFetch** <SourceRef category="paper" label="Vattani et al., VLDB 2015" title="Optimal Probabilistic Cache Stampede Prevention" url="https://www.vldb.org/pvldb/vol8/p886-vattani.pdf" publisher="VLDB 2015" publishedAt="2015" description="Introduces XFetch probabilistic early expiration keeping expected concurrent recomputations O(1) without distributed locks." />: Store `(value, delta, expiry)` where `delta` is the last recomputation duration. On each read, draw `rand` in `(0, 1]` and recompute early when:
 
 ```text
 now - delta * beta * ln(rand) >= expiry
@@ -328,7 +331,7 @@ now - delta * beta * ln(rand) >= expiry
    With `beta = 1` (exponential distribution `Exp(1)`), the authors prove the expected number of concurrent recomputations stays bounded (`O(1)`, independent of arrival rate), avoiding distributed locks.
 4. **Origin rate limiting + `stale-if-error`** (shed excess fills instead of cascading into database exhaustion).
 
-**[Varnish grace mode](https://www.varnish.org/docs/users-guide/vcl-grace/)** splits retention from acceptance: `beresp.grace` defines how long a stale object stays in memory, while `req.grace` lets unhealthy-backend probes stretch accepted staleness dynamically (for example `10s` healthy → `24h` unhealthy, per the Varnish user guide).
+<SourceRef category="docs" label="Varnish grace mode" title="Varnish User's Guide — Grace mode and keep" url="https://www.varnish.org/docs/users-guide/vcl-grace/" publisher="Varnish Software" description="Explains beresp.grace retention vs req.grace dynamic acceptance to survive backend outages." /> splits retention from acceptance: `beresp.grace` defines how long a stale object stays in memory, while `req.grace` lets unhealthy-backend probes stretch accepted staleness dynamically (for example `10s` healthy → `24h` unhealthy, per the Varnish user guide).
 
 ### Video and large-object caching note
 
@@ -342,7 +345,7 @@ Misconfigured caches turn performance infrastructure into attack amplifiers.
 
 ### Cache-Poisoned Denial of Service (CPDoS)
 
-Introduced by Nguyen, Lo Iacono, and Federrath ([ACM CCS 2019](https://cpdos.org/), `doi:10.1145/3319535.3354215`), CPDoS tricks an origin into returning an error response that the cache stores under a benign victim URL:
+Introduced by Nguyen, Lo Iacono, and Federrath <SourceRef category="paper" label="CPDoS (ACM CCS 2019)" title="Your Cache Has Fallen: Cache-Poisoned Denial-of-Service Attack" url="https://cpdos.org/" publisher="ACM CCS 2019" publishedAt="2019-11" description="DOI 10.1145/3319535.3354215. Documents HHO, HMC, and HMO cache-poisoned denial-of-service attacks against shared caches." />, CPDoS tricks an origin into returning an error response that the cache stores under a benign victim URL:
 
 - **HHO (HTTP Header Oversize):** Send an oversized header accepted by the cache but rejected by origin.
 - **HMC (HTTP Meta Character):** Slip `\r`, `\n`, or `\0` past the cache to trigger an origin error.
@@ -508,4 +511,4 @@ Symptom: sudden TCP resets and TLS terminations for long-lived streams/WebSocket
 
 ### Design-frame inputs
 
-The **20,000 average page views/minute** figure is a supplied fictional Northloom input. **100,000 page views/minute peak** (5× average), **10 static assets/page**, **20K SKUs / 100K variants**, **alert thresholds**, **relative cost/effort bands**, and **multi-CDN failover timings** are explicitly labeled `ASSUMPTION:` and are not observed telemetry or vendor quotes.
+Traffic numbers use **Northloom LT** (`500 PV/s` avg, `200–1,000 PV/s` typical band, up to `5,000 PV/s` at a 10× flash/BFCM burst; `10–20` JS/CSS assets and `20–50` images per cold load). See [Northloom reference architecture and e-commerce traffic tiers](/northloom-reference-architecture-and-traffic-tiers/) for the full LT / AT / HT definitions and public retail benchmarks. Alert thresholds, relative cost/effort bands, and multi-CDN failover timings are explicitly labeled `ASSUMPTION:`.

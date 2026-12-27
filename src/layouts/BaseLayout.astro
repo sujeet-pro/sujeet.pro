@@ -196,7 +196,7 @@ const current = (p: string) => (p === '/' ? path === '/' : path.startsWith(p)) ?
           </a>
           <nav class="sp-nav" aria-label="Primary navigation">
             <a class="sp-nav-link" href="/" aria-current={current('/')}>Articles</a>
-            <a class="sp-nav-link" href="/#series">Series</a>
+            <a class="sp-nav-link" href="/series/" aria-current={current('/series/')}>Series</a>
             <a class="sp-nav-link" href="/explore/" aria-current={current('/explore/')}>Explore</a>
           </nav>
         </div>

@@ -26,7 +26,7 @@ Never leave a foreground `astro dev` blocking an agent session.
 | `npm run validate` | `node scripts/validate.mjs` | yes | Pre-build manifest/graph/evolution/publish-first/budget checks |
 | `npm run validate:dist` | `node scripts/validate-dist.mjs` | yes | Post-build crawl: links, anchors, leaks |
 | `npm run validate:junie` | `node scripts/validate-junie.mjs` | yes | Validates `ai-guidelines/`, `.junie/`, `.claude/` wiring (CI) |
-| `npm run scaffold:editorial` | `node scripts/generate-editorial-drafts.mjs` | yes | Additively scaffolds `docs/editorial-queue.md`, v6 source map, article outlines, and series from the preserved topic plan |
+| `npm run scaffold:editorial` | `node scripts/generate-editorial-drafts.mjs` | yes | Additively scaffolds `docs/editorial-queue.md`, article outlines, and series from the preserved topic plan |
 | `npm run test:e2e` | `playwright test` | yes | E2E on a built `dist/` |
 | `npm run diagrams` | `node scripts/render-diagrams.mjs` | yes | Supporting concept diagram WebPs only (no thumbnails/social cards; safe for drafts) |
 | `npm run visuals` | `node scripts/render-visuals.mjs` | yes | Post-publish opt-in: diagrams, thumbnails, LinkedIn card |

@@ -1,0 +1,68 @@
+{
+  "slug": "northloom-reference-architecture-and-traffic-tiers",
+  "archetype": "standard",
+  "title": "Northloom reference architecture and e-commerce traffic tiers",
+  "subtitle": "Three standardized storefront traffic profiles (LT, AT, HT), request fan-out multipliers, and peak-to-average bands grounded in public retail engineering reports.",
+  "summary": "A shared reference baseline for Northloom — defining Low (500 PV/s), Average (5,000 PV/s), and High (20,000 PV/s) e-commerce traffic tiers, 0.2×–10× peak variance, per-page-view fan-out (SSR, upstream services, JS/CSS assets, images), and verified retail benchmarks from Shopify, Zalando, and Amazon.",
+  "phase": "published",
+  "contentStatus": "developed",
+  "primarySeries": "system-design",
+  "tags": [
+    "reference-architecture",
+    "ecommerce",
+    "capacity-planning",
+    "benchmarks",
+    "northloom"
+  ],
+  "concepts": [
+    "traffic-tiers",
+    "fan-out",
+    "peak-to-average",
+    "ecommerce-architecture",
+    "capacity-modeling"
+  ],
+  "version": 1,
+  "publishedAt": "2026-12-27",
+  "updatedAt": "2026-12-27",
+  "quickRead": {
+    "readingMinutes": 4,
+    "tldr": "Every system-design article on this site cites one shared fictional e-commerce baseline — Northloom — split into three explicit traffic tiers (LT: 500 PV/s, AT: 5,000 PV/s, HT: 20,000 PV/s) with a 0.2×–10× seasonal variance band and explicit fan-out multipliers so core articles stay focused on architecture rather than repeating baseline arithmetic.",
+    "keyTakeaways": [
+      "1 page view does not equal 1 backend request: budget 1 HTML/SSR request, 2–5 upstream service calls, 10–20 JS/CSS assets (cold first load), and 20–50 image requests.",
+      "Model three tiers explicitly: Northloom LT (~500 PV/s avg; 200–1,000 PV/s daily band), AT (~5,000 PV/s avg; 1,000–8,000 PV/s typical band), and HT (~20,000 PV/s avg; up to 200,000 PV/s at a 10× flash/BFCM burst).",
+      "Normal retail traffic stays inside a 0.2× trough to ~2×–5× daily/campaign peak, with extreme seasonal events (Black Friday, Cyber Week) capped at 10× average.",
+      "Public reports from Shopify (13.1M edge req/s at BFCM 2026), Zalando (2M ingress req/s, 80–90% service-to-service), and Amazon Prime Day (2.1T+ CloudFront reqs) confirm why fan-out dominates internal RPS."
+    ]
+  },
+  "features": {
+    "audio": false,
+    "pdf": false,
+    "thumbnails": false
+  },
+  "pages": [
+    {
+      "title": "Northloom reference architecture and e-commerce traffic tiers",
+      "navLabel": "Full article",
+      "viewKind": "full",
+      "entry": "pages/index.mdx",
+      "summary": "Canonical traffic tiers (LT, AT, HT), request fan-out multipliers, diurnal/seasonal variance, and verified retail benchmarks used across all Northloom articles."
+    },
+    {
+      "slug": "scenarios",
+      "title": "Capacity sizing scenarios",
+      "navLabel": "Scenarios",
+      "viewKind": "scenarios",
+      "entry": "pages/scenarios.mdx",
+      "summary": "Thought-provoking sizing and fan-out scenarios based on Northloom LT, AT, and HT."
+    },
+    {
+      "slug": "simplified",
+      "title": "Northloom traffic tiers (simplified)",
+      "navLabel": "Simplified",
+      "viewKind": "simplified",
+      "entry": "pages/simplified.mdx",
+      "summary": "Concise cross-postable overview of the three Northloom e-commerce traffic tiers and why 1 page view expands to 30–75 requests."
+    }
+  ],
+  "relations": []
+}

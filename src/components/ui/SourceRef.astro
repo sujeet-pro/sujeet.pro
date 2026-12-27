@@ -1,0 +1,82 @@
+---
+/**
+ * First-class color-coded source citation with hover/focus popover.
+ * Categories:
+ *   - spec:    RFCs, IETF/ECMA/W3C specifications and standards
+ *   - docs:    Official primary source documentation (React, Next.js, AWS, Cloudflare, web.dev, MDN)
+ *   - blog:    Official engineering or vendor blog posts
+ *   - paper:   Academic / peer-reviewed research papers
+ *   - article: Normal articles / miscellaneous references
+ */
+export type SourceCategory = 'spec' | 'docs' | 'blog' | 'paper' | 'article';
+
+interface Props {
+  category: SourceCategory;
+  title: string;
+  url: string;
+  label?: string;
+  publisher?: string;
+  publishedAt?: string;
+  checkedAt?: string;
+  description: string;
+}
+
+const {
+  category,
+  title,
+  url,
+  label,
+  publisher,
+  publishedAt,
+  checkedAt,
+  description,
+} = Astro.props;
+
+const CATEGORY_LABEL: Record<SourceCategory, string> = {
+  spec: 'RFC / Spec',
+  docs: 'Docs',
+  blog: 'Blog',
+  paper: 'Paper',
+  article: 'Article',
+};
+
+const CATEGORY_TAG: Record<SourceCategory, string> = {
+  spec: 'SPEC',
+  docs: 'DOCS',
+  blog: 'BLOG',
+  paper: 'PAPER',
+  article: 'ART',
+};
+
+const displayText = label ?? title;
+---
+
+<span class={`sp-src sp-src-${category}`} data-sp-source={category}>
+  <a
+    class="sp-src-link"
+    href={url}
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    <span class="sp-src-tag" aria-hidden="true">{CATEGORY_TAG[category]}</span>
+    <span class="sp-src-text">{displayText}</span>
+  </a>
+  <span class="sp-src-popover" role="tooltip" data-pagefind-ignore>
+    <span class="sp-src-pop-head">
+      <span class={`sp-src-pill sp-src-pill-${category}`}>{CATEGORY_LABEL[category]}</span>
+      {publisher && <span class="sp-src-pop-pub">{publisher}</span>}
+    </span>
+    <strong class="sp-src-pop-title">{title}</strong>
+    <span class="sp-src-pop-desc">{description}</span>
+    {(publishedAt || checkedAt) && (
+      <span class="sp-src-pop-meta">
+        {publishedAt && <span>Published {publishedAt}</span>}
+        {publishedAt && checkedAt && <span aria-hidden="true"> · </span>}
+        {checkedAt && <span>Checked {checkedAt}</span>}
+      </span>
+    )}
+    <a class="sp-src-pop-btn" href={url} target="_blank" rel="noopener noreferrer">
+      Open {CATEGORY_LABEL[category].toLowerCase()} ↗
+    </a>
+  </span>
+</span>

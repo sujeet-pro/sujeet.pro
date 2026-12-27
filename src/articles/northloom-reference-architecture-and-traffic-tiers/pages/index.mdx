@@ -1,0 +1,93 @@
+import SourceRef from '../../../components/ui/SourceRef.astro';
+import SourceLegend from '../../../components/ui/SourceLegend.astro';
+import FactCheck from '../../../components/ui/FactCheck.astro';
+
+**Northloom** is the shared fictional direct-to-consumer e-commerce reference system used across `sujeet.pro`. Separating the baseline traffic math into one canonical page keeps individual articles concise: each topic cites the exact tier and fan-out multiplier it needs and links back here for the underlying assumptions and industry comparisons.
+
+**Evidence boundary:** Real-world retail numbers below are sourced from primary engineering blogs and press releases checked on **`2026-12-27`**. The three Northloom tiers and request fan-out bands are standardized design frames labeled **`ASSUMPTION:`** — not observed telemetry from a single retailer.
+
+<SourceLegend />
+
+## Why three traffic tiers instead of one
+
+A single "average storefront" baseline breaks down in both directions: sizing an edge shield against a 300 PV/s store wastes engineering effort, while modeling a 20,000 PV/s flash sale with small-store assumptions hides fan-out, cache-key fragmentation, and origin stampedes.
+
+Every article on `sujeet.pro` picks from three clearly defined profiles:
+
+- **Northloom LT (Low Traffic):** Regional specialty retailer or emerging D2C brand.
+- **Northloom AT (Average Traffic):** Established multi-market e-commerce storefront.
+- **Northloom HT (High Traffic):** Large global marketplace or major peak-season retail brand.
+
+## Public retail benchmarks (anchor reality check)
+
+Before setting fictional tier boundaries, anchor the order of magnitude against publicly reported retail infrastructure metrics:
+
+| Platform / Event | Reported Scale | What the metric actually measures | Primary source |
+| --- | --- | --- | --- |
+| **Shopify BFCM 2026** | **13.1M edge req/s** peak; **3.6T** edge requests; **3.42 Tbps**; **117 PB**; **20.8T** DB queries | Multi-tenant global commerce platform across millions of merchants over BFCM weekend | <SourceRef category="blog" label="Shopify Newsroom (BFCM 2026)" title="Shopify merchants power $18.1 billion in sales over Black Friday Cyber Monday" url="https://www.shopify.com/news/bfcm-data-2026" publisher="Shopify" publishedAt="2026-12-01" checkedAt="2026-12-27" description="Official BFCM 2026 report detailing 3.6T edge requests, 13.1M edge req/s peak, 3.42 Tbps edge bandwidth, 20.8T DB queries, and 3.5T DB writes." /> <FactCheck status="verified" claim="Shopify peaked at 13.1M edge req/s and 3.42 Tbps during BFCM 2026" sourceTitle="Shopify BFCM 2026 Newsroom" sourceUrl="https://www.shopify.com/news/bfcm-data-2026" sourceCategory="blog" checkedAt="2026-12-27" method="Read primary Shopify press release directly." statement="Traffic peaked at 13.1 million requests per second on edge, with our edge serving 3.42 terabits per second on Black Friday." /> |
+| **Shopify BFCM 2024 & 2025 prep** | **284M edge req/min** (~4.73M req/s) & **80M app req/min** (~1.33M req/s) in 2024; **200M req/min** p99 rehearsal in 2025 | Edge-to-app-server ratio (~3.55:1 at peak) showing CDN absorption before application compute | <SourceRef category="blog" label="Shopify Engineering (2025)" title="How we prepare Shopify for BFCM (2025)" url="https://shopify.engineering/bfcm-readiness-2025" publisher="Shopify Engineering" publishedAt="2025-11-20" checkedAt="2026-12-27" description="Engineering readiness write-up documenting BFCM 2024 peaks (284M edge rpm, 80M app server rpm, 12 TB/min) and 2025 scale-test rehearsals up to 200M rpm." /> |
+| **Zalando Ingress & Cyber Week** | **2M req/s** max ingress; **500k–1M req/s** daily; **80–90%** service-to-service; **7,200** peak orders/min (Cyber Week 2019) | Single major European fashion retailer; illustrates internal fan-out far exceeding external page views | <SourceRef category="blog" label="Zalando Skipper (2025)" title="Scaling Beyond Limits: Harnessing Route Server for a Stable Cluster" url="https://engineering.zalando.com/posts/2025/02/scaling-beyond-limits-harnessing-route-server-for-a-stable-cluster.html" publisher="Zalando Engineering" publishedAt="2025-02-17" checkedAt="2026-12-27" description="Production scale of Zalando's Skipper ingress fleet: 200 Kubernetes clusters, 15,000 Ingresses, up to 2M req/s, 80-90% authenticated service-to-service calls." /> <SourceRef category="blog" label="Zalando Cyber Week (2020)" title="How Zalando prepares for Cyber Week" url="https://engineering.zalando.com/posts/2020/10/how-zalando-prepares-for-cyber-week.html" publisher="Zalando Engineering" publishedAt="2020-10-08" checkedAt="2026-12-27" description="Cyber Week 2019 peak of 7,200 orders/min (+71% YoY from 4,200), SRE production readiness reviews, and live production load testing." /> |
+| **Amazon Prime Day 2026** | **2.1T+** CloudFront HTTP requests over global week; **192M req/s** DynamoDB peak; **2.1T req/min** ElastiCache peak | Hyperscale global retail + multi-service backend spanning Alexa, storefronts, and fulfillment | <SourceRef category="blog" label="AWS News Blog (Prime Day 2026)" title="All the numbers: Amazon Prime Day 2026 powered by AWS" url="https://aws.amazon.com/blogs/aws/all-the-numbers-amazon-prime-day-2026-powered-by-aws/" publisher="AWS News Blog" publishedAt="2026-10-06" checkedAt="2026-12-27" description="Official AWS recap of Prime Day 2026 (June 23-26, 2026) covering CloudFront, DynamoDB, ElastiCache, Aurora, Lambda, and Kinesis peaks." /> <FactCheck status="verified" claim="DynamoDB peaked at 192M req/s and CloudFront delivered 2.1T+ HTTP requests during Prime Day 2026" sourceTitle="AWS News Blog — Prime Day 2026" sourceUrl="https://aws.amazon.com/blogs/aws/all-the-numbers-amazon-prime-day-2026-powered-by-aws/" sourceCategory="blog" checkedAt="2026-12-27" method="Read primary AWS News Blog recap directly." statement="Over the course of Prime Day 2026, DynamoDB peaked at 192 million requests per second and CloudFront delivered over 2.1 trillion HTTP requests during the global week." /> |
+
+**Key takeaway from real data:** Notice Zalando's explicit ratio — **80–90% of cluster RPS is service-to-service**, not browser page views. And Shopify's BFCM 2024 peak shows **284M edge req/min vs. 80M app-server req/min** (~3.55× absorbed before app compute). Those two ratios shape Northloom's fan-out model below.
+
+## The three Northloom traffic tiers (`ASSUMPTION:`)
+
+All tier figures measure **external HTML / page-view arrival rate (PV/s)** first, then derive downstream load using the explicit fan-out multipliers in the next section.
+
+**Variance rule (`ASSUMPTION:`):** Across a normal day and seasonal retail calendar, page-view traffic spans **`0.2×` (overnight trough) to `10×` (maximum flash-sale / BFCM spike)** around each tier's average. For everyday capacity planning we also quote the **typical operating band** alongside the **10× extreme ceiling**.
+
+| Tier | Representative storefront | Avg page views / sec (PV/s) | Avg page views / min | Typical operating range | Extreme peak ceiling (up to 10×) | Monthly page views (30-day) | Reference catalog (`ASSUMPTION:`) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **Northloom LT** (Low traffic) | Regional D2C / specialty retailer | **~500 PV/s** | 30,000 PV/min | **200 – 1,000 PV/s** (`0.4× – 2×`) | **5,000 PV/s** (300K PV/min) | 1.296B PV/mo | 20K SKUs / 100K variants |
+| **Northloom AT** (Average traffic) | Multi-market mid-size / large retailer | **~5,000 PV/s** | 300,000 PV/min | **1,000 – 8,000 PV/s** (`0.2× – 1.6×`) | **50,000 PV/s** (3.0M PV/min) | 12.96B PV/mo | 200K SKUs / 1M variants |
+| **Northloom HT** (High traffic) | Global high-scale retail platform | **~20,000 PV/s** | 1,200,000 PV/min | **4,000 – 50,000 PV/s** (`0.2× – 2.5×`) | **200,000 PV/s** (12.0M PV/min) | 51.84B PV/mo | 2M+ SKUs / 10M+ variants |
+
+*Arithmetic check (`30 days = 2,592,000 s`):*
+- **LT:** `500 × 2,592,000 = 1,296,000,000` (1.296B PV/mo)
+- **AT:** `5,000 × 2,592,000 = 12,960,000,000` (12.96B PV/mo)
+- **HT:** `20,000 × 2,592,000 = 51,840,000,000` (51.84B PV/mo)
+
+## Request fan-out per page view (`ASSUMPTION:`)
+
+One shopper opening a page triggers different request shapes depending on whether it is a **cold first load** (empty browser cache) or an **in-page / client-side navigation** (warm browser cache for immutable JS/CSS):
+
+| Request class | Per cold first load | Per in-page navigation | Primary serving layer | Cacheability |
+| --- | --- | --- | --- | --- |
+| **HTML / SSR document** | **1 req** | **0–1 req** (full nav vs soft nav / RSC payload) | CDN edge cache, ISR, or SSR origin | Public shell cacheable; user fragments `private, no-store` |
+| **Upstream service calls** (catalog, pricing, inventory, recs, session) | **2–5 req** | **2–5 req** | Internal RPC / microservices | Short TTL, in-process cache, or uncached read |
+| **JS / CSS static assets** | **10–20 req** | **0–3 req** (lazy route chunks only) | CDN edge + browser cache | Content-hashed, `max-age=31536000, immutable` |
+| **Images** (hero, gallery, thumbnails, responsive sizes) | **20–50 req** | **10–30 req** (lazy-loaded viewport images) | Image CDN / edge cache | Long-lived immutable/versioned URLs |
+
+**Total edge requests per cold page view:** `1 + 10–20 + 20–50 = 31–71 HTTP edge requests/PV` (midpoint ≈ **50 edge req/PV**, excluding internal upstream RPCs).
+
+## Derived RPS across LT, AT, and HT (midpoint fan-out)
+
+Using conservative midpoints (`1 HTML`, `3.5 upstream RPCs`, `15 JS/CSS assets`, `35 images` = **51 edge req/PV** on cold loads) for back-of-the-envelope capacity sizing:
+
+| Layer (at tier average PV/s) | Northloom LT (`500 PV/s`) | Northloom AT (`5,000 PV/s`) | Northloom HT (`20,000 PV/s`) |
+| --- | --- | --- | --- |
+| **HTML / SSR arrival** (`1×`) | 500 req/s | 5,000 req/s | 20,000 req/s |
+| **Upstream internal services** (`2–5×`, mid `3.5×`) | 1,000 – 2,500 req/s (mid 1,750) | 10,000 – 25,000 req/s (mid 17,500) | 40,000 – 100,000 req/s (mid 70,000) |
+| **JS / CSS edge requests** (`10–20×`, cold load) | 5,000 – 10,000 req/s | 50,000 – 100,000 req/s | 200,000 – 400,000 req/s |
+| **Image edge requests** (`20–50×`) | 10,000 – 25,000 req/s | 100,000 – 250,000 req/s | 400,000 – 1,000,000 req/s |
+| **Total cold-load edge RPS** (`31–71×`, mid `51×`) | **15,500 – 35,500 req/s** | **155,000 – 355,000 req/s** | **620,000 – 1,420,000 req/s** |
+| **10× flash/BFCM edge peak** (`51×` midpoint) | **~255,000 req/s** | **~2.55M req/s** | **~10.2M req/s** |
+
+Look at how well that bottom-right number calibrates against reality: **Northloom HT at a 10× peak (~10.2M edge req/s)** sits right below **Shopify's multi-tenant BFCM 2026 peak (13.1M edge req/s)**, and **Northloom AT's average upstream fan-out (10K–25K internal req/s, up to 250K at 10×)** reflects a realistic single-retailer microservice fleet well below Zalando's 2M req/s ingress ceiling.
+
+## How core articles reference Northloom
+
+Individual articles follow three rules when citing Northloom:
+
+1. **State the tier explicitly** (for example: *"At Northloom LT (500 PV/s avg, 1,000 PV/s typical peak)..."* or *"Across LT/AT/HT..."*).
+2. **Pull only the relevant slice** — caching articles focus on HTML/asset edge RPS and miss spikes; database/search articles focus on the `2–5×` upstream service RPS; image-delivery articles focus on the `20–50×` image fan-out.
+3. **Link back here** instead of re-deriving the full storefront table in every article.
+
+## References
+
+- <SourceRef category="blog" label="Shopify BFCM 2026" title="Shopify merchants power $18.1 billion in sales over Black Friday Cyber Monday" url="https://www.shopify.com/news/bfcm-data-2026" publisher="Shopify Newsroom" publishedAt="2026-12-01" checkedAt="2026-12-27" description="3.6 trillion edge requests, 13.1M req/s edge peak, 3.42 Tbps, 117 PB data, 20.8T DB queries, 3.5T DB writes." />
+- <SourceRef category="blog" label="Shopify BFCM Readiness 2025" title="How we prepare Shopify for BFCM (2025)" url="https://shopify.engineering/bfcm-readiness-2025" publisher="Shopify Engineering" publishedAt="2025-11-20" checkedAt="2026-12-27" description="BFCM 2024 peak edge/app-server metrics (284M / 80M rpm) and 2025 scale-test targets (200M rpm)." />
+- <SourceRef category="blog" label="Zalando Skipper Ingress 2025" title="Scaling Beyond Limits: Harnessing Route Server for a Stable Cluster" url="https://engineering.zalando.com/posts/2025/02/scaling-beyond-limits-harnessing-route-server-for-a-stable-cluster.html" publisher="Zalando Engineering" publishedAt="2025-02-17" checkedAt="2026-12-27" description="Up to 2M req/s ingress traffic; 500K–1M daily fleet RPS; 80–90% service-to-service traffic." />
+- <SourceRef category="blog" label="Zalando Cyber Week 2020" title="How Zalando prepares for Cyber Week" url="https://engineering.zalando.com/posts/2020/10/how-zalando-prepares-for-cyber-week.html" publisher="Zalando Engineering" publishedAt="2020-10-08" checkedAt="2026-12-27" description="7,200 peak orders/min in Cyber Week 2019 and production load testing methodology." />
+- <SourceRef category="blog" label="AWS Prime Day 2026" title="All the numbers: Amazon Prime Day 2026 powered by AWS" url="https://aws.amazon.com/blogs/aws/all-the-numbers-amazon-prime-day-2026-powered-by-aws/" publisher="AWS News Blog" publishedAt="2026-10-06" checkedAt="2026-12-27" description="2.1T+ CloudFront requests over Prime Day week; 192M req/s DynamoDB peak; 2.1T req/min ElastiCache peak." />

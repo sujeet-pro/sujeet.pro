@@ -2,7 +2,7 @@
 
 Pick the first unchecked row unless the owner explicitly selects another topic. The order follows the pilot and roadmap in [the preserved topic plan](editorial-topic-plan.md); remaining topics retain their planned series order. This list tracks editorial completion only: every generated route remains `phase: "idea"` until moved through the article workflow.
 
-Content maturity: F1.1, F1.2, and F2.1 now have substantive, source-grounded draft prose; they remain in `phase: idea` and still require owner/editorial review. The other 168 roadmap entries remain planning outlines. The finalization checkboxes below are unchanged and do not imply publication. For verified legacy file matches, see [the v6 source map](legacy-v6-source-map.md).
+Content maturity: F1.1, F1.2, and F2.1 now have substantive, source-grounded prose; F1.1 and F1.2 are published alongside the shared Northloom reference article. Remaining roadmap entries are planning outlines in `phase: idea`. Finalization checkboxes below track editorial completion and do not imply publication.
 
 | Order | Topic ID | Track | Series | Topic | Draft slug | Finalized |
 | ---: | :--- | :--- | :--- | :--- | :--- | :---: |

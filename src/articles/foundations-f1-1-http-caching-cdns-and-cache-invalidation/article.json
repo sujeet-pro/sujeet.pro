@@ -26,9 +26,9 @@
     "cache-stampede",
     "cpdos"
   ],
-  "version": 2,
+  "version": 3,
   "publishedAt": "2026-12-22",
-  "updatedAt": "2026-12-22",
+  "updatedAt": "2026-12-27",
   "quickRead": {
     "readingMinutes": 5,
     "tldr": "HTTP caching is a correctness policy before it is a hit-ratio project. Classify responses before caching, normalize cache keys to prevent both cross-user leaks and fragmentation, climb the invalidation ladder (versioned URLs before SWR, surrogate keys, and path purges), and protect origins with tiered caching and request collapsing.",
@@ -48,9 +48,33 @@
   "pages": [
     {
       "title": "HTTP caching, CDNs, and cache invalidation",
+      "navLabel": "Full article",
+      "viewKind": "full",
       "entry": "pages/index.mdx",
       "summary": "A self-contained guide to CDN request routing, RFC 9111/9110/5861/8246/9213 caching semantics, cache-key safety, vendor purge limits, origin shielding, stampede and poisoning defenses, and phased rollout. Includes a two-mode deterministic simulator for cache-key privacy and freshness/purge traces."
+    },
+    {
+      "slug": "scenarios",
+      "title": "Caching & invalidation scenarios",
+      "navLabel": "Scenarios",
+      "viewKind": "scenarios",
+      "entry": "pages/scenarios.mdx",
+      "summary": "Interactive scenario-based prompts testing cache-key safety, purge ordering, SWR/SIE trade-offs, and stampede resistance."
+    },
+    {
+      "slug": "simplified",
+      "title": "HTTP caching and CDNs (simplified)",
+      "navLabel": "Simplified",
+      "viewKind": "simplified",
+      "entry": "pages/simplified.mdx",
+      "summary": "Concise cross-postable overview of HTTP caching rules, cache keys, invalidation ladder, and origin protection."
     }
   ],
-  "relations": []
+  "relations": [
+    {
+      "targetSlug": "northloom-reference-architecture-and-traffic-tiers",
+      "kind": "uses-building-block",
+      "reason": "Uses Northloom LT/AT/HT traffic tiers and cold-load asset fan-out multipliers."
+    }
+  ]
 }

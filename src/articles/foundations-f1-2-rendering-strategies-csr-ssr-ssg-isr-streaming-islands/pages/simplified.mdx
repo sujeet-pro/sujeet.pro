@@ -1,0 +1,36 @@
+Picking "CSR" or "SSR" for an entire app usually means either burning origin CPU on static content or burning user phone batteries on JavaScript hydration.
+
+Instead, choose per **page section** (an independent UI slot inside a page — distinct from a geographic market or locale) along **three separate axes**:
+
+1. **Where is HTML generated?** Build time, request time (origin or edge runtime), or the browser.
+2. **When does data become fresh?** Deploy, timer/webhook revalidation, per-request, or live client fetch.
+3. **What JavaScript ships to the browser?** None, isolated islands, partial/selective hydration, resumable handlers, or a full SPA bundle.
+
+## The four request-handling patterns people mix up
+
+"Edge SSR" and "edge cache" are not the same thing. Segregate them cleanly:
+
+- **Edge cache only (SSG / ISR / cached HTML):** CDN serves cached HTML verbatim. Zero request-time compute on hit.
+- **Origin SSR with shared caching:** Origin renders on miss/revalidation; CDN caches under a normalized key (`s-maxage`, `stale-while-revalidate`).
+- **Origin SSR without caching:** `Cache-Control: private, no-store` — fresh per request for cart, checkout, and account pages.
+- **Edge compute (two flavors):**
+  - *Standalone Edge SSR:* Edge runtime renders full HTML from request metadata + edge KV/APIs with **no origin HTML server**.
+  - *Edge HTML transform:* Origin emits a cacheable base page (e.g., a PDP), and edge compute tweaks a few dynamic tags (price, default image, OG tags for `?color`/`?size`) before replying.
+
+## Why Core Web Vitals force nuance
+
+- **LCP (≤ 2.5 s)** rewards having hero text and images discoverable in initial HTML — *unless* slow uncached SSR blows the budget on TTFB.
+- **INP (≤ 200 ms)** replaced FID in March 2024 and measures **every** interaction across the session — heavy client hydration competes directly on the main thread.
+- **CLS (≤ 0.10)** punishes streamed fallbacks or client-fetched islands that don't reserve final dimensions.
+
+## Three rules that prevent expensive mistakes
+
+1. **Streaming doesn't reduce total server work** — it only changes *when* bytes flush. Check `curl --no-buffer` so proxies don't silently undo it.
+2. **Never bake session cookies into shared cached HTML.** Isolate user-specific sections behind `private, no-store` islands or deferred endpoints.
+3. **Verify raw HTML without JavaScript.** Social unfurlers and many automated fetchers never execute your client bundle.
+
+## Read the full guide
+
+For React 19 / Next.js 16+ (`cacheComponents`, two-argument `revalidateTag`), Astro islands & `server:defer`, Nuxt 4, Qwik resumability, verified edge-runtime limits, crawler two-wave rendering, and an interactive strategy lab:
+
+Read the full article: **[Rendering strategies: CSR, SSR, SSG, ISR, streaming, islands](https://sujeet.pro/foundations-f1-2-rendering-strategies-csr-ssr-ssg-isr-streaming-islands/)**.

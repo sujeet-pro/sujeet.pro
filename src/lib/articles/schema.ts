@@ -12,10 +12,27 @@ export const SeriesEntrySchema = z.strictObject({
   slug: Slug,
   title: z.string().min(1),
   description: z.string().min(1),
+  tldr: z.string().min(1).optional(),
+  overview: z.array(z.string().min(1)).optional(),
   pillarSlug: Slug.optional(),
   articles: z.array(Slug).min(1), // unique slugs; order = array index
 });
 export const SeriesFileSchema = z.array(SeriesEntrySchema);
+
+export const SourceCategorySchema = z.enum(['spec', 'docs', 'blog', 'paper', 'article']);
+export type SourceCategory = z.infer<typeof SourceCategorySchema>;
+
+export const SourceEntrySchema = z.strictObject({
+  id: z.string().min(1),
+  category: SourceCategorySchema,
+  title: z.string().min(1),
+  url: z.url(),
+  publisher: z.string().min(1).optional(),
+  publishedAt: z.string().min(1).optional(),
+  description: z.string().min(1),
+  checkedAt: z.string().min(1).optional(),
+});
+export type SourceEntry = z.infer<typeof SourceEntrySchema>;
 
 export const ArticleRelationSchema = z.strictObject({
   targetSlug: Slug,
@@ -56,6 +73,7 @@ export const ArticleManifestBaseSchema = z.strictObject({
     slug: Slug.optional(), // omit for index; must be unique
     title: z.string().min(1),
     navLabel: z.string().min(1).optional(),
+    viewKind: z.enum(['full', 'scenarios', 'simplified']).optional(),
     entry: z.string().regex(/^pages\/[a-z0-9-]+\.mdx$/),
     summary: z.string().min(1),
   })).min(1),
@@ -72,6 +90,12 @@ export const ArticleManifestSchema = ArticleManifestBaseSchema.superRefine((m, c
 });
 
 export const deriveStatus = (phase: string) => (phase === 'published' ? 'published' : 'draft');
+
+export type LifecycleStage = 'potential' | 'in-review' | 'published';
+export const deriveLifecycleStage = (phase: string): LifecycleStage =>
+  phase === 'published' ? 'published' : phase === 'review' ? 'in-review' : 'potential';
+export const isListedOnPublicListing = (phase: string): boolean => phase === 'published' || phase === 'review';
+export const isSearchIndexed = (phase: string): boolean => phase === 'published';
 
 export const AudioScriptSchema = z.strictObject({
   title: z.string().min(1),

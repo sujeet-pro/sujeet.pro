@@ -1,0 +1,26 @@
+Every system-design deep dive needs numbers — otherwise "cache it," "shard it," or "render at the edge" are slogans instead of engineering decisions.
+
+To keep every article on **sujeet.pro** honest and comparable without repeating the same storefront assumptions twenty times, we standardized **Northloom** into three e-commerce traffic tiers grounded in real public retail reports.
+
+## The three tiers at a glance
+
+- **Northloom LT (Low Traffic):** **~500 page views/sec** average (typical daily range 200–1,000 PV/s; up to 5,000 PV/s in a 10× peak event).
+- **Northloom AT (Average Traffic):** **~5,000 page views/sec** average (typical range 1,000–8,000 PV/s; up to 50,000 PV/s at a 10× surge).
+- **Northloom HT (High Traffic):** **~20,000 page views/sec** average (up to 200,000 PV/s at a 10× flash-sale / BFCM peak).
+
+Across normal daily troughs and seasonal peaks, real retail traffic swings roughly **0.2× to 10×** around average.
+
+## Why 1 page view is really 30–75 requests
+
+A shopper loading one product page does not generate one request:
+
+1. **1 HTML / SSR request** for the document shell.
+2. **2–5 upstream service calls** (pricing, inventory, catalog, recommendations, session).
+3. **10–20 JS/CSS asset requests** on cold first load (sharply lower on in-page navigation).
+4. **20–50 image requests** (thumbnails, gallery views, responsive variants).
+
+That multiplier explains why public retail reports look massive on the surface: **Shopify** peaked at **13.1M edge req/s** during BFCM 2026 ([Shopify Newsroom](https://www.shopify.com/news/bfcm-data-2026)), **Zalando** notes that **80–90%** of its ingress traffic (up to 2M req/s) is service-to-service ([Zalando Engineering](https://engineering.zalando.com/posts/2025/02/scaling-beyond-limits-harnessing-route-server-for-a-stable-cluster.html)), and **Amazon Prime Day 2026** served **2.1T+ CloudFront HTTP requests** in a single week ([AWS News Blog](https://aws.amazon.com/blogs/aws/all-the-numbers-amazon-prime-day-2026-powered-by-aws/)).
+
+## Read the full breakdown
+
+For the full tier arithmetic, cold-vs-warm fan-out tables, and verified primary sources, read the canonical article: **[Northloom reference architecture and e-commerce traffic tiers](https://sujeet.pro/northloom-reference-architecture-and-traffic-tiers/)**.
