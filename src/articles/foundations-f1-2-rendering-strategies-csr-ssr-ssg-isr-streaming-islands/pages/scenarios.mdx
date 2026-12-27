@@ -1,0 +1,112 @@
+import ScenarioExplorer from '../../../components/interactive/ScenarioExplorer.tsx';
+
+export const scenarios = [
+  {
+    id: 'f12-pdp-variant-edge',
+    tag: 'Edge SSR vs transform',
+    title: 'Updating price, default image, and OG tags for ?color=navy&size=L',
+    setup: 'Your storefront serves 50,000 SKU variants from an ISR/SSG base PDP. Marketing shares links with `?color=navy&size=L` expecting accurate social preview tags, default hero image, and price in raw HTML.',
+    constraints: [
+      'Cannot prebuild all 100K+ color/size/currency permutations during deploy',
+      'Social link unfurlers do NOT execute client-side JavaScript',
+      'Base PDP description, specs, and reviews are identical across variants',
+    ],
+    question: 'Which rendering pattern fits best without giving up CDN caching?',
+    choices: [
+      {
+        id: 'private-ssr',
+        label: 'Disable caching on all PDPs and run uncached origin SSR on every view.',
+        verdict: 'risky',
+        consequence: 'Throws away 100% of shared cache absorption just to swap 4 fields in the HTML, multiplying origin compute and TTFB linearly with peak traffic.',
+        nextQuestion: 'Which parts of the PDP actually differ when `?color=navy&size=L` is passed?',
+      },
+      {
+        id: 'edge-transform',
+        label: 'Cache the base PDP HTML at the CDN and run a lightweight edge HTML transform (4b) to rewrite price, hero image, and OG meta tags.',
+        verdict: 'strong',
+        consequence: 'Keeps the base document cached at high hit ratio while still returning variant-accurate raw HTML for crawlers and social unfurlers.',
+        nextQuestion: 'Where do you fetch the variant price/stock so the edge transform doesn’t turn into a slow origin round trip?',
+      },
+      {
+        id: 'csr-swap',
+        label: 'Swap the price and OG tags inside `useEffect` on the client.',
+        verdict: 'risky',
+        consequence: 'Browsers see the swap after JS hydration (causing flicker/CLS), and non-JS social preview bots read the wrong default image and price.',
+        nextQuestion: 'Which automated check catches mismatched raw HTML vs. hydrated variant DOM?',
+      },
+    ],
+    reflectionPrompts: [
+      'When would standalone Edge SSR (4a) beat an edge HTML transform (4b) over cached origin HTML?',
+      'How do you keep a stale base HTML shell from disagreeing with a transformed variant price?',
+    ],
+  },
+  {
+    id: 'f12-streaming-buffer',
+    tag: 'Streaming SSR',
+    title: 'You shipped Suspense streaming, yet TTFB still waits 1.8 s',
+    setup: 'A PLP wraps a slow recommendations query (1.6 s) in `<Suspense>`, expecting `onShellReady` to flush the page shell immediately. In production, visitors still see a blank screen for 1.8 s.',
+    constraints: [
+      'Local dev server streams the shell in ~80 ms',
+      'Production sits behind a WAF + CDN reverse proxy',
+    ],
+    question: 'What is the very first thing to verify?',
+    choices: [
+      {
+        id: 'rewrite-qwik',
+        label: 'Rewrite the page using resumability to eliminate hydration cost.',
+        verdict: 'tradeoff',
+        consequence: 'Resumability reduces eager JS replay on the client — it does not fix a proxy buffering the HTTP response before flushing byte 1.',
+        nextQuestion: 'How do you prove with one terminal command whether bytes arrive incrementally?',
+      },
+      {
+        id: 'proxy-buffering',
+        label: 'Check whether the CDN/WAF buffers the full body (`curl --no-buffer`) before releasing chunks.',
+        verdict: 'strong',
+        consequence: 'Any intermediary waiting to compute `Content-Length` or scan full bodies erases early-flush gains completely.',
+        nextQuestion: 'If `onShellReady` already committed HTTP 200 and the recommendations query throws later, how do you surface the failure?',
+      },
+    ],
+    reflectionPrompts: [
+      'Why does `Transfer-Encoding: chunked` only apply to HTTP/1.1 debugging, not HTTP/2 or HTTP/3?',
+      'What happens to non-JS crawlers if critical product links sit inside a streamed Suspense boundary?',
+    ],
+  },
+  {
+    id: 'f12-personalized-boundary',
+    tag: 'Cache boundary',
+    title: 'A personalized greeting sneaks into a cached page',
+    setup: 'A team enables `s-maxage=300` on the homepage for performance, while keeping the header greeting `"Hi, Priya"` rendered on the server inside the same component tree.',
+    constraints: [
+      'CDN caches the homepage HTML under `/`',
+      'Authenticated users share the same path as anonymous visitors',
+    ],
+    question: 'What is the cleanest structural boundary?',
+    choices: [
+      {
+        id: 'split-slot',
+        label: 'Keep the homepage shell publicly cached (SSG/ISR) and load the header greeting via an isolated `server:defer` / `private, no-store` client island.',
+        verdict: 'strong',
+        consequence: 'Preserves shared caching on 95% of the page while guaranteeing zero cross-user leakage of private session state.',
+        nextQuestion: 'How do you reserve the exact height/width of that greeting slot so CLS stays ≤ 0.10?',
+      },
+      {
+        id: 'vary-auth',
+        label: 'Keep rendering it in the cached HTML and add `Vary: Cookie`.',
+        verdict: 'risky',
+        consequence: 'Shatters the cache hit ratio to nearly zero while keeping an error-prone privacy configuration on a public route.',
+        nextQuestion: 'What response header confirms at runtime that private fragments never hit a shared cache?',
+      },
+    ],
+    reflectionPrompts: [
+      'What happens if a Server Component accidentally passes an internal token prop to a Client Component?',
+      'Should bots bypass your personalized header slot completely?',
+    ],
+  },
+];
+
+<ScenarioExplorer
+  client:load
+  scenarios={scenarios}
+  articleUrl="/foundations-f1-2-rendering-strategies-csr-ssr-ssg-isr-streaming-islands/"
+  articleTitle="Rendering strategies: CSR, SSR, SSG, ISR, streaming, islands"
+/>

@@ -162,7 +162,7 @@ The new layer on top of that bar is the e-commerce brief, the outcome lever, and
 
 ### The reference pair: the bar every post must clear
 
-The target for each post combines two existing pieces: the depth of the [legacy URL shortener post](https://projects.sujeet.pro/legacy-personal-site/v6/articles/url-shortener-design.html) and the interactivity of the [URL redirection service lab](https://sujeet.pro/design-url-redirection-service/).
+The target for each post combines deep primary-sourced engineering analysis with the interactivity of the [URL redirection service lab](https://sujeet.pro/design-url-redirection-service/).
 
 | Keep from the depth post | Keep from the interactive post | Add (neither has it yet) |
 | --- | --- | --- |

@@ -7,9 +7,11 @@ import {
   EvolutionSchema,
   SeriesFileSchema,
   TopologySchema,
+  deriveLifecycleStage,
   deriveStatus,
   type CostModel,
   type Evolution,
+  type LifecycleStage,
   type Topology,
 } from './schema';
 import { checkEvolutionRefs, formatIssues, type RefIssue } from './evolution';
@@ -32,6 +34,7 @@ export interface RegistryPage {
   slug: string | undefined;
   title: string;
   navLabel: string;
+  viewKind: 'full' | 'scenarios' | 'simplified' | undefined;
   summary: string;
   entry: string;
   /** Trailing-slash URL: `/<slug>/` or `/<slug>/<page>/` */
@@ -52,6 +55,7 @@ export interface RegistryEntry {
   manifest: ArticleManifest;
   slug: string;
   status: 'published' | 'draft';
+  lifecycleStage: LifecycleStage;
   pages: RegistryPage[];
   evolution?: ArticleEvolution;
 }
@@ -164,6 +168,7 @@ function build(): { entries: RegistryEntry[]; series: SeriesEntry[]; prototypes:
         slug: p.slug,
         title: p.title,
         navLabel: p.navLabel ?? p.title,
+        viewKind: p.viewKind,
         summary: p.summary,
         entry: p.entry,
         url: p.slug ? `/${manifest.slug}/${p.slug}/` : `/${manifest.slug}/`,
@@ -175,6 +180,7 @@ function build(): { entries: RegistryEntry[]; series: SeriesEntry[]; prototypes:
       manifest,
       slug: manifest.slug,
       status: deriveStatus(manifest.phase) as RegistryEntry['status'],
+      lifecycleStage: deriveLifecycleStage(manifest.phase),
       pages,
       evolution: loadEvolution(manifest.slug),
     });
@@ -223,6 +229,8 @@ const registry = build();
 
 export const getAllArticles = (): RegistryEntry[] => registry.entries;
 export const getPublishedArticles = (): RegistryEntry[] => registry.entries.filter((e) => e.status === 'published');
+export const getInReviewArticles = (): RegistryEntry[] => registry.entries.filter((e) => e.lifecycleStage === 'in-review');
+export const getPotentialArticles = (): RegistryEntry[] => registry.entries.filter((e) => e.lifecycleStage === 'potential');
 export const getDraftArticles = (): RegistryEntry[] => registry.entries.filter((e) => e.status === 'draft');
 export const getArticle = (slug: string): RegistryEntry | undefined => registry.entries.find((e) => e.slug === slug);
 /** Validated evolution bundle (evolution + topology + cost models) for an article, if it has one. */

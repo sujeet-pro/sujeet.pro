@@ -1,0 +1,48 @@
+HTTP caching looks simple until a bad header leaks someone else's account page or a single purge drops your origin.
+
+Think of caching as a **correctness policy first** and a **speed optimization second**. Every shared cache (CDN or reverse proxy) sits on one short path:
+
+```text
+Browser (private) -> Edge PoP (L1 shared) -> Origin Shield (L2 shared) -> Origin
+```
+
+## 1. The three headers people mix up most
+
+- **`no-cache`** does **not** mean "don't cache." It means *store it, but revalidate before reusing*.
+- **`no-store`** forbids storing the request or response anywhere.
+- **`private`** allows the user's browser to store it, while forbidding shared caches (CDNs) from storing it.
+
+For account pages, checkout, or errors carrying sensitive context, emit **`Cache-Control: private, no-store`**.
+
+## 2. The cache key governs correctness
+
+If a request input changes the response body (locale, currency, device class, SKU filter), that input must be in the cache key — or the response must bypass the shared cache.
+
+- **Too narrow:** User A sees User B's page (or French shoppers see English).
+- **Too wide:** Marketing params like `utm_*` and `fbclid` shatter one hot object into thousands of cold entries.
+
+Strip tracking query parameters and normalize `Accept-Encoding` / `Accept-Language` before cache lookup. Never treat `Vary: Cookie` as a security boundary.
+
+## 3. Climb the invalidation ladder
+
+Prefer mechanisms that avoid global purges before ones that trigger them:
+
+1. **Content-hashed URLs + `immutable`** (`/app.8f3c1e2a.js` with `max-age=31536000, immutable`) — zero purges.
+2. **Short `s-maxage` + `stale-while-revalidate` + `stale-if-error`** — bounded staleness, survives origin blips.
+3. **Tag / surrogate-key purge** — invalidate logical groups (`product-123`) after an update.
+4. **Path purge** — emergency removals.
+5. **Purge everything** — last resort only.
+
+Use **hard purge** when stale data is unacceptable even once (security/legal takedowns). Use **soft purge** for routine content updates so origins refresh without a miss storm — and always finish your origin rollout **before** calling purge.
+
+## 4. Protect your origin from the 50× spike
+
+At a **98% hit ratio**, your origin only sees **2%** of traffic. When a hard purge or simultaneous expiry drops hit ratio to **0%**, origin load jumps **50×** instantly (`1 / 0.02`).
+
+Pair **tiered caching / Origin Shield**, **request collapsing**, **`stale-while-revalidate`**, and **`stale-if-error`** so a single hot key cannot topple your backend.
+
+## Go deeper
+
+Want the exact RFC rules (9111/9110/5861/8246/9213), verified CloudFront/Cloudflare/Fastly/Akamai/Google purge limits, CPDoS & web cache deception defenses, and an interactive cache-key simulator?
+
+Read the full article: **[HTTP caching, CDNs, and cache invalidation](https://sujeet.pro/foundations-f1-1-http-caching-cdns-and-cache-invalidation/)**.

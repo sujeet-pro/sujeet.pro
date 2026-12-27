@@ -12,6 +12,7 @@ import { AudioChaptersOutputSchema } from '../lib/articles/schema';
 import { mediaUrl } from '../lib/media.ts';
 import { spConfig } from '../../sp.config.ts';
 import CopyAiPrompt from '../components/CopyAiPrompt.tsx';
+import FactCheckModal from '../components/ui/FactCheckModal.tsx';
 
 interface Props {
   article: RegistryEntry;
@@ -22,7 +23,18 @@ interface Props {
 }
 
 const { article, page, isDraft, navSeries, seriesSlugs } = Astro.props;
-const { manifest } = article;
+const { manifest, lifecycleStage } = article;
+const isPotential = lifecycleStage === 'potential';
+const isInReview = lifecycleStage === 'in-review';
+const isSimplified = page.viewKind === 'simplified';
+const isScenarios = page.viewKind === 'scenarios';
+const canonicalPath = isSimplified ? `/${article.slug}/` : page.url;
+const fullArticleUrl = new URL(`/${article.slug}/`, spConfig.siteUrl).href;
+const tocHeadings =
+  !article.evolution && !isScenarios
+    ? (page.module.getHeadings?.() ?? []).filter((h) => h.depth === 2 || h.depth === 3)
+    : [];
+const showToc = tocHeadings.length >= 2;
 const fmt = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 const pdfExists = fs.existsSync(path.join(process.cwd(), 'src', 'articles', article.slug, 'exports', `${article.slug}.pdf`));
@@ -97,7 +109,7 @@ const jsonLd: Record<string, unknown>[] = isDraft
       {
         '@context': 'https://schema.org',
         '@type': 'TechArticle',
-        mainEntityOfPage: abs(page.url),
+        mainEntityOfPage: abs(canonicalPath),
         headline: page.isIndex ? manifest.title : `${page.title} · ${manifest.title}`,
         description,
         datePublished: manifest.publishedAt,
@@ -122,9 +134,9 @@ const noscriptCss = primarySlug
 <BaseLayout
   title={title}
   description={description}
-  canonicalPath={page.url}
+  canonicalPath={canonicalPath}
   noindex={isDraft}
-  pagefindBody={!isDraft}
+  pagefindBody={!isDraft && !isSimplified && !isScenarios}
   hasPdf={!!pdfUrl}
   pdfUrl={pdfUrl}
   navSeries={navSeries}
@@ -166,7 +178,7 @@ const noscriptCss = primarySlug
         nav.length > 0 && (
           <>
             <span class="sp-crumb-sep" aria-hidden="true">›</span>
-            <a class="sp-crumb-link" href="/#series">Series</a>
+            <a class="sp-crumb-link" href="/series/">Series</a>
             <span class="sp-crumb-sep" aria-hidden="true">›</span>
           </>
         )
@@ -246,12 +258,31 @@ const noscriptCss = primarySlug
     }
   </div>
 
+  {isPotential && (
+    <aside class="sp-stage-banner sp-stage-banner-potential" role="note" data-pagefind-ignore>
+      <div>
+        <strong>Potential article · Idea phase</strong>
+        <span>This topic is unlisted, not indexed, and not yet written or reviewed. No PDF or audio edition is generated.</span>
+      </div>
+    </aside>
+  )}
+
+  {isInReview && (
+    <aside class="sp-stage-banner sp-stage-banner-review" role="note" data-pagefind-ignore>
+      <div>
+        <strong>Draft · Needs Review</strong>
+        <span>This article is actively being reviewed and improved. Review is not yet complete; it is excluded from search indexing, sitemaps, and RSS, and no PDF or audio edition is generated.</span>
+      </div>
+    </aside>
+  )}
+
   <header class="sp-article-header">
     <p class="sp-article-meta">
       <span>{archetypeLabel(manifest.archetype)}</span>
       <span aria-hidden="true"> · </span>
       <span>Updated {fmt(manifest.updatedAt)}</span>
-      {isDraft && <span class="sp-draft-badge">Draft · unlisted</span>}
+      {isPotential && <span class="sp-draft-badge sp-badge-potential">Draft · Potential article</span>}
+      {isInReview && <span class="sp-draft-badge sp-badge-review">Draft · Needs review</span>}
     </p>
     <h1 class="sp-article-title">{manifest.title}</h1>
     {manifest.subtitle && <p class="sp-article-subtitle sp-measure">{manifest.subtitle}</p>}
@@ -281,7 +312,7 @@ const noscriptCss = primarySlug
 
   {
     article.pages.length > 1 && (
-      <nav class="sp-tabs" aria-label="Article pages">
+      <nav class="sp-tabs" aria-label="Article views">
         {article.pages.map((p) => (
           <a class="sp-tab" href={p.url} aria-current={p.url === page.url ? 'page' : undefined}>
             {p.navLabel}
@@ -291,15 +322,67 @@ const noscriptCss = primarySlug
     )
   }
 
-  <div class="sp-article-body">
-    <slot />
-  </div>
+  {isSimplified && (
+    <aside class="sp-stage-banner sp-stage-banner-simplified" role="note" data-pagefind-ignore>
+      <div>
+        <strong>Simplified edition</strong>
+        <span>
+          Concise cross-posting version for LinkedIn Articles and other publishing platforms. Canonical URL:{' '}
+          <a href={`/${article.slug}/`} class="sp-mono">{fullArticleUrl}</a>
+        </span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="sp-action-btn" data-sp-copy-canonical={fullArticleUrl}>
+          Copy canonical URL
+        </button>
+        <a class="sp-action-btn" href={`/${article.slug}/`}>Read full article →</a>
+      </div>
+    </aside>
+  )}
+
+  {showToc ? (
+    <div class="sp-article-with-toc">
+      <div class="sp-article-maincol">
+        <details class="sp-toc-mobile" data-pagefind-ignore>
+          <summary>On this page ({tocHeadings.length})</summary>
+          <ul class="sp-toc-list">
+            {tocHeadings.map((h) => (
+              <li class={h.depth === 3 ? 'sp-toc-h3' : 'sp-toc-h2'}>
+                <a class="sp-toc-link" href={`#${h.slug}`} data-sp-toc-link={h.slug}>{h.text}</a>
+              </li>
+            ))}
+          </ul>
+        </details>
+        <div class="sp-article-body">
+          <slot />
+        </div>
+      </div>
+      <aside class="sp-toc-aside" aria-label="Table of contents" data-pagefind-ignore>
+        <nav aria-label="On this page">
+          <p class="sp-toc-title">On this page</p>
+          <ul class="sp-toc-list">
+            {tocHeadings.map((h) => (
+              <li class={h.depth === 3 ? 'sp-toc-h3' : 'sp-toc-h2'}>
+                <a class="sp-toc-link" href={`#${h.slug}`} data-sp-toc-link={h.slug}>{h.text}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </aside>
+    </div>
+  ) : (
+    <div class="sp-article-body">
+      <slot />
+    </div>
+  )}
 
   <ConnectionsPanel slug={article.slug} />
 
   <div class="sp-article-footer">
     <slot name="footer" />
   </div>
+
+  <FactCheckModal client:idle />
 
   <Fragment slot="audio">
     {
@@ -474,7 +557,141 @@ const noscriptCss = primarySlug
   window.addEventListener('resize', () => {
     if (isOpen()) clamp();
   });
-  document.addEventListener('astro:page-load', sync);
-  document.addEventListener('astro:before-swap', () => closeMenu(false));
+
+  // Smooth scroll + URL update for heading anchor (#) links and Table of Contents links.
+  function scrollToAnchor(id: string): void {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    const hash = `#${encodeURIComponent(id)}`;
+    if (location.hash !== hash) history.replaceState(history.state, '', `${location.pathname}${location.search}${hash}`);
+    setActiveToc(id);
+  }
+
+  function setActiveToc(id: string): void {
+    const links = document.querySelectorAll<HTMLAnchorElement>('[data-sp-toc-link]');
+    for (const a of links) {
+      const active = a.dataset.spTocLink === id;
+      a.classList.toggle('is-active', active);
+      if (active) a.setAttribute('aria-current', 'location');
+      else a.removeAttribute('aria-current');
+    }
+  }
+
+  document.addEventListener('click', (ev) => {
+    const t = ev.target as Element | null;
+    if (!t) return;
+    const tocLink = t.closest<HTMLAnchorElement>('[data-sp-toc-link]');
+    if (tocLink?.dataset.spTocLink) {
+      ev.preventDefault();
+      scrollToAnchor(tocLink.dataset.spTocLink);
+      const det = tocLink.closest('details');
+      if (det) det.open = false;
+      return;
+    }
+    const anchor = t.closest<HTMLAnchorElement>('.sp-heading-anchor');
+    if (anchor) {
+      const href = anchor.getAttribute('href') ?? '';
+      if (href.startsWith('#')) {
+        ev.preventDefault();
+        scrollToAnchor(decodeURIComponent(href.slice(1)));
+      }
+      return;
+    }
+    const copyBtn = t.closest<HTMLButtonElement>('[data-sp-copy-canonical]');
+    if (copyBtn?.dataset.spCopyCanonical) {
+      const val = copyBtn.dataset.spCopyCanonical;
+      navigator.clipboard?.writeText(val).then(() => {
+        const prev = copyBtn.textContent;
+        copyBtn.textContent = 'Copied URL ✓';
+        setTimeout(() => { copyBtn.textContent = prev; }, 1600);
+      }).catch(() => {});
+    }
+  });
+
+  // Viewport clamping for source & fact-check hover/focus popovers so they never overflow.
+  function clampPopover(wrap: Element): void {
+    const pop = wrap.querySelector<HTMLElement>('.sp-src-popover, .sp-fact-popover');
+    if (!pop) return;
+    pop.style.left = '0px';
+    const r = pop.getBoundingClientRect();
+    const vw = root.clientWidth;
+    if (r.right > vw - 12) {
+      pop.style.left = `${vw - 12 - r.right}px`;
+    } else if (r.left < 12) {
+      pop.style.left = `${12 - r.left}px`;
+    }
+  }
+  document.addEventListener('pointerover', (ev) => {
+    const wrap = (ev.target as Element | null)?.closest('.sp-src, .sp-fact');
+    if (wrap) clampPopover(wrap);
+  });
+  document.addEventListener('focusin', (ev) => {
+    const wrap = (ev.target as Element | null)?.closest('.sp-src, .sp-fact');
+    if (wrap) clampPopover(wrap);
+  });
+
+  // Scroll-spy for the desktop sticky right-hand TOC.
+  let tocObserver: IntersectionObserver | undefined;
+  function initTocSpy(): void {
+    tocObserver?.disconnect();
+    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('.sp-toc-aside [data-sp-toc-link]'));
+    if (links.length === 0) return;
+    const ids = links.map((a) => a.dataset.spTocLink!).filter(Boolean);
+    const headings = ids.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
+    if (headings.length === 0) return;
+    if (location.hash) {
+      const h = decodeURIComponent(location.hash.slice(1));
+      if (ids.includes(h)) setActiveToc(h);
+    } else {
+      setActiveToc(headings[0].id);
+    }
+    tocObserver = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target.id) setActiveToc(visible[0].target.id);
+      },
+      { rootMargin: '-80px 0px -65% 0px', threshold: 0 },
+    );
+    for (const h of headings) tocObserver.observe(h);
+  }
+
+  // Place accessible `#` anchor links as siblings next to h2-h4 headings inside .sp-prose (idempotent).
+  // Sibling placement keeps heading accessible names and textContent pure (WCAG + exact role queries),
+  // and skipping astro-island avoids React hydration mismatch #418.
+  function enhanceHeadingAnchors(): void {
+    const headings = document.querySelectorAll<HTMLElement>('.sp-prose :is(h2, h3, h4)[id]');
+    for (const h of headings) {
+      if (h.closest('astro-island')) continue;
+      if (h.parentElement?.classList.contains('sp-heading-row')) continue;
+      const label = h.textContent?.trim();
+      const row = document.createElement('div');
+      row.className = `sp-heading-row sp-heading-row-${h.tagName.toLowerCase()}`;
+      const a = document.createElement('a');
+      a.className = 'sp-heading-anchor';
+      a.href = `#${encodeURIComponent(h.id)}`;
+      a.setAttribute('data-sp-heading-anchor', '');
+      a.setAttribute('data-pagefind-ignore', '');
+      a.setAttribute('aria-label', label ? `Link to section: ${label}` : `Link to section ${h.id}`);
+      h.parentNode?.insertBefore(row, h);
+      row.appendChild(h);
+      row.appendChild(a);
+    }
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    sync();
+    enhanceHeadingAnchors();
+    initTocSpy();
+  });
+  document.addEventListener('astro:before-swap', () => {
+    closeMenu(false);
+    tocObserver?.disconnect();
+  });
   sync();
+  enhanceHeadingAnchors();
+  initTocSpy();
 </script>

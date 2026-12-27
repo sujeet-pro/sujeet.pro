@@ -2,30 +2,90 @@
 import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ArticleCard from '../../components/ui/ArticleCard.astro';
-import { getArticle } from '../../lib/articles/registry';
-import { buildGraphIndex } from '../../lib/graph/build-graph';
+import { getArticle, getInReviewArticles, getPublishedArticles, getSeries } from '../../lib/articles/registry';
 
-// Published members only; a series with no published article gets no hub (§3).
-export const getStaticPaths = (() =>
-  buildGraphIndex().index.series.map((s) => ({ params: { series: s.slug }, props: { s } }))) satisfies GetStaticPaths;
+// Published members plus any in-review articles (marked Draft · Needs review, noindex).
+// Potential / idea articles are never linked from public series pages.
+export const getStaticPaths = (() => {
+  const pubSet = new Set(getPublishedArticles().map((a) => a.slug));
+  const revSet = new Set(getInReviewArticles().map((a) => a.slug));
+  return getSeries()
+    .filter((s) => s.articles.some((slug) => pubSet.has(slug) || revSet.has(slug)))
+    .map((s) => ({ params: { series: s.slug }, props: { s } }));
+}) satisfies GetStaticPaths;
 
 const { s } = Astro.props;
-const members = s.articles.map((slug) => getArticle(slug)!);
+const allEntries = s.articles.map((slug) => getArticle(slug)!).filter(Boolean);
+const publishedMembers = allEntries.filter((a) => a.lifecycleStage === 'published');
+const listedMembers = allEntries.filter((a) => a.lifecycleStage === 'published' || a.lifecycleStage === 'in-review');
+const inReviewCount = listedMembers.filter((a) => a.lifecycleStage === 'in-review').length;
+const potentialCount = allEntries.length - listedMembers.length;
 ---
 
-<BaseLayout title={`${s.title} · sujeet.pro`} description={s.description} canonicalPath={`/series/${s.slug}/`}>
+<BaseLayout title={`${s.title} · Series · sujeet.pro`} description={s.tldr ?? s.description} canonicalPath={`/series/${s.slug}/`}>
   <nav class="sp-page-crumbs" aria-label="Breadcrumb">
-    <a href="/">Home</a><span aria-hidden="true">›</span><a href="/#series">Series</a><span aria-hidden="true">›</span>
+    <a href="/">Home</a><span aria-hidden="true">›</span><a href="/series/">Series</a><span aria-hidden="true">›</span>
     <span aria-current="page">{s.title}</span>
   </nav>
   <div class="sp-page-hero">
     <div class="sp-page-eyebrow">
-      <span>Series</span><span class="sp-page-eyebrow-muted">· {members.length} {members.length === 1 ? 'article' : 'articles'}</span>
+      <span>Series</span>
+      <span class="sp-page-eyebrow-muted">
+        · {publishedMembers.length} published
+        {inReviewCount > 0 ? ` · ${inReviewCount} in review` : ''}
+      </span>
     </div>
     <h1>{s.title}</h1>
     <p>{s.description}</p>
   </div>
-  <ol class="sp-card-grid" aria-label={`Articles in ${s.title}`}>
-    {members.map((a, i) => <ArticleCard entry={a} ctx={s.slug} position={i + 1} />)}
+
+  {(s.tldr || (s.overview && s.overview.length > 0)) && (
+    <section class="sp-series-tldr" aria-label="Series overview">
+      <div class="sp-quickread-head">
+        <span class="sp-quickread-label">TL;DR · What this series covers</span>
+      </div>
+      {s.tldr && <p>{s.tldr}</p>}
+      {s.overview && s.overview.length > 0 && (
+        <ul>
+          {s.overview.map((item) => <li>{item}</li>)}
+        </ul>
+      )}
+      {potentialCount > 0 && (
+        <p style="margin:10px 0 0;font-size:0.82rem;color:var(--sp-ink-muted);">
+          {potentialCount} additional {potentialCount === 1 ? 'topic is' : 'topics are'} planned in the backlog and not listed publicly yet.
+        </p>
+      )}
+    </section>
+  )}
+
+  <h2 class="sp-section-title">Reading order</h2>
+  <ol class="sp-series-order-list" aria-label={`Ordered articles in ${s.title}`}>
+    {listedMembers.map((a, i) => (
+      <li class="sp-series-order-item">
+        <span class="sp-card-pos">{i + 1}</span>
+        <div>
+          <a href={`/${a.slug}/?ctx=series:${s.slug}`}>{a.manifest.title}</a>
+          <p class="sp-series-order-desc">{a.manifest.quickRead?.tldr ?? a.manifest.subtitle}</p>
+        </div>
+        <div class="sp-series-order-meta" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+          {a.lifecycleStage === 'in-review' ? (
+            <span class="sp-card-badge sp-badge-review">Draft · Needs review</span>
+          ) : (
+            a.manifest.quickRead && (
+              <span class="sp-card-badge">{a.manifest.quickRead.readingMinutes} min summary</span>
+            )
+          )}
+        </div>
+      </li>
+    ))}
   </ol>
+
+  {publishedMembers.length > 0 && (
+    <>
+      <h2 class="sp-section-title">Published articles</h2>
+      <ol class="sp-card-grid" aria-label={`Articles in ${s.title}`}>
+        {publishedMembers.map((a, i) => <ArticleCard entry={a} ctx={s.slug} position={i + 1} />)}
+      </ol>
+    </>
+  )}
 </BaseLayout>

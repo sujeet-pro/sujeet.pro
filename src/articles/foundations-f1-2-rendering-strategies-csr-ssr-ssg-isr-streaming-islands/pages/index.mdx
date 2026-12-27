@@ -1,4 +1,9 @@
 import RenderingStrategyLab from '../components/RenderingStrategyLab';
+import SourceRef from '../../../components/ui/SourceRef.astro';
+import SourceLegend from '../../../components/ui/SourceLegend.astro';
+import FactCheck from '../../../components/ui/FactCheck.astro';
+import ArticleRef from '../../../components/ui/ArticleRef.astro';
+import Callout from '../../../components/ui/Callout.astro';
 
 Every web route makes three separate engineering decisions: where HTML is generated, when the underlying data becomes fresh, and which JavaScript executes in the browser. Picking an acronym for the entire application conflates those choices and pushes either unnecessary origin compute onto static pages or unnecessary JavaScript onto the user's main thread.
 
@@ -6,9 +11,15 @@ Every web route makes three separate engineering decisions: where HTML is genera
 
 **Evidence boundary:** All framework behaviors, APIs, quotas, and metric thresholds below are verified against official primary sources as of **2026-12-22**. No earlier unverified point-in-time latency estimates, build durations, cold-start figures, or gzip bundle-size estimates are carried forward without a reproducible benchmark revision. Where the fictional **Northloom** design frame introduces unverified values, they are marked **`ASSUMPTION:`**.
 
+<SourceLegend />
+
 ## The three-axis mental model
 
-Stop asking "CSR or SSR?" for an entire app. Evaluate each route — and each independent region inside a route — across three axes:
+Stop asking "CSR or SSR?" for an entire app. Evaluate each route — and each independent **page section** (UI slot inside a route) — across three axes:
+
+<Callout kind="note" title="Terminology: page section vs. geographic region">
+In this article, a **page section** (or **UI slot**) means an independent part of a single page — for example, a product description (static), live inventory badge (dynamic), and personalized header cart count (private). We avoid calling those slots "regions" so they are never confused with **geographic regions / markets** (US, EU, India) or **locales** (`en-US`, `fr-FR`).
+</Callout>
 
 | Axis | Choices | Primary consequence |
 | :--- | :--- | :--- |
@@ -16,17 +27,17 @@ Stop asking "CSR or SSR?" for an entire app. Evaluate each route — and each in
 | **When data becomes fresh** | Deploy, timer or webhook revalidation, per-request, live client fetch | Staleness window, cache hit ratio, invalidation complexity |
 | **What ships to the browser** | No JS (HTML/CSS), explicit islands, partial/selective hydration, resumable loader, full SPA bundle | Main-thread work, INP, LCP resource/parse delay, device-CPU exposure |
 
-The canonical strategies (CSR, SSR, SSG, ISR) are coordinates in this space. Modern patterns (Streaming SSR with Suspense, React Server Components, Partial Prerendering, Astro islands, and Qwik resumability) are composition techniques that let different regions of the **same page** occupy different coordinates.
+The canonical strategies (CSR, SSR, SSG, ISR) are coordinates in this space. Modern patterns (Streaming SSR with Suspense, React Server Components, Partial Prerendering, Astro islands, and Qwik resumability) are composition techniques that let different **page sections** of the **same page** occupy different coordinates.
 
 ### Prerequisites (self-contained recap)
 
-1. **HTTP caching semantics (`Cache-Control` and `Vary`):** `s-maxage` overrides `max-age` in shared caches (CDNs/proxies); `private` forbids shared-cache storage; `Vary` declares which request headers produce distinct representations; `stale-while-revalidate` ([RFC 5861](https://datatracker.ietf.org/doc/html/rfc5861)) permits serving a stale entry for a bounded window while refreshing asynchronously in the background.
+1. **HTTP caching semantics (`Cache-Control` and `Vary`):** `s-maxage` overrides `max-age` in shared caches (CDNs/proxies); `private` forbids shared-cache storage; `Vary` declares which request headers produce distinct representations; `stale-while-revalidate` (<SourceRef category="spec" label="RFC 5861" title="RFC 5861: HTTP Cache-Control Extensions for Stale Content" url="https://datatracker.ietf.org/doc/html/rfc5861" publisher="IETF" publishedAt="2010-05" description="Defines stale-while-revalidate and stale-if-error HTTP Cache-Control directives." />) permits serving a stale entry for a bounded window while refreshing asynchronously in the background.
 2. **Browser rendering pipeline:** HTML parsing discovers critical resources early; blocking scripts delay DOM construction and paint; JavaScript execution, hydration, and event handlers compete on the single main thread responsible for painting the next frame.
 3. **Origin vs shared cache:** Every byte served from a CDN cache avoids origin compute and upstream database fan-out. Every uncached request or personalized HTML document scales compute directly with traffic per minute.
 
 ## Core Web Vitals and the rendering timeline
 
-Each rendering strategy shifts work across the browser lifecycle. Evaluate trade-offs against the current [web.dev Core Web Vitals](https://web.dev/articles/vitals) (assessed at the **75th percentile**, segmented across mobile and desktop) and diagnostic metrics reported in [PageSpeed Insights / CrUX](https://web.dev/chrome-ux-report-pagespeed-insights):
+Each rendering strategy shifts work across the browser lifecycle. Evaluate trade-offs against the current <SourceRef category="docs" label="web.dev Core Web Vitals" title="Web Vitals — Essential metrics for a healthy site" url="https://web.dev/articles/vitals" publisher="web.dev" checkedAt="2026-12-22" description="Official Core Web Vitals specification (LCP, INP, CLS) assessed at the 75th percentile across mobile and desktop." /> <FactCheck status="verified" claim="INP replaced FID as a Core Web Vital on March 12, 2024 with a 200 ms Good threshold" sourceTitle="web.dev — INP becomes a Core Web Vital" sourceUrl="https://web.dev/blog/inp-cwv-march-12" sourceCategory="blog" checkedAt="2026-12-22" method="Checked directly against web.dev announcement blog." statement="INP officially replaced FID as a Core Web Vital on March 12, 2024. Good ≤ 200 ms, Needs Improvement 200–500 ms, Poor > 500 ms at p75." /> and diagnostic metrics reported in <SourceRef category="docs" label="PageSpeed Insights / CrUX" title="How to view Chrome UX Report data on PageSpeed Insights" url="https://web.dev/chrome-ux-report-pagespeed-insights" publisher="web.dev" checkedAt="2026-12-22" description="Documents FCP and experimental TTFB thresholds shown alongside Core Web Vitals in CrUX and PSI." />:
 
 | Metric | Status | Good | Needs improvement | Poor | What rendering strategy changes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -38,7 +49,7 @@ Each rendering strategy shifts work across the browser lifecycle. Evaluate trade
 
 **Why INP changed the calculus:** FID only measured input delay on the *first* interaction. [INP became a Core Web Vital on March 12, 2024](https://web.dev/blog/inp-cwv-march-12) and evaluates responsiveness across *every* interaction during the session. Hydration ticks, large client-component trees, and post-load re-renders share the main thread with user input.
 
-**LCP four-subpart breakdown:** Per [web.dev's LCP optimization guide](https://web.dev/articles/optimize-lcp), LCP equals `TTFB + resource load delay + resource load duration + element render delay`. SSR and SSG can eliminate client-JS-induced *resource load delay* by exposing hero elements and image URLs directly in the initial HTML. However, a slow uncached SSR origin inflates `TTFB` and consumes the LCP budget before the browser even sees byte 1.
+**LCP four-subpart breakdown:** Per <SourceRef category="docs" label="web.dev LCP guide" title="Optimize Largest Contentful Paint" url="https://web.dev/articles/optimize-lcp" publisher="web.dev" checkedAt="2026-12-22" description="Breaks LCP into four measurable subparts: TTFB, resource load delay, resource load duration, and element render delay." />, LCP equals `TTFB + resource load delay + resource load duration + element render delay`. SSR and SSG can eliminate client-JS-induced *resource load delay* by exposing hero elements and image URLs directly in the initial HTML. However, a slow uncached SSR origin inflates `TTFB` and consumes the LCP budget before the browser even sees byte 1.
 
 ## Canonical strategies
 
@@ -61,19 +72,29 @@ SSR executes templates or components on a server for each incoming request, retu
 
 Legacy synchronous SSR (`renderToString`) resolves every data dependency and renders the entire document tree before sending the first byte. A single slow upstream API call delays TTFB, FCP, and LCP for the entire page.
 
-#### Origin SSR vs Edge SSR
+#### Segregating cache, origin SSR, and edge SSR (four distinct patterns)
 
-Moving SSR from a centralized origin to an edge runtime (V8 isolates or regional edge compute) moves execution geographically closer to visitors, but edge runtimes constrain APIs, compute, and database connectivity:
+"Edge SSR" and "edge caching" often get blurred together. In practice, teams choose among **four distinct request-handling patterns** depending on whether HTML is cached verbatim, mutated lightly at the edge, or rendered from scratch per user:
 
-| Platform | Runtime model | Verified limits (official docs) | Key constraint for SSR |
+| Pattern | Needs an origin SSR/ISR server? | Where HTML is built | Shared CDN caching | Best fit (e-commerce examples) |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. Edge cache only** (SSG / ISR / cached HTML) | Yes, only at build time or on cache miss/revalidation | Origin or build step | **Yes** — served verbatim (`s-maxage`, `stale-while-revalidate`) | Editorial guides, category landings, shared public PDP shells |
+| **2. Origin SSR with shared caching** | Yes — renders on miss/revalidation | Centralized origin server | **Yes** — under normalized cache key (`s-maxage` + `Vary`) | Semi-dynamic catalog/PLP pages, popular search landings with bounded filters |
+| **3. Origin SSR without caching** (personalized) | Yes — runs on **every** request | Centralized origin server | **No** (`Cache-Control: private, no-store`) | Cart, checkout, account orders, loyalty balance, private B2B pricing |
+| **4. Edge compute** — two sub-patterns below | **Depends on sub-pattern** | Edge PoP / regional edge runtime | Base HTML cached (4b) or edge KV/API cached (4a) | Variant tweaks, geo/currency banners, A/B assignment, lightweight dynamic HTML |
+
+Two very different architectures both get called **"Edge SSR"**:
+
+- **(4a) Standalone Edge SSR (no origin SSR server required):** The edge runtime (for example Cloudflare Workers or Shopify Oxygen) executes the framework renderer directly using request metadata (cookies, headers, geo) plus edge KV or cached HTTP APIs. It never calls an origin HTML server. This wins when responses depend on low-latency APIs or edge-cached data; if rendering executes multiple sequential queries against a centralized database, edge-to-origin round trips erase geographic proximity gains.
+- **(4b) Edge HTML transformation over cached origin HTML (hybrid with origin SSR/SSG/ISR):** Your origin produces a **cacheable base HTML page** (for example, a canonical Product Detail Page rendered via SSG, ISR, or cached origin SSR). When a request arrives with `?color=navy&size=L` or a country header, lightweight edge compute intercepts the cached HTML and rewrites only the affected tags — price, default hero image, `<title>` / Open Graph SEO metadata, or a regional promo banner — before streaming bytes to the browser. You keep a high cache hit rate on the base document without pre-generating every combinatorial variant.
+
+| Platform | Runtime model | Verified limits (official docs) | Key constraint for SSR / HTML transform |
 | :--- | :--- | :--- | :--- |
-| **Cloudflare Workers** | V8 isolates (Web Standards APIs) | **Free:** 10 ms CPU time / HTTP request, 100,000 req/day. **Paid:** 30 s default CPU time, configurable up to 5 min (`cpu_ms: 300000`). 128 MB memory. Network wait (`fetch()`, KV, DB) does not count toward CPU time ([Cloudflare limits](https://developers.cloudflare.com/workers/platform/limits)). | No long-lived raw TCP sockets without HTTP APIs or connection poolers; tight sync CPU loops trip free-tier limits. |
-| **CloudFront Functions** | Lightweight JS runtime (JS runtime 2.0 required for KeyValueStore) | Submillisecond duration; up to millions req/s ([AWS edge-functions comparison](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html)). | Not suited for full HTML SSR; intended for header/URL rewrites, redirects, and cache-key normalization. |
-| **Lambda@Edge** | Node.js and Python in regional edge caches | Up to 10,000 req/s per Region; up to 30 s viewer request/response duration ([AWS edge-functions comparison](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html)). | Higher request-scale ceilings and regional placement differ from isolate workers; still avoid chatty edge-to-origin DB round trips. |
+| **Cloudflare Workers** | V8 isolates (Web Standards APIs) | **Free:** 10 ms CPU time / HTTP request, 100,000 req/day. **Paid:** 30 s default CPU time, configurable up to 5 min (`cpu_ms: 300000`). 128 MB memory. Network wait (`fetch()`, KV, DB) does not count toward CPU time (<SourceRef category="docs" label="Cloudflare limits" title="Cloudflare Workers Platform Limits" url="https://developers.cloudflare.com/workers/platform/limits" publisher="Cloudflare" checkedAt="2026-12-22" description="Official CPU time, memory, and daily request ceilings for Free and Paid Workers plans." />). | Good for both standalone Edge SSR (4a) and `HTMLRewriter` transforms (4b); no raw TCP sockets without HTTP APIs/poolers. |
+| **CloudFront Functions** | Lightweight JS runtime (JS runtime 2.0 required for KeyValueStore) | Submillisecond duration; up to millions req/s (<SourceRef category="docs" label="AWS edge comparison" title="Differences between CloudFront Functions and Lambda@Edge" url="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html" publisher="AWS" checkedAt="2026-12-22" description="Compares CloudFront Functions and Lambda@Edge scale, duration, runtime, and intended workloads." />). | Intended for header/URL rewrites, redirects, and cache-key normalization — not full HTML SSR or heavy body mutation. |
+| **Lambda@Edge** | Node.js and Python in regional edge caches | Up to 10,000 req/s per Region; up to 30 s viewer request/response duration (<SourceRef category="docs" label="AWS edge comparison" title="Differences between CloudFront Functions and Lambda@Edge" url="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html" publisher="AWS" checkedAt="2026-12-22" description="Compares CloudFront Functions and Lambda@Edge scale, duration, runtime, and intended workloads." />). | Supports origin-response HTML transforms (4b) and regional SSR (4a); avoid chatty edge-to-origin DB round trips. |
 
-Edge SSR wins when responses depend only on request metadata (cookies, headers, geo) plus edge-cached data. If rendering executes multiple sequential queries against a centralized database, edge-to-origin round trips can erase geographic proximity gains.
-
-- **Cost model:** Uncached SSR scales CPU, memory, and upstream dependency calls linearly with requests per minute. Placing a CDN in front of cacheable SSR responses converts steady-state hits into cached delivery, shifting the hard problem from compute cost to cache invalidation and key safety.
+- **Cost model:** Pattern 3 (uncached origin SSR) scales CPU, memory, and upstream dependency calls linearly with requests per second. Patterns 1, 2, and 4b convert steady-state hits into CDN delivery, shifting the hard problem from compute cost to cache invalidation and cache-key safety.
 - **Fits when:** Responses depend on request-time data, authentication, or low-latency cohort selection and cannot tolerate stale build-time HTML.
 - **Fails when:** Identical public content is re-rendered per request without caching, or when full-tree client hydration stalls low-end devices.
 
@@ -175,7 +196,7 @@ function handleRequest(req: IncomingMessage, res: ServerResponse) {
   1. **Proxy/CDN buffering:** Any intermediary that buffers responses to compute `Content-Length` or run full-body inspection erases early-flush gains. Verify progressive arrival with `curl --no-buffer`.
   2. **Late errors after 200 flush:** Once `onShellReady` commits HTTP `200`, an upstream failure inside a deferred boundary cannot change the status code to `500` — design explicit inline error/fallback UI.
   3. **Layout shift (CLS):** Fallback skeletons whose height differs from resolved content trigger CLS when swapped in. Reserve explicit dimensions.
-  4. **Non-JS crawlers / preview bots:** Bots that do not execute inline swap scripts see only the fallback markup for streamed regions.
+  4. **Non-JS crawlers / preview bots:** Bots that do not execute inline swap scripts see only the fallback markup for streamed page sections.
 
 ### Hydration cost and mismatch mechanics
 
@@ -229,7 +250,7 @@ From the [Astro template directives reference](https://docs.astro.build/en/refer
 | `client:media={QUERY}` | When CSS media query matches | Mobile-only drawers or desktop-only sidebars |
 | `client:only={FRAMEWORK}` | Skips SSR; renders and hydrates client-side only | Browser-only widgets requiring `window`, canvas, or WebGL |
 
-- **Server islands (`server:defer`):** [Astro server islands](https://docs.astro.build/en/guides/server-islands/) require an adapter and split dynamic or personalized regions into separate runtime-rendered endpoints swapped into a static page with `slot="fallback"`. Note that current [Astro on-demand rendering docs](https://docs.astro.build/en/guides/on-demand-rendering) use `output: 'static'` (default, with per-route `export const prerender = false`) or `output: 'server'` (with per-route `export const prerender = true`); the older `'hybrid'` output flag has been superseded.
+- **Server islands (`server:defer`):** [Astro server islands](https://docs.astro.build/en/guides/server-islands/) require an adapter and split dynamic or personalized page sections into separate runtime-rendered endpoints swapped into a static page with `slot="fallback"`. Note that current [Astro on-demand rendering docs](https://docs.astro.build/en/guides/on-demand-rendering) use `output: 'static'` (default, with per-route `export const prerender = false`) or `output: 'server'` (with per-route `export const prerender = true`); the older `'hybrid'` output flag has been superseded.
 - **Islands vs partial/selective hydration:** Partial/selective hydration still loads one shared framework runtime across the page to coordinate hydration boundaries. Islands run independently (even across different frameworks) and ship zero framework runtime on routes without islands. If multiple islands on one page share the same framework, Astro sends that framework once per page.
 
 ### Resumability (Qwik)
@@ -293,22 +314,16 @@ Per [Google Search Central's JavaScript SEO documentation](https://developers.go
 
 ## Northloom route decisions
 
-**Fictional design frame (rates kept per minute with explicit arithmetic):**
+The route trade-offs below use **Northloom LT** (`ASSUMPTION:` **~500 PV/s avg**, **200–1,000 PV/s** typical band, up to **5,000 PV/s** at a 10× burst; **20K SKUs / 100K variants**). See the shared reference article below for AT/HT tiers, fan-out multipliers, and public retail benchmarks.
 
-- Supplied baseline: **50M monthly active users**, **20,000 average page views/minute**.
-  - Per hour: `20,000 × 60 = 1,200,000 views/hr`
-  - Per day: `1,200,000 × 24 = 28,800,000 views/day`
-  - Per 30-day month: `28,800,000 × 30 = 864,000,000 views/month`
-  - Average per second: `20,000 ÷ 60 ≈ 333 req/s`
-- `ASSUMPTION:` **5× peak factor** → `20,000 × 5 = 100,000 page views/minute` (`100,000 ÷ 60 ≈ 1,667 req/s`).
-- `ASSUMPTION:` **Catalog size** of **20,000 SKUs** and **100,000 variants**.
+<ArticleRef slug="northloom-reference-architecture-and-traffic-tiers" note="Full LT / AT / HT traffic tiers, cold vs. warm fan-out multipliers, and Shopify/Zalando/Amazon benchmarks." />
 
-These figures establish *relative* pressure between shared cached routes and per-request origin compute — they are **not** measured production traffic. If 100% of peak views hit uncached SSR, origin compute must absorb 100,000 renders/minute; if editorial and static product shells absorb 80% (`ASSUMPTION:`) at the CDN edge, origin HTML rendering drops to 20,000 dynamic renders/minute (`≈ 333 req/s`).
+If 100% of typical peak views (`1,000 PV/s`) hit uncached origin SSR, origin compute must absorb **1,000 renders/s** (**2,000–5,000 upstream RPCs/s**). If static and cached PDP shells absorb **80%** (`ASSUMPTION:`) at the CDN edge, origin HTML rendering drops to **200 dynamic renders/s** (and **400–1,000 upstream RPCs/s**).
 
 | Northloom route | Recommended starting strategy | Why | Rejected alternative | Scale breakpoint |
 | :--- | :--- | :--- | :--- | :--- |
 | **Editorial guide / blog** | SSG + on-demand revalidation + minimal client islands | Shared across all users; SEO/preview-critical; CMS-driven edits | Uncached SSR (wasted compute) | Frequent bulk edits require tag-based coalescing |
-| **Product detail page (PDP)** | Cached public shell (ISR / prerendered) + streamed/deferred price, stock, and account banner | Keeps description, images, schema, and links fast and crawlable while isolating volatile inventory | Full-page SSG (stale stock) or full-page private SSR (100K/min peak origin load) | 20K SKUs / 100K variants push full-catalog builds past practical deploy windows; defer tail SKUs |
+| **Product detail page (PDP)** | Cached public shell (ISR / prerendered) + edge transform (4b) or streamed/deferred price, stock, and account banner | Keeps description, images, schema, and links fast and crawlable while isolating volatile inventory and `?color`/`?size` defaults | Full-page SSG (stale stock) or full-page private SSR (1,000–5,000/s peak origin load) | 20K SKUs / 100K variants push full-catalog builds past practical deploy windows; defer tail SKUs |
 | **PLP / Search results** | Streaming SSR / RSC with tight query-param normalization and short cohort caching where safe | Combinatorial filters/sorts cannot be prebuilt; streaming flushes nav/shell ahead of search latency | Pure SSG (combinatorial explosion) or pure CSR (weak crawl/LCP on category landings) | Unbounded facet query strings fragment cache keys; canonicalize indexable facets |
 | **Cart & checkout** | Uncached SSR (`Cache-Control: private, no-store`) + scoped client state | Authoritative totals, session ownership, zero cross-user caching risk | ISR / CDN caching (data-leak hazard) or wide streaming shells (late validation/CLS) | Payment/tax/shipping calls stall TTFB without timeouts and graceful degradation |
 | **Internal merchandising console** | CSR (static shell + authenticated APIs) + route-level code splitting | No public SEO traffic; rich client editing workflows; zero SSR compute | Full SSR (hydration mismatch and runtime overhead with no crawl benefit) | Monolithic bundles degrade editor responsiveness; enforce route chunks |
@@ -396,7 +411,7 @@ onTTFB(report);
 **Day-2 operational checks and owners:**
 
 - **Frontend / web platform team:** Tracks p75 LCP, INP, CLS, JS transfer size per route, and hydration errors; owns `client:*` and `'use client'` bundle budgets.
-- **Platform / edge infrastructure team:** Tracks CDN hit ratio, `TTFB` p75/p95 by cache state, streaming chunking (`curl --no-buffer` synthetic check), and origin req/min saturation vs 100K/min peak assumption.
+- **Platform / edge infrastructure team:** Tracks CDN hit ratio, `TTFB` p75/p95 by cache state, streaming chunking (`curl --no-buffer` synthetic check), and origin req/s saturation vs. the Northloom LT peak band (`1,000 PV/s` typical, `5,000 PV/s` 10× burst).
 - **Catalog / CMS team:** Tracks webhook invalidation lag, tag-invalidation coalescing, and build duration ceilings.
 - **Crawler / SEO check:** Periodically compares raw HTML response (no JS), rendered DOM, and `robots.txt` accessibility for canonical, links, headings, and structured data.
 
@@ -412,7 +427,7 @@ onTTFB(report);
 | **RSC** | React Server Components — components running exclusively in a server environment that serialize into the Flight payload without shipping component code to the browser |
 | **Server Function** | Async server function marked with `'use server'` callable from Client Components as an HTTP POST RPC |
 | **Hydration** | Client step that walks server-rendered HTML, re-executes components, and attaches event listeners/state |
-| **Selective hydration** | React 18+ capability to hydrate `<Suspense>` boundaries independently and prioritize interacted regions |
+| **Selective hydration** | React 18+ capability to hydrate `<Suspense>` boundaries independently and prioritize interacted page sections |
 | **Islands architecture** | Static HTML by default with explicit, isolated interactive client islands (`client:*`) or deferred server islands (`server:defer`) |
 | **Resumability** | Qwik model that serializes listeners, tree structure, and state graph into HTML to skip eager client replay |
 | **SWR** | `stale-while-revalidate` ([RFC 5861](https://datatracker.ietf.org/doc/html/rfc5861)) — serve stale cache entry while revalidating asynchronously |
@@ -472,4 +487,4 @@ All sources verified as of **2026-12-22**.
 
 ### Design-frame inputs
 
-The Northloom storefront example (50M MAU, 20,000 average page views/minute) is a fictional design input; the 5× peak (100,000 page views/minute), 20,000 SKUs, 100,000 variants, and 80% static-edge absorption split are labelled `ASSUMPTION:` values, not observed production traffic.
+Traffic examples use **Northloom LT** (`500 PV/s` avg, `200–1,000 PV/s` typical band, up to `5,000 PV/s` at a 10× flash/BFCM burst; `20K SKUs / 100K variants`). See [Northloom reference architecture and e-commerce traffic tiers](/northloom-reference-architecture-and-traffic-tiers/) for the full LT / AT / HT definitions and public retail benchmarks. The 80% static-edge absorption split is labeled `ASSUMPTION:`.

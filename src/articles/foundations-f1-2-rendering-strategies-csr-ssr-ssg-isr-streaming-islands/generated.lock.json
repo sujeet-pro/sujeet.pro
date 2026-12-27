@@ -3,10 +3,10 @@
   "artifacts": {
     "exports/foundations-f1-2-rendering-strategies-csr-ssr-ssg-isr-streaming-islands.pdf": {
       "pipeline": "pdf",
-      "inputHash": "ada9d634941db5f2e16de0bd2065fcdb3ace6a9e7b9dbb8ca567ea35c8564769",
-      "outputHash": "6513345aa2a4df1c26b28e16599b8f7776fc75e8ef7a4ced9f73b8eb1471f2e8",
+      "inputHash": "f80843e58290d11541a3aea8e1f590d579b75edf69f6a61f8483b49f251a01fa",
+      "outputHash": "cbff713c3e97091e64499eb2de05fafc5fa9908e17d78bdb662a9b34d5d885fb",
       "toolVersion": "playwright@1.65.1+chromium@159.0.8154.6+pdf-lib@1.17.1+astro@7.4.13",
-      "generatedAt": "2026-12-22T10:26:45Z"
+      "generatedAt": "2026-12-27T06:29:26Z"
     }
   }
 }

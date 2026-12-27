@@ -69,7 +69,14 @@ export default function DraftCatalog({ data, className }: Props) {
       <ul className="sp-drafts-list" data-sp-drafts-list>
         {filteredDrafts.map((draft) => (
           <li key={draft.url} data-sp-draft-item>
-            <strong>{draft.contentStatus === 'developed' ? 'Developed draft' : 'Outline'} · {draft.phase}</strong>{' '}
+            <strong>
+              {draft.phase === 'review'
+                ? 'Draft · Needs review'
+                : draft.contentStatus === 'developed'
+                  ? 'Developed draft'
+                  : 'Outline'}{' '}
+              · {draft.phase}
+            </strong>{' '}
             <a href={draft.url}>{draft.title}</a>
             {draft.series.length > 0 && <span style={{ marginLeft: 8, color: 'var(--sp-ink-secondary)', fontSize: '0.8rem' }}>{draft.series.map((series) => series.title).join(' · ')}</span>}{' '}
             <span className="sp-mono">{draft.url}</span>

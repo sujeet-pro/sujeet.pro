@@ -312,11 +312,11 @@ function articleBody(article) {
   const sourceTitles = sourceTitlesFor(article);
   const sourceCandidates = sourceTitles.length > 0
     ? `\n${sourceTitles.map((title) => `- ${text(title)}`).join('\n')}\n`
-    : '\n- No specific v6 article was named for this topic in the source plan.\n';
+    : '\n- Verify all limits, quotas, latencies, and specs directly against current official documentation.\n';
   const extraScope = article.coverage && article.coverage !== article.scope
     ? `\n**Additional scope:** ${text(article.coverage)}\n`
     : '';
-  return `> **Planning status:** AI-generated outline in phase \`idea\`. It has not been owner-reviewed or fact-checked. The lab below is proposed; no runnable implementation or result exists yet.\n\n## Summary\n\n${text(article.summary)}\n\n## Reader contract\n\nThis post will define its own problem, constraints, terms, options, decision, trade-offs, metric, and evidence. It must remain useful without reading another post; prerequisite links may add depth but cannot carry required context.\n\n## Situation to resolve\n\nFrame a specific Northloom decision around **${text(article.title)}**. Start from the request as it arrives, list the unanswered questions and stakeholders, and distinguish known constraints from assumptions. No production outcome is claimed.\n\n**Proposed primary outcome lever:** ${text(article.outcome)}. Choose one during discussion if the source plan lists more than one.\n\n**Design frame:** Northloom is fictional. The topic plan supplies 50M MAU and 20K average page views/min; the 100K page views/min peak is \`ASSUMPTION:\` (5× average), and 20K SKUs / 100K variants are \`ASSUMPTION:\`. State units per minute and recompute every derived number before publication.\n\n## Decision scope\n\n${text(article.scope)}\n${extraScope}\nThe article should compare realistic options, including the smallest viable choice, then state why the proposed pick fits the current constraint, what it defers, who owns the trade-off, and what observable signal would change the decision.\n\n## Proposed lab specification (not implemented)\n\n- **Question:** ${text(article.lab)}\n- **Inputs and defaults:** Specify in the build phase; use only sourced or explicitly labelled assumptions.\n- **Outputs:** Make the decision consequence visible, not decorative.\n- **Model and data:** Document the algorithm, sample data, source, and arithmetic before adding controls.\n- **Accessibility:** Keyboard operation and offline behavior are required.\n\n## Planned article sections\n\n1. Summary and mental model.\n2. Situation, clarifying questions, constraints, and success/guardrail metrics.\n3. Up to three foundations, with their context restated here.\n4. Candidate options, mechanisms, trade-offs, time to first value, and sourced cost.\n5. Decision matrix, rejected option, and what would change the call.\n6. Independently useful phases, adopters, costs, budget guardrails, and exit signals.\n7. Implementation, data flow, scale breakpoints, ownership, rollout, and rollback.\n8. Failure modes, day-2 operations, metric direction, glossary, and references.\n\n## Legacy material to inspect\n${sourceCandidates}\nCandidate titles are navigation aids, not verified evidence. Check \`docs/legacy-v6-source-map.md\` for exact local file matches. Recompute legacy calculations and independently verify mutable claims against primary sources before using them.\n\n## Open work\n\n- Confirm the brief, one primary outcome lever, adopter, scope, and archetype with the owner.\n- Research every consequential factual claim; cite primary sources or leave it as an explicit research task.\n- Agree the phase ladder and deferrals before prototyping.\n- Implement and test the lab only after its question, model, inputs, and data are agreed.\n- Do not mark this draft published without explicit owner approval.\n`;
+  return `> **Planning status:** AI-generated outline in phase \`idea\`. It has not been owner-reviewed or fact-checked. The lab below is proposed; no runnable implementation or result exists yet.\n\n## Summary\n\n${text(article.summary)}\n\n## Reader contract\n\nThis post will define its own problem, constraints, terms, options, decision, trade-offs, metric, and evidence. It must remain useful without reading another post; prerequisite links may add depth but cannot carry required context.\n\n## Situation to resolve\n\nFrame a specific Northloom decision around **${text(article.title)}**. Start from the request as it arrives, list the unanswered questions and stakeholders, and distinguish known constraints from assumptions. No production outcome is claimed.\n\n**Proposed primary outcome lever:** ${text(article.outcome)}. Choose one during discussion if the source plan lists more than one.\n\n**Design frame:** Northloom is fictional. Use the shared Northloom reference tiers (LT: 500 PV/s avg, AT: 5,000 PV/s avg, HT: 20,000 PV/s avg; 0.2×–10× peak variance) at \`/northloom-reference-architecture-and-traffic-tiers/\` and cite only the slice relevant to this topic.\n\n## Decision scope\n\n${text(article.scope)}\n${extraScope}\nThe article should compare realistic options, including the smallest viable choice, then state why the proposed pick fits the current constraint, what it defers, who owns the trade-off, and what observable signal would change the decision.\n\n## Proposed lab specification (not implemented)\n\n- **Question:** ${text(article.lab)}\n- **Inputs and defaults:** Specify in the build phase; use only sourced or explicitly labelled assumptions.\n- **Outputs:** Make the decision consequence visible, not decorative.\n- **Model and data:** Document the algorithm, sample data, source, and arithmetic before adding controls.\n- **Accessibility:** Keyboard operation and offline behavior are required.\n\n## Planned article sections\n\n1. Summary and mental model.\n2. Situation, clarifying questions, constraints, and success/guardrail metrics.\n3. Up to three foundations, with their context restated here.\n4. Candidate options, mechanisms, trade-offs, time to first value, and sourced cost.\n5. Decision matrix, rejected option, and what would change the call.\n6. Independently useful phases, adopters, costs, budget guardrails, and exit signals.\n7. Implementation, data flow, scale breakpoints, ownership, rollout, and rollback.\n8. Failure modes, day-2 operations, metric direction, glossary, and references.\n\n## Primary sources to verify\n${sourceCandidates}\nCandidate titles are reading hints only, not verified evidence. Verify every calculation, quota, latency, and mutable claim directly against current primary sources before publishing.\n\n## Open work\n\n- Confirm the brief, one primary outcome lever, adopter, scope, and archetype with the owner.\n- Research every consequential factual claim; cite primary sources or leave it as an explicit research task.\n- Agree the phase ladder and deferrals before prototyping.\n- Implement and test the lab only after its question, model, inputs, and data are agreed.\n- Do not mark this draft published without explicit owner approval.\n`;
 }
 
 let createdArticles = 0;
@@ -347,27 +347,6 @@ for (const article of topicEntries) {
   createdArticles++;
 }
 
-// Match only exact or unambiguous title-prefix references in the local legacy repository.
-function normalizeTitle(value) {
-  return plainTitle(value).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-}
-function readLegacyIndex() {
-  const root = path.resolve(ROOT, '../legacy-personal-site/v6/content/articles');
-  if (!fs.existsSync(root)) return [];
-  const entries = [];
-  for (const dir of fs.readdirSync(root, { withFileTypes: true })) {
-    if (!dir.isDirectory()) continue;
-    const readme = path.join(root, dir.name, 'README.md');
-    if (!fs.existsSync(readme)) continue;
-    const text = fs.readFileSync(readme, 'utf8');
-    const titleLine = /^title:\s*(.+)$/m.exec(text)?.[1];
-    if (!titleLine) continue;
-    const title = titleLine.trim().replace(/^['"]|['"]$/g, '');
-    entries.push({ title, file: path.relative(ROOT, readme).split(path.sep).join('/') });
-  }
-  return entries;
-}
-const legacyIndex = readLegacyIndex();
 function sourceParts(value) {
   const source = clean(value)
     .replace(/^leans on existing articles:\s*/i, '')
@@ -377,25 +356,14 @@ function sourceParts(value) {
   if (/^merges?\s/i.test(source)) return [source];
   return source.split(/;\s*|,\s*(?=[A-Z])/).map(clean).filter(Boolean);
 }
-function verifiedLegacyMatches(value) {
-  return sourceParts(value).flatMap((candidate) => {
-    const normalized = normalizeTitle(candidate);
-    if (!normalized || /^(new|merges?\s)/i.test(normalized)) return [];
-    const matches = legacyIndex.filter((entry) => {
-      const title = normalizeTitle(entry.title);
-      return title === normalized || title.startsWith(`${normalized} `) || normalized.startsWith(`${title} `);
-    });
-    return matches.length === 1 ? matches : [];
-  });
-}
 
-const sourceSectionTail = '\nCandidate titles are navigation aids, not verified evidence. Check `docs/legacy-v6-source-map.md` for exact local file matches. Recompute legacy calculations and independently verify mutable claims against primary sources before using them.';
+const sourceSectionTail = '\nCandidate titles are reading hints only, not verified evidence. Verify every calculation, quota, latency, and mutable claim directly against current primary sources before publishing.';
 function legacySection(article) {
   const candidates = sourceTitlesFor(article);
   const sourceLines = candidates.length
     ? candidates.map((title) => `- ${markdownText(title)}`).join('\n')
-    : '- No specific v6 article was named for this topic in the source plan.';
-  return `\n## Legacy material to inspect\n\n${sourceLines}\n${sourceSectionTail}`;
+    : '- Verify all limits, quotas, latencies, and specs directly against current official documentation.';
+  return `\n## Primary sources to verify\n\n${sourceLines}\n${sourceSectionTail}`;
 }
 
 // Correct only the exact machine-generated source block; leave any later author edits untouched.
@@ -403,14 +371,14 @@ for (const article of topicEntries) {
   const pagePath = path.join(ARTICLE_ROOT, article.slug, 'pages', 'index.mdx');
   if (!fs.existsSync(pagePath)) continue;
   const page = fs.readFileSync(pagePath, 'utf8');
-  const heading = '## Legacy material to inspect';
+  const heading = '## Primary sources to verify';
   const start = page.indexOf(heading);
   const end = page.indexOf('\n## Open work', start);
   if (start < 0 || end < 0) continue;
   const currentSection = page.slice(start, end).trimEnd();
   const previousSource = article.legacySource
     ? `- ${markdownText(article.legacySource)}`
-    : '- No specific v6 article was named for this topic in the source plan.';
+    : '- Verify all limits, quotas, latencies, and specs directly against current official documentation.';
   const previousSection = `${heading}\n\n${previousSource}\n\n${sourceSectionTail.trimStart()}`;
   if (currentSection === previousSection) {
     const updatedPage = `${page.slice(0, start)}${legacySection(article).trimStart()}${page.slice(end)}`;
@@ -471,20 +439,8 @@ for (const article of topicEntries) take(article.itemId);
 const queueRows = queue.map((article, index) =>
   `| ${index + 1} | ${article.itemId} | ${article.track} | ${article.seriesTitle} | ${article.title.replace(/\|/g, '\\|')} | \`${article.slug}\` | [ ] |`,
 ).join('\n');
-const queueDoc = `# Editorial queue\n\nPick the first unchecked row unless the owner explicitly selects another topic. The order follows the pilot and roadmap in [the preserved topic plan](editorial-topic-plan.md); remaining topics retain their planned series order. This list tracks editorial completion only: every generated route remains \`phase: "idea"\` until moved through the article workflow.\n\nAll rows are AI-generated outline drafts, not reviewed articles. The lab column in each draft is a proposal, not an implemented feature. For verified legacy file matches, see [the v6 source map](legacy-v6-source-map.md).\n\n| Order | Topic ID | Track | Series | Topic | Draft slug | Finalized |\n| ---: | :--- | :--- | :--- | :--- | :--- | :---: |\n${queueRows}\n\nSelection rule: choose the first \`[ ]\`, review the local source and open facts, then update the article's phase and session log under \`ai-guidelines/workflows/article.md\`. Do not change \`phase\` to \`published\` based on a checked box.\n`;
+const queueDoc = `# Editorial queue\n\nPick the first unchecked row unless the owner explicitly selects another topic. The order follows the pilot and roadmap in [the preserved topic plan](editorial-topic-plan.md); remaining topics retain their planned series order. This list tracks editorial completion only: every generated route remains \`phase: "idea"\` until moved through the article workflow.\n\nAll rows are AI-generated outline drafts, not reviewed articles. The lab column in each draft is a proposal, not an implemented feature.\n\n| Order | Topic ID | Track | Series | Topic | Draft slug | Finalized |\n| ---: | :--- | :--- | :--- | :--- | :--- | :---: |\n${queueRows}\n\nSelection rule: choose the first \`[ ]\`, research primary sources, then update the article's phase and session log under \`ai-guidelines/workflows/article.md\`. Do not change \`phase\` to \`published\` based on a checked box.\n`;
 writeIfMissing(path.join(ROOT, 'docs', 'editorial-queue.md'), queueDoc);
-
-const sourceRows = topicEntries.filter((article) => article.legacySource || legacyTitleHints.has(article.itemId)).map((article) => {
-  const candidates = sourceTitlesFor(article);
-  const matches = verifiedLegacyMatches(candidates.join('; '));
-  const fileList = matches.length
-    ? [...new Set(matches.map((entry) => `\`${entry.file}\` (${entry.title})`))].join('<br>')
-    : 'No exact or unambiguous title match; locate and review manually.';
-  const sourceTitles = candidates.length ? candidates.join('; ') : 'No source title named in plan.';
-  return `| ${article.itemId} | ${article.title.replace(/\|/g, '\\|')} | ${sourceTitles.replace(/\|/g, '\\|')} | ${fileList} |`;
-});
-const sourceMapDoc = `# Legacy v6 source map\n\nPaths in this map are included only when a local \`README.md\` title matched an explicit source title or a conservative title hint. A source title without an exact, unambiguous match remains a search hint; no file path is guessed.\n\nThe repository lives beside this project at \`../legacy-personal-site/v6/\`. Legacy content is reading material, not current fact validation. Recheck all figures and claims against primary sources before reuse.\n\n| Topic ID | sujeet.pro draft | Source title or hint | Verified local file(s) |\n| :--- | :--- | :--- | :--- |\n${sourceRows.join('\n')}\n`;
-fs.writeFileSync(path.join(ROOT, 'docs', 'legacy-v6-source-map.md'), sourceMapDoc);
 
 fs.writeFileSync(SERIES_PATH, `${JSON.stringify(seriesData, null, 2)}\n`);
 console.log(`Editorial scaffold: ${createdArticles} article drafts created; ${topicEntries.length - createdArticles} existing topic drafts preserved; ${topicEntries.length} roadmap entries; ${queue.length} ordered queue rows; ${groups.size} series.`);

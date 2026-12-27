@@ -1,0 +1,81 @@
+import ScenarioExplorer from '../../../components/interactive/ScenarioExplorer.tsx';
+
+export const scenarios = [
+  {
+    id: 'nl-cache-miss-storm',
+    tag: 'Fan-out & miss spike',
+    title: 'A 98% edge hit rate drops to 0% during a flash launch',
+    setup: 'Northloom AT (5,000 PV/s avg) launches a limited drop hitting its 10× peak ceiling (50,000 PV/s). Assume every page view triggers 3.5 upstream RPCs on cache miss.',
+    constraints: [
+      'Peak arrival: 50,000 PV/s',
+      'Steady-state HTML CHR: 98%',
+      'Upstream fan-out per uncached SSR render: 3.5 RPCs',
+    ],
+    question: 'What happens to internal service RPS if a hard purge wipes the PDP cache at minute 0?',
+    choices: [
+      {
+        id: 'stay-flat',
+        label: 'Internal RPS stays around 3,500 req/s because CDNs always coalesce misses automatically.',
+        verdict: 'risky',
+        consequence: 'Without tiered shielding and compatible collapsing settings (e.g., no cookie forwarding blocking coalescing), every PoP misses simultaneously and floods origin.',
+        nextQuestion: 'Which cache-key or cookie settings disable request collapsing on your CDN?',
+      },
+      {
+        id: 'fifty-x',
+        label: 'HTML misses jump 50× (1,000 → 50,000 SSR req/s), amplifying upstream RPCs to ~175,000 req/s.',
+        verdict: 'strong',
+        consequence: 'Exact arithmetic: 2% miss = 1,000 SSR req/s (3,500 RPCs/s). At 100% miss, origin sees 50,000 SSR req/s × 3.5 = 175,000 RPCs/s unless shielded or soft-purged.',
+        nextQuestion: 'How do you decide between soft purge + SWR vs. raising Origin Shield capacity?',
+      },
+      {
+        id: 'scale-assets',
+        label: 'Static JS/CSS assets become the primary database bottleneck.',
+        verdict: 'tradeoff',
+        consequence: 'Content-hashed JS/CSS live behind immutable 1-year TTLs on object storage/CDN and never query the transactional database.',
+        nextQuestion: 'Where could a deploy still break HTML-to-asset consistency?',
+      },
+    ],
+    reflectionPrompts: [
+      'If 80% of your upstream services auto-scale in 3 minutes, how do you survive the first 30 seconds of a hard purge?',
+      'Which single response on a PDP truly requires hard eviction vs. soft purge?',
+    ],
+  },
+  {
+    id: 'nl-cold-vs-warm',
+    tag: 'Cold vs warm loads',
+    title: 'Sizing bandwidth for a marketing campaign email blast',
+    setup: 'A promotional email drives 1,000 PV/s to Northloom LT (normally 500 PV/s avg). Almost every visitor arrives cold from an email link with no cached assets.',
+    constraints: [
+      'Cold first load: 1 HTML + 15 JS/CSS + 35 images (51 req/PV)',
+      'In-page navigation: 1 soft nav + 1 chunk + 20 images (~22 req/PV)',
+    ],
+    question: 'Why does a capacity plan built only on in-page navigation metrics under-size this blast?',
+    choices: [
+      {
+        id: 'double-edge',
+        label: 'Cold arrivals generate >2× more edge requests/PV (51K vs ~22K req/s) and burst JS/CSS transfer.',
+        verdict: 'strong',
+        consequence: 'Cold traffic defeats browser caches completely, spiking both edge RPS and egress bandwidth for JS/CSS bundles and hero images simultaneously.',
+        nextQuestion: 'Which campaign query parameters (like utm_source or email IDs) might also fragment the CDN cache?',
+      },
+      {
+        id: 'images-only',
+        label: 'Only image requests change; JS/CSS are ignored by mobile browsers.',
+        verdict: 'risky',
+        consequence: 'First-time visitors on mobile must fetch every critical stylesheet and bundle before LCP/hydration can finish.',
+        nextQuestion: 'How does pre-compressing with Brotli alter cold-load egress and TTFB?',
+      },
+    ],
+    reflectionPrompts: [
+      'What share of your real traffic is cold first-load vs. repeat navigation?',
+      'How do you isolate third-party campaign parameters from your cache key before sending a blast?',
+    ],
+  },
+];
+
+<ScenarioExplorer
+  client:load
+  scenarios={scenarios}
+  articleUrl="/northloom-reference-architecture-and-traffic-tiers/"
+  articleTitle="Northloom reference architecture and e-commerce traffic tiers"
+/>

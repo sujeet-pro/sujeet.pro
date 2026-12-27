@@ -112,6 +112,22 @@ for (const folder of articleDirs) {
   articles.set(manifest.slug, { dir, folder, mf, manifest, status: deriveStatus(manifest.phase) });
 }
 
+// Published slug permanence lock: every locked slug must exist and remain published.
+const SLUG_LOCK_FILE = path.join(REPO_ROOT, 'src/lib/articles/published-slugs.lock.json');
+if (exists(SLUG_LOCK_FILE)) {
+  const lock = readJsonFile(SLUG_LOCK_FILE);
+  if (lock.ok && Array.isArray(lock.data?.slugs)) {
+    for (const lockedSlug of lock.data.slugs) {
+      const entry = articles.get(lockedSlug);
+      if (!entry) {
+        error(SLUG_LOCK_FILE, 'slugs', `Locked published slug "${lockedSlug}" is missing (published slugs are final; never rename or delete)`, 'slug-lock');
+      } else if (entry.manifest.phase !== 'published') {
+        error(entry.mf, 'phase', `Locked published slug "${lockedSlug}" changed phase to "${entry.manifest.phase}" (published articles must remain published)`, 'slug-lock');
+      }
+    }
+  }
+}
+
 // series.json
 const memberships = new Map(); // article slug -> [series slug]
 const seriesParsed = exists(SERIES_FILE) ? parseWith(SeriesFileSchema, SERIES_FILE, 'schema') : (error(SERIES_FILE, '(file)', 'Missing', 'series'), undefined);

@@ -27,17 +27,23 @@
     "hydration",
     "core-web-vitals"
   ],
-  "version": 2,
+  "version": 3,
   "publishedAt": "2026-12-22",
-  "updatedAt": "2026-12-22",
-  "relations": [],
+  "updatedAt": "2026-12-27",
+  "relations": [
+    {
+      "targetSlug": "northloom-reference-architecture-and-traffic-tiers",
+      "kind": "uses-building-block",
+      "reason": "Uses Northloom LT/AT/HT traffic tiers and HTML vs. asset fan-out multipliers."
+    }
+  ],
   "quickRead": {
     "readingMinutes": 5,
-    "tldr": "Rendering strategy is a per-region choice across three axes: where HTML is produced, when data becomes fresh, and what JavaScript executes in the browser. Start with static or prerendered output for shared public content, add client islands only for interactive controls, isolate personalized or real-time regions behind explicit cache boundaries, and adopt streaming or Partial Prerendering when a slow region would otherwise hold back the shell.",
+    "tldr": "Rendering strategy is a per-page-section choice (each independent UI slot inside a page — distinct from geographic markets or locales) across three axes: where HTML is produced, when data becomes fresh, and what JavaScript executes in the browser. Start with static or prerendered output for shared public content, add client islands only for interactive controls, isolate personalized or real-time UI sections behind explicit cache boundaries, and adopt streaming or Partial Prerendering when a slow section would otherwise hold back the shell.",
     "keyTakeaways": [
       "Separate generation location (build, edge/origin request, browser), freshness contract (deploy, timer/event revalidation, per-request, live client), and shipped JavaScript (none, islands, partial/full hydration, resumable loader).",
       "Core Web Vitals are assessed at p75 (LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1). INP replaced FID on 2024-03-12 and penalizes main-thread hydration and long tasks across the entire session.",
-      "Modern frameworks compose strategies per route and per region: Next.js 16+ uses cacheComponents and partialPrefetching with 'use cache' and two-argument revalidateTag(tag, profile); Astro defaults to static HTML with client:* and server:defer islands; Nuxt 4 uses routeRules.",
+      "Modern frameworks compose strategies per route and per page section: Next.js 16+ uses cacheComponents and partialPrefetching with 'use cache' and two-argument revalidateTag(tag, profile); Astro defaults to static HTML with client:* and server:defer islands; Nuxt 4 uses routeRules.",
       "Googlebot crawls HTML first and queues 200 responses for deferred JavaScript rendering; non-JS preview bots and many AI fetchers read raw HTML only. Keep critical content, links, and metadata in the initial response.",
       "Server rendering is not authorization and streaming does not reduce total work. Partition shared caches explicitly with Cache-Control (private, s-maxage, stale-while-revalidate per RFC 5861) and Vary."
     ]
@@ -50,8 +56,26 @@
   "pages": [
     {
       "title": "Rendering strategies: CSR, SSR, SSG, ISR, streaming, islands",
+      "navLabel": "Full article",
+      "viewKind": "full",
       "entry": "pages/index.mdx",
       "summary": "A framework-aware decision guide covering CSR, SSR, SSG, ISR, streaming SSR, React Server Components, islands architecture, resumability, crawler behavior, caching boundaries, Northloom route decisions, and an interactive strategy lab."
+    },
+    {
+      "slug": "scenarios",
+      "title": "Rendering & edge-SSR scenarios",
+      "navLabel": "Scenarios",
+      "viewKind": "scenarios",
+      "entry": "pages/scenarios.mdx",
+      "summary": "Interactive scenarios covering edge HTML transforms vs. standalone Edge SSR, personalized cache boundaries, streaming buffering, and crawler rendering."
+    },
+    {
+      "slug": "simplified",
+      "title": "Rendering strategies (simplified)",
+      "navLabel": "Simplified",
+      "viewKind": "simplified",
+      "entry": "pages/simplified.mdx",
+      "summary": "Concise cross-postable overview of CSR, SSR, SSG, ISR, streaming, islands, and how to pick per page section."
     }
   ]
 }

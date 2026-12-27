@@ -14,7 +14,7 @@ Frame a specific Northloom decision around **Authentication: sessions, tokens, a
 
 **Proposed primary outcome lever:** Velocity (proposed; owner review required). Choose one during discussion if the source plan lists more than one.
 
-**Design frame:** Northloom is fictional. The topic plan supplies 50M MAU and 20K average page views/min; the 100K page views/min peak is `ASSUMPTION:` (5× average), and 20K SKUs / 100K variants are `ASSUMPTION:`. State units per minute and recompute every derived number before publication.
+**Design frame:** Northloom is fictional. Use the shared Northloom reference tiers (LT: 500 PV/s avg, AT: 5,000 PV/s avg, HT: 20,000 PV/s avg; 0.2×–10× peak variance) at `/northloom-reference-architecture-and-traffic-tiers/` and cite only the slice relevant to this topic. State units per minute and recompute every derived number before publication.
 
 ## Decision scope
 
@@ -41,11 +41,11 @@ The article should compare realistic options, including the smallest viable choi
 7. Implementation, data flow, scale breakpoints, ownership, rollout, and rollback.
 8. Failure modes, day-2 operations, metric direction, glossary, and references.
 
-## Legacy material to inspect
+## Primary sources to verify
 
-- No specific v6 article was named for this topic in the source plan.
+- Verify all limits, quotas, latencies, and specs directly against current official documentation.
 
-Candidate titles are navigation aids, not verified evidence. Check `docs/legacy-v6-source-map.md` for exact local file matches. Recompute legacy calculations and independently verify mutable claims against primary sources before using them.
+Candidate titles are reading hints only, not verified evidence. Verify every calculation, quota, latency, and mutable claim directly against current primary sources before publishing.
 
 ## Open work
 

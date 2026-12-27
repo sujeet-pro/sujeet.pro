@@ -1,0 +1,94 @@
+---
+/**
+ * Dedicated verification / fact-check icon with hover/focus popover and click-to-open Radix dialog.
+ * Mirrors the RCA-style inline verification badge: shows how/when/what was verified, from where,
+ * and an optional fragment/statement explaining what the claim supports.
+ */
+export type SourceCategory = 'spec' | 'docs' | 'blog' | 'paper' | 'article';
+export type VerificationStatus = 'verified' | 'assumption' | 'caveat';
+
+interface Props {
+  claim: string;
+  sourceTitle: string;
+  sourceUrl?: string;
+  sourceCategory?: SourceCategory;
+  checkedAt?: string;
+  method?: string;
+  statement?: string;
+  status?: VerificationStatus;
+  label?: string;
+}
+
+const {
+  claim,
+  sourceTitle,
+  sourceUrl,
+  sourceCategory = 'docs',
+  checkedAt,
+  method = 'Checked directly against the primary source.',
+  statement,
+  status = 'verified',
+  label,
+} = Astro.props;
+
+const payload = JSON.stringify({
+  claim,
+  sourceTitle,
+  sourceUrl,
+  sourceCategory,
+  checkedAt,
+  method,
+  statement,
+  status,
+});
+
+const STATUS_TITLE: Record<VerificationStatus, string> = {
+  verified: 'Verified fact',
+  assumption: 'Design assumption',
+  caveat: 'Verification caveat',
+};
+
+const ariaText = label
+  ? `${STATUS_TITLE[status]}: ${label} — click for verification details`
+  : `${STATUS_TITLE[status]}: ${claim} — click for verification details`;
+---
+
+<span class={`sp-fact sp-fact-${status}`} data-sp-fact-wrap>
+  <button
+    type="button"
+    class="sp-fact-btn"
+    data-sp-fact={payload}
+    aria-label={ariaText}
+    aria-haspopup="dialog"
+  >
+    {status === 'verified' ? (
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        <path d="m9 12 2 2 4-4" />
+      </svg>
+    ) : status === 'assumption' ? (
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 16v-4" />
+        <path d="M12 8h.01" />
+      </svg>
+    ) : (
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+        <path d="M12 9v4" />
+        <path d="M12 17h.01" />
+      </svg>
+    )}
+    {label && <span class="sp-fact-label">{label}</span>}
+  </button>
+  <span class="sp-fact-popover" role="tooltip" data-pagefind-ignore>
+    <span class="sp-fact-pop-head">
+      <strong class={`sp-fact-status sp-fact-status-${status}`}>{STATUS_TITLE[status]}</strong>
+      {checkedAt && <span class="sp-fact-pop-date">{checkedAt}</span>}
+    </span>
+    <span class="sp-fact-pop-claim">{claim}</span>
+    {statement && <span class="sp-fact-pop-stmt">“{statement}”</span>}
+    <span class="sp-fact-pop-src">Source: {sourceTitle}</span>
+    <span class="sp-fact-pop-hint">Click badge for full verification record</span>
+  </span>
+</span>

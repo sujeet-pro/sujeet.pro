@@ -12,7 +12,7 @@ Frame not only what the system is, but what adjacent system it is not and why th
 
 ## Evidence boundary and design frame
 
-The topic plan proposes **Northloom**, a fictional direct-to-consumer brand, as a consistent example. The supplied starting frame is 50M monthly active users and 20K average page views per minute. The 100K page views/minute peak is `ASSUMPTION:` (5× average); 20K SKUs and 100K variants are also `ASSUMPTION:`. Keep rates per minute and show arithmetic for every derived number. The baseline is an owner-provided design frame, not an observed business or production result.
+The site uses **Northloom**, a fictional direct-to-consumer e-commerce reference system documented at `/northloom-reference-architecture-and-traffic-tiers/`. Pick the relevant tier — **LT** (~500 PV/s avg; 200–1,000 PV/s typical), **AT** (~5,000 PV/s avg; 1,000–8,000 PV/s typical), or **HT** (~20,000 PV/s avg) with a 0.2×–10× peak variance band and explicit fan-out multipliers — and cite only the numbers relevant to the article instead of redefining the baseline inline. The baseline is a fictional design frame, not an observed business or production result.
 
 The planned `northloom` companion repository, Compose profiles, article tags, runnable labs, and benchmark scripts are not assets of this site. Do not claim they exist, link to nonexistent artifacts, or present a proposed benchmark as measured evidence. A POC result must be labelled as a POC; never state an invented business outcome or use employer data.
 
@@ -22,7 +22,7 @@ Facts have only these acceptable bases:
 2. A current primary source for public limits, prices, latencies, standards, and vendor behavior; include an as-of date where values can change.
 3. A reproducible measurement from an artifact that actually exists, with its exact code revision and method.
 
-The v6 material at `../legacy-personal-site/v6/content/articles/` is a reading source, not a current fact authority. Some legacy numbers have already been identified as wrong. Use the verified paths in `docs/legacy-v6-source-map.md` to locate material, then independently recalculate every derived value and re-source mutable or consequential claims. Unmatched titles in that map are search hints, not verified links.
+Do not cite or link legacy v6 pages on `sujeet.pro`. Every consequential claim must be backed by a current primary source tagged with `<SourceRef category="spec|docs|blog|paper|article" ... />` and, where appropriate, verified via `<FactCheck ... />`.
 
 ## Post shape
 

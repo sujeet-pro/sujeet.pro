@@ -1,0 +1,55 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getPublishedArticles, getInReviewArticles, getSeries } from '../../lib/articles/registry';
+
+const publishedSet = new Set(getPublishedArticles().map((a) => a.slug));
+const reviewSet = new Set(getInReviewArticles().map((a) => a.slug));
+
+// Only emit series that have at least one published or in-review article.
+const activeSeries = getSeries()
+  .map((s) => ({
+    ...s,
+    publishedCount: s.articles.filter((slug) => publishedSet.has(slug)).length,
+    reviewCount: s.articles.filter((slug) => reviewSet.has(slug)).length,
+  }))
+  .filter((s) => s.publishedCount > 0 || s.reviewCount > 0);
+---
+
+<BaseLayout
+  title="Series · sujeet.pro"
+  description="Browse curated series with TL;DR overviews and ordered reading lists."
+  canonicalPath="/series/"
+>
+  <nav class="sp-page-crumbs" aria-label="Breadcrumb">
+    <a href="/">Home</a><span aria-hidden="true">›</span><span aria-current="page">Series</span>
+  </nav>
+  <div class="sp-page-hero">
+    <div class="sp-page-eyebrow">
+      <span>sujeet.pro</span><span class="sp-page-eyebrow-muted">· {activeSeries.length} active series</span>
+    </div>
+    <h1>Series</h1>
+    <p>
+      Ordered reading paths grouping foundational building blocks, system designs, and reference architectures. Each
+      series landing page includes a TL;DR summary and every published article in sequence.
+    </p>
+  </div>
+
+  <ul class="sp-card-grid" aria-label="All active series">
+    {activeSeries.map((s) => (
+      <li class="sp-home-card sp-series-card">
+        <div class="sp-card-body">
+          <div class="sp-card-meta">
+            <span>
+              {s.publishedCount} published
+              {s.reviewCount > 0 ? ` · ${s.reviewCount} in review` : ''}
+            </span>
+          </div>
+          <h2 class="sp-card-title" style="font-size:1.15rem;">
+            <a href={`/series/${s.slug}/`}>{s.title}</a>
+          </h2>
+          <p class="sp-card-desc">{s.tldr ?? s.description}</p>
+        </div>
+      </li>
+    ))}
+  </ul>
+</BaseLayout>
