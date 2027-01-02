@@ -1,0 +1,14 @@
+{
+  "text": "[curious] Picture an engineer forty minutes into tracing a flaky distributed lock. A message lands: how is the billing migration looking for Friday?\n\nThe reply takes two minutes. Then comes a question about rollback readiness, a call to clarify scope, and an afternoon broken into pieces too small for hard work. The typing was cheap. Reconstructing the problem, and then getting back into it, is where the afternoon goes.\n\nI think the best status update is the one nobody had to ask for. It answers the obvious questions early and tells the reader exactly what you need, even when the answer is nothing.",
+  "model_id": "eleven_v4",
+  "voice_settings": {
+    "stability": 0.4,
+    "similarity_boost": 0.75
+  },
+  "pronunciation_dictionary_locators": [
+    {
+      "pronunciation_dictionary_id": "REPLACE_WITH_DICTIONARY_ID",
+      "version_id": "REPLACE_WITH_VERSION_ID"
+    }
+  ]
+}

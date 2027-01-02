@@ -1,0 +1,108 @@
+{
+  "id": "c001",
+  "image": "thumbnail",
+  "kind": "thumbnail",
+  "renderer": "nano-banana",
+  "status": "picked",
+  "createdAt": "2027-01-02T10:36:52.632Z",
+  "note": "Reuse the clear local light render and derive matching dark artwork",
+  "seed": null,
+  "files": {
+    "desktop.light": "desktop.light.jpg",
+    "desktop.dark": "desktop.dark.jpg"
+  },
+  "qa": {
+    "desktop.light": {
+      "passed": true,
+      "score": null,
+      "issues": [],
+      "notes": []
+    }
+  },
+  "scene": "One large upright message sheet fills the centre, with four thick solid horizontal bars and a bold plain check mark. A short broad arrow points from the sheet into a large open inbox tray directly beside it. One small notification bell with a plain cross sits behind the sheet, and the camera looks straight on.",
+  "prompts": {
+    "light": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. One large upright message sheet fills the centre, with four thick solid horizontal bars and a bold plain check mark. A short broad arrow points from the sheet into a large open inbox tray directly beside it. One small notification bell with a plain cross sits behind the sheet, and the camera looks straight on. A plain, very light off-white background with dark slate outlines, mid-grey objects and two clear accent colours, cobalt blue and warm orange, that tell the parts apart; even bright light and minimal soft shadows. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts.",
+    "dark": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. One large upright message sheet fills the centre, with four thick solid horizontal bars and a bold plain check mark. A short broad arrow points from the sheet into a large open inbox tray directly beside it. One small notification bell with a plain cross sits behind the sheet, and the camera looks straight on. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts."
+  },
+  "entry": {
+    "id": "thumbnail",
+    "kind": "thumbnail",
+    "renderer": "comfyui",
+    "style": "explanatory-illustration",
+    "scene": "One large upright message sheet fills the centre, with four thick solid horizontal bars and a bold plain check mark. A short broad arrow points from the sheet into a large open inbox tray directly beside it. One small notification bell with a plain cross sits behind the sheet, and the camera looks straight on.",
+    "alt": "A bold four-bar update card points into an inbox while a crossed notification bell sits behind it",
+    "caption": "Send the answer before the ping",
+    "description": "The update card and inbox show proactive written communication. The crossed bell shows that a complete update removes the need to chase.",
+    "placement": null,
+    "variants": [
+      {
+        "layout": "desktop",
+        "theme": "light",
+        "width": 800,
+        "height": 450,
+        "file": "./_assets/thumbnail.light.jpg",
+        "aspect": "16:9"
+      },
+      {
+        "layout": "desktop",
+        "theme": "dark",
+        "width": 800,
+        "height": 450,
+        "file": "./_assets/thumbnail.dark.jpg",
+        "aspect": "16:9"
+      }
+    ],
+    "prompts": {
+      "light": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. One large upright message sheet fills the centre, with four thick solid horizontal bars and a bold plain check mark. A short broad arrow points from the sheet into a large open inbox tray directly beside it. One small notification bell with a plain cross sits behind the sheet, and the camera looks straight on. A plain, very light off-white background with dark slate outlines, mid-grey objects and two clear accent colours, cobalt blue and warm orange, that tell the parts apart; even bright light and minimal soft shadows. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts.",
+      "dark": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. One large upright message sheet fills the centre, with four thick solid horizontal bars and a bold plain check mark. A short broad arrow points from the sheet into a large open inbox tray directly beside it. One small notification bell with a plain cross sits behind the sheet, and the camera looks straight on. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts."
+    }
+  },
+  "previous": {
+    "entry": {
+      "id": "thumbnail",
+      "kind": "thumbnail",
+      "renderer": "comfyui",
+      "style": "explanatory-illustration",
+      "scene": "One large upright message sheet fills the centre, with four thick solid horizontal bars and a bold plain check mark. A short broad arrow points from the sheet into a large open inbox tray directly beside it. One small notification bell with a plain cross sits behind the sheet, and the camera looks straight on.",
+      "alt": "A bold four-bar update card points into an inbox while a crossed notification bell sits behind it",
+      "caption": "Send the answer before the ping",
+      "description": "The update card and inbox show proactive written communication. The crossed bell shows that a complete update removes the need to chase.",
+      "placement": null,
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 800,
+          "height": 450,
+          "file": "./_assets/thumbnail.light.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 800,
+          "height": 450,
+          "file": "./_assets/thumbnail.dark.jpg",
+          "aspect": "16:9"
+        }
+      ],
+      "prompts": {
+        "light": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. One large upright message sheet fills the centre, with four thick solid horizontal bars and a bold plain check mark. A short broad arrow points from the sheet into a large open inbox tray directly beside it. One small notification bell with a plain cross sits behind the sheet, and the camera looks straight on. A plain, very light off-white background with dark slate outlines, mid-grey objects and two clear accent colours, cobalt blue and warm orange, that tell the parts apart; even bright light and minimal soft shadows. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts.",
+        "dark": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. One large upright message sheet fills the centre, with four thick solid horizontal bars and a bold plain check mark. A short broad arrow points from the sheet into a large open inbox tray directly beside it. One small notification bell with a plain cross sits behind the sheet, and the camera looks straight on. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts."
+      }
+    },
+    "sources": {}
+  },
+  "darkPending": false,
+  "incoming": "1",
+  "darkDerived": {
+    "method": "recolor",
+    "denoise": null,
+    "seed": null,
+    "composition": 0.999,
+    "attempt": 1,
+    "score": null,
+    "issues": []
+  },
+  "composition": 0.999
+}

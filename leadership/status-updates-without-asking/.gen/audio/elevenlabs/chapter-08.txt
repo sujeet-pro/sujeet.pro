@@ -1,0 +1,7 @@
+[confident] Write the update before anyone has to chase it. Lead with the commitment date, what changed and what could still break the plan.
+
+End with a named ask and deadline, or say no action is needed. Match the cadence to risk, and read the updates your team already writes.
+
+Try it on one project for two weeks. Keep one fixed channel and count every reactive ping as evidence of a missing answer.
+
+The full post and its sources are on sujeet dot pro. Thanks for listening.

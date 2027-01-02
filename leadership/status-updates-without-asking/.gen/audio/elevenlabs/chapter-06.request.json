@@ -1,0 +1,14 @@
+{
+  "text": "More updates are not automatically better. The right rhythm follows uncertainty and blast radius. Steady, low-risk execution can use a two-line note every two weeks or at milestones. An active cross-team dependency usually deserves a short structured post each week on a fixed day. A high-risk launch or slipping date may need the four-part summary twice a week, or daily until it is under control.\n\n[thoughtful] The opposite failure is status theatre: teams pad routine work into long weekly essays, while leaders still request live readouts without reading what was written.\n\nThat teaches people the document does not matter; if a clear update lands on Thursday, leaders need to read it before booking a Friday check-in. Proactive communication is a two-way habit: the team promises useful information before it is requested, and leaders promise not to request the same information again in a meeting.",
+  "model_id": "eleven_v4",
+  "voice_settings": {
+    "stability": 0.4,
+    "similarity_boost": 0.75
+  },
+  "pronunciation_dictionary_locators": [
+    {
+      "pronunciation_dictionary_id": "REPLACE_WITH_DICTIONARY_ID",
+      "version_id": "REPLACE_WITH_VERSION_ID"
+    }
+  ]
+}

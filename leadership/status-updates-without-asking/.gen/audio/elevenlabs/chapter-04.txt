@@ -1,0 +1,9 @@
+GitLab's guidance on asynchronous work makes a useful assumption: write as if the reader has none of your context, because they usually do not. They should not need to reconstruct the project from an older thread before understanding your note.
+
+A proactive update puts four things at the top. Where do we stand against the commitment date? What changed since the last note? What is still at risk? And what do I need from the reader?
+
+For example, say the work is at risk for Friday and likely to slip about three days. Then name the concrete change, such as staging traffic reaching one hundred percent. Name the sharp edge too, such as a legacy consumer dropping retries under twice the load.
+
+Finally, make the ask specific: the operations owner should approve a forty-eight-hour freeze window by Thursday at three p.m. In twenty seconds, the reader knows the date, the delta, the danger and the decision.
+
+Put benchmarks, rollout steps and runbook links below that summary. The opening lines should stand on their own without a list of every ticket touched since Monday.

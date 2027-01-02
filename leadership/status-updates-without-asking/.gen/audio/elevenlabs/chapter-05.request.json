@@ -1,0 +1,14 @@
+{
+  "text": "A silent ending wastes an otherwise clear update. The reader reaches the bottom and still cannot tell whether to approve something or simply move on.\n\nEvery update should end in one of two ways. Make a concrete ask with an owner and deadline, or explicitly say no action is needed from leadership or partner teams this week.\n\nA named ask turns the note into a decision without another meeting. An explicit clearance lets everyone close the tab without composing a polite but unnecessary reply.\n\nA concrete ask sounds like this: the product owner should confirm by Wednesday noon whether C S V export can move to version one point one, so the team can lock the schema. There is a name, a decision and a time. Nobody has to interpret a vague request for thoughts.\n\nWhen there is a decision to make, include your recommendation. Do not hand a leader two raw options and ask them to choose blind. Say which option you prefer, what it costs and what happens if they disagree.",
+  "model_id": "eleven_v4",
+  "voice_settings": {
+    "stability": 0.4,
+    "similarity_boost": 0.75
+  },
+  "pronunciation_dictionary_locators": [
+    {
+      "pronunciation_dictionary_id": "REPLACE_WITH_DICTIONARY_ID",
+      "version_id": "REPLACE_WITH_VERSION_ID"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "text": "You do not need a new tool or a company-wide memo. Start with one active project this week.\n\nPick a fixed day and a channel stakeholders already read. Use the same four-part frame each time: status and date, changes, risks, and what you need or an explicit no-action-needed line.\n\nThen track every reactive status ping for two weeks. Treat each one like a bug report on your last update. What did the reader ask, and where should that answer have appeared? If they asked whether the date moved, make the date more prominent next time. If they asked who owns the next action, repair the ending.\n\nOver time, the pings should dry up. Engineers keep their afternoons, managers stop polling, and meetings shrink to decisions that genuinely need a room. The update will not win any literary prizes. It will buy everyone's focus back.",
+  "model_id": "eleven_v4",
+  "voice_settings": {
+    "stability": 0.4,
+    "similarity_boost": 0.75
+  },
+  "pronunciation_dictionary_locators": [
+    {
+      "pronunciation_dictionary_id": "REPLACE_WITH_DICTIONARY_ID",
+      "version_id": "REPLACE_WITH_VERSION_ID"
+    }
+  ]
+}

@@ -1,0 +1,140 @@
+{
+  "id": "c001",
+  "image": "cover",
+  "kind": "cover",
+  "renderer": "nano-banana",
+  "status": "picked",
+  "createdAt": "2027-01-02T10:36:52.592Z",
+  "note": "Reuse the clear local light render and derive matching dark artwork",
+  "seed": null,
+  "files": {
+    "desktop.light": "desktop.light.jpg",
+    "desktop.dark": "desktop.dark.jpg"
+  },
+  "qa": {
+    "desktop.light": {
+      "passed": true,
+      "score": null,
+      "issues": [],
+      "notes": []
+    }
+  },
+  "scene": "A large upright message sheet with four thick solid horizontal bars and a plain check mark travels from left to right along one broad arrow into an open shared inbox tray. Behind the sheet, a notification bell is tilted away and carries a small plain cross, showing that no follow-up ping is needed. The sheet, arrow, tray and bell are the only large objects, arranged in one clear left-to-right flow. The camera looks straight on with slight isometric depth.",
+  "prompts": {
+    "light": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. A large upright message sheet with four thick solid horizontal bars and a plain check mark travels from left to right along one broad arrow into an open shared inbox tray. Behind the sheet, a notification bell is tilted away and carries a small plain cross, showing that no follow-up ping is needed. The sheet, arrow, tray and bell are the only large objects, arranged in one clear left-to-right flow. The camera looks straight on with slight isometric depth. A plain, very light off-white background with dark slate outlines, mid-grey objects and two clear accent colours, cobalt blue and warm orange, that tell the parts apart; even bright light and minimal soft shadows. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts.",
+    "dark": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. A large upright message sheet with four thick solid horizontal bars and a plain check mark travels from left to right along one broad arrow into an open shared inbox tray. Behind the sheet, a notification bell is tilted away and carries a small plain cross, showing that no follow-up ping is needed. The sheet, arrow, tray and bell are the only large objects, arranged in one clear left-to-right flow. The camera looks straight on with slight isometric depth. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts."
+  },
+  "entry": {
+    "id": "cover",
+    "kind": "cover",
+    "renderer": "comfyui",
+    "style": "explanatory-illustration",
+    "scene": "A large upright message sheet with four thick solid horizontal bars and a plain check mark travels from left to right along one broad arrow into an open shared inbox tray. Behind the sheet, a notification bell is tilted away and carries a small plain cross, showing that no follow-up ping is needed. The sheet, arrow, tray and bell are the only large objects, arranged in one clear left-to-right flow. The camera looks straight on with slight isometric depth.",
+    "alt": "A four-bar update card with a check mark moves into a shared inbox ahead of a muted notification bell",
+    "caption": "A clear update closes the loop before the chasing starts",
+    "description": "The four bars on the update card stand for status and date, changes, risks and the reader's next action. Its check mark and direct path into the shared inbox show a complete update arriving proactively. The crossed bell behind it represents the follow-up ping that is no longer needed.",
+    "placement": null,
+    "variants": [
+      {
+        "layout": "desktop",
+        "theme": "light",
+        "width": 1600,
+        "height": 900,
+        "file": "./_assets/cover.desktop.light.jpg",
+        "aspect": "16:9"
+      },
+      {
+        "layout": "desktop",
+        "theme": "dark",
+        "width": 1600,
+        "height": 900,
+        "file": "./_assets/cover.desktop.dark.jpg",
+        "aspect": "16:9"
+      },
+      {
+        "layout": "mobile",
+        "theme": "light",
+        "width": 1080,
+        "height": 1080,
+        "file": "./_assets/cover.mobile.light.jpg",
+        "aspect": "1:1"
+      },
+      {
+        "layout": "mobile",
+        "theme": "dark",
+        "width": 1080,
+        "height": 1080,
+        "file": "./_assets/cover.mobile.dark.jpg",
+        "aspect": "1:1"
+      }
+    ],
+    "prompts": {
+      "light": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. A large upright message sheet with four thick solid horizontal bars and a plain check mark travels from left to right along one broad arrow into an open shared inbox tray. Behind the sheet, a notification bell is tilted away and carries a small plain cross, showing that no follow-up ping is needed. The sheet, arrow, tray and bell are the only large objects, arranged in one clear left-to-right flow. The camera looks straight on with slight isometric depth. A plain, very light off-white background with dark slate outlines, mid-grey objects and two clear accent colours, cobalt blue and warm orange, that tell the parts apart; even bright light and minimal soft shadows. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts.",
+      "dark": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. A large upright message sheet with four thick solid horizontal bars and a plain check mark travels from left to right along one broad arrow into an open shared inbox tray. Behind the sheet, a notification bell is tilted away and carries a small plain cross, showing that no follow-up ping is needed. The sheet, arrow, tray and bell are the only large objects, arranged in one clear left-to-right flow. The camera looks straight on with slight isometric depth. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts."
+    }
+  },
+  "previous": {
+    "entry": {
+      "id": "cover",
+      "kind": "cover",
+      "renderer": "comfyui",
+      "style": "explanatory-illustration",
+      "scene": "A large upright message sheet with four thick solid horizontal bars and a plain check mark travels from left to right along one broad arrow into an open shared inbox tray. Behind the sheet, a notification bell is tilted away and carries a small plain cross, showing that no follow-up ping is needed. The sheet, arrow, tray and bell are the only large objects, arranged in one clear left-to-right flow. The camera looks straight on with slight isometric depth.",
+      "alt": "A four-bar update card with a check mark moves into a shared inbox ahead of a muted notification bell",
+      "caption": "A clear update closes the loop before the chasing starts",
+      "description": "The four bars on the update card stand for status and date, changes, risks and the reader's next action. Its check mark and direct path into the shared inbox show a complete update arriving proactively. The crossed bell behind it represents the follow-up ping that is no longer needed.",
+      "placement": null,
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 1600,
+          "height": 900,
+          "file": "./_assets/cover.desktop.light.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 1600,
+          "height": 900,
+          "file": "./_assets/cover.desktop.dark.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "mobile",
+          "theme": "light",
+          "width": 1080,
+          "height": 1080,
+          "file": "./_assets/cover.mobile.light.jpg",
+          "aspect": "1:1"
+        },
+        {
+          "layout": "mobile",
+          "theme": "dark",
+          "width": 1080,
+          "height": 1080,
+          "file": "./_assets/cover.mobile.dark.jpg",
+          "aspect": "1:1"
+        }
+      ],
+      "prompts": {
+        "light": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. A large upright message sheet with four thick solid horizontal bars and a plain check mark travels from left to right along one broad arrow into an open shared inbox tray. Behind the sheet, a notification bell is tilted away and carries a small plain cross, showing that no follow-up ping is needed. The sheet, arrow, tray and bell are the only large objects, arranged in one clear left-to-right flow. The camera looks straight on with slight isometric depth. A plain, very light off-white background with dark slate outlines, mid-grey objects and two clear accent colours, cobalt blue and warm orange, that tell the parts apart; even bright light and minimal soft shadows. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts.",
+        "dark": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. A large upright message sheet with four thick solid horizontal bars and a plain check mark travels from left to right along one broad arrow into an open shared inbox tray. Behind the sheet, a notification bell is tilted away and carries a small plain cross, showing that no follow-up ping is needed. The sheet, arrow, tray and bell are the only large objects, arranged in one clear left-to-right flow. The camera looks straight on with slight isometric depth. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts."
+      }
+    },
+    "sources": {}
+  },
+  "darkPending": false,
+  "incoming": "1",
+  "darkDerived": {
+    "method": "recolor",
+    "denoise": null,
+    "seed": null,
+    "composition": 1,
+    "attempt": 1,
+    "score": null,
+    "issues": []
+  },
+  "composition": 1
+}

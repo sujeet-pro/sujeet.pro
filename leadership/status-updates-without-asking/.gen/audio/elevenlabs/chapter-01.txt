@@ -1,0 +1,5 @@
+[curious] Picture an engineer forty minutes into tracing a flaky distributed lock. A message lands: how is the billing migration looking for Friday?
+
+The reply takes two minutes. Then comes a question about rollback readiness, a call to clarify scope, and an afternoon broken into pieces too small for hard work. The typing was cheap. Reconstructing the problem, and then getting back into it, is where the afternoon goes.
+
+I think the best status update is the one nobody had to ask for. It answers the obvious questions early and tells the reader exactly what you need, even when the answer is nothing.

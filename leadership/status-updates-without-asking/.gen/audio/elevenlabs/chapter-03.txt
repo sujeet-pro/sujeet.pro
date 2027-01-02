@@ -1,0 +1,5 @@
+Most just-checking-in messages are not micromanagement; they are attempts to fill an information gap. Three doubts usually sit underneath them. First, commitment drift: is the agreed date still real? Second, hidden risk: will a blocker appear just before launch? Third, unclear ownership: is the work waiting on me or another team?
+
+An update like making good progress and wrapping up testing this week answers none of them. It sounds reassuring, but it gives the reader nothing they can plan around.
+
+That is why I treat a status ping as useful feedback. The reader has shown me which question my last update failed to answer. Instead of only replying in the thread, I can fix the next update so the same doubt does not return.

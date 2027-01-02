@@ -1,0 +1,66 @@
+{
+  "thumbnail.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 750578378,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slightly uneven line weights in the check mark",
+        "Minor pixelation in the notification bell",
+        "Minor pixelation in small elements",
+        "Slightly inconsistent line weights"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slightly uneven line weights in the check mark",
+          "Minor pixelation in the notification bell"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor pixelation in small elements",
+          "Slightly inconsistent line weights"
+        ],
+        "about": "Document with checklist moving to inbox"
+      },
+      "at": "2027-01-02T10:34:59.400Z"
+    }
+  ],
+  "thumbnail.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 750578378,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight blur on edges of shapes",
+        "Minor banding in gradient areas",
+        "Minor softness around shape edges",
+        "Subtle banding visible in dark background"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blur on edges of shapes",
+          "Minor banding in gradient areas"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor softness around shape edges",
+          "Subtle banding visible in dark background"
+        ],
+        "about": "Message sheet with check mark"
+      },
+      "at": "2027-01-02T10:34:59.402Z"
+    }
+  ]
+}

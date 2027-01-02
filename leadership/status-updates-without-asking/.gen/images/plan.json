@@ -1,0 +1,294 @@
+{
+  "schemaVersion": 2,
+  "locked": true,
+  "sourceHash": "fd0f12584b4b7a917a9f3abaf5757f9c2846759dc6e6074d4da7e0fa56f17cfa",
+  "concept": "A clear status update reaches the shared inbox before anyone needs to chase it, shown by a four-bar message card arriving ahead of a muted notification bell.",
+  "images": [
+    {
+      "id": "cover",
+      "kind": "cover",
+      "renderer": "nano-banana",
+      "style": "explanatory-illustration",
+      "scene": "A large upright message sheet with four thick solid horizontal bars and a plain check mark travels from left to right along one broad arrow into an open shared inbox tray. Behind the sheet, a notification bell is tilted away and carries a small plain cross, showing that no follow-up ping is needed. The sheet, arrow, tray and bell are the only large objects, arranged in one clear left-to-right flow. The camera looks straight on with slight isometric depth.",
+      "alt": "A four-bar update card with a check mark moves into a shared inbox ahead of a muted notification bell",
+      "caption": "A clear update closes the loop before the chasing starts",
+      "description": "The four bars on the update card stand for status and date, changes, risks and the reader's next action. Its check mark and direct path into the shared inbox show a complete update arriving proactively. The crossed bell behind it represents the follow-up ping that is no longer needed.",
+      "placement": null,
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 1600,
+          "height": 900,
+          "file": "./_assets/cover.desktop.light.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 1600,
+          "height": 900,
+          "file": "./_assets/cover.desktop.dark.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "mobile",
+          "theme": "light",
+          "width": 1080,
+          "height": 1080,
+          "file": "./_assets/cover.mobile.light.jpg",
+          "aspect": "1:1"
+        },
+        {
+          "layout": "mobile",
+          "theme": "dark",
+          "width": 1080,
+          "height": 1080,
+          "file": "./_assets/cover.mobile.dark.jpg",
+          "aspect": "1:1"
+        }
+      ],
+      "prompts": {
+        "light": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. A large upright message sheet with four thick solid horizontal bars and a plain check mark travels from left to right along one broad arrow into an open shared inbox tray. Behind the sheet, a notification bell is tilted away and carries a small plain cross, showing that no follow-up ping is needed. The sheet, arrow, tray and bell are the only large objects, arranged in one clear left-to-right flow. The camera looks straight on with slight isometric depth. A plain, very light off-white background with dark slate outlines, mid-grey objects and two clear accent colours, cobalt blue and warm orange, that tell the parts apart; even bright light and minimal soft shadows. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts.",
+        "dark": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. A large upright message sheet with four thick solid horizontal bars and a plain check mark travels from left to right along one broad arrow into an open shared inbox tray. Behind the sheet, a notification bell is tilted away and carries a small plain cross, showing that no follow-up ping is needed. The sheet, arrow, tray and bell are the only large objects, arranged in one clear left-to-right flow. The camera looks straight on with slight isometric depth. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts."
+      },
+      "pickedFrom": "c001"
+    },
+    {
+      "id": "thumbnail",
+      "kind": "thumbnail",
+      "renderer": "nano-banana",
+      "style": "explanatory-illustration",
+      "scene": "One large upright message sheet fills the centre, with four thick solid horizontal bars and a bold plain check mark. A short broad arrow points from the sheet into a large open inbox tray directly beside it. One small notification bell with a plain cross sits behind the sheet, and the camera looks straight on.",
+      "alt": "A bold four-bar update card points into an inbox while a crossed notification bell sits behind it",
+      "caption": "Send the answer before the ping",
+      "description": "The update card and inbox show proactive written communication. The crossed bell shows that a complete update removes the need to chase.",
+      "placement": null,
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 800,
+          "height": 450,
+          "file": "./_assets/thumbnail.light.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 800,
+          "height": 450,
+          "file": "./_assets/thumbnail.dark.jpg",
+          "aspect": "16:9"
+        }
+      ],
+      "prompts": {
+        "light": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. One large upright message sheet fills the centre, with four thick solid horizontal bars and a bold plain check mark. A short broad arrow points from the sheet into a large open inbox tray directly beside it. One small notification bell with a plain cross sits behind the sheet, and the camera looks straight on. A plain, very light off-white background with dark slate outlines, mid-grey objects and two clear accent colours, cobalt blue and warm orange, that tell the parts apart; even bright light and minimal soft shadows. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts.",
+        "dark": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. One large upright message sheet fills the centre, with four thick solid horizontal bars and a bold plain check mark. A short broad arrow points from the sheet into a large open inbox tray directly beside it. One small notification bell with a plain cross sits behind the sheet, and the camera looks straight on. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts."
+      },
+      "pickedFrom": "c001"
+    },
+    {
+      "id": "social",
+      "kind": "social",
+      "renderer": "template",
+      "style": "explanatory-illustration",
+      "scene": "A compact upright message sheet with four thick solid horizontal bars and a plain check mark sits in the middle of a square frame. A short broad arrow leads from it into an open inbox tray. A small notification bell with a plain cross sits behind the sheet, with generous empty space around the three objects.",
+      "alt": "Title card: Status Updates Before Anyone Asks, with a checked update card moving into an inbox ahead of a muted bell",
+      "text": {
+        "kicker": null,
+        "title": "Status Updates Before Anyone Asks",
+        "highlight": [
+          "Status Updates"
+        ],
+        "footer": "sujeet.pro"
+      },
+      "art": {
+        "renderer": "nano-banana",
+        "size": [
+          1152,
+          1152
+        ],
+        "prompt": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. A compact upright message sheet with four thick solid horizontal bars and a plain check mark sits in the middle of a square frame. A short broad arrow leads from it into an open inbox tray. A small notification bell with a plain cross sits behind the sheet, with generous empty space around the three objects. The subject sits in the middle of a square frame with generous empty space on all sides, and the surroundings fade into plain deep shadow. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts.",
+        "aspect": "1:1"
+      },
+      "caption": null,
+      "description": null,
+      "placement": null,
+      "variants": [
+        {
+          "layout": "og",
+          "theme": null,
+          "width": 1200,
+          "height": 630,
+          "file": "./_assets/social/og.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "portrait",
+          "theme": null,
+          "width": 1080,
+          "height": 1350,
+          "file": "./_assets/social/portrait.jpg",
+          "aspect": "4:5"
+        },
+        {
+          "layout": "square",
+          "theme": null,
+          "width": 1080,
+          "height": 1080,
+          "file": "./_assets/social/square.jpg",
+          "aspect": "1:1"
+        },
+        {
+          "layout": "landscape",
+          "theme": null,
+          "width": 1600,
+          "height": 900,
+          "file": "./_assets/social/landscape.jpg",
+          "aspect": "16:9"
+        }
+      ]
+    },
+    {
+      "id": "pull-vs-push-status",
+      "kind": "figure",
+      "renderer": "template",
+      "style": "concept-card",
+      "template": "compare",
+      "data": {
+        "title": "Pull vs. Push Status",
+        "items": [
+          {
+            "title": "Reactive chasing",
+            "points": [
+              "Stakeholder pings mid-afternoon",
+              "Engineer reconstructs context on demand",
+              "Follow-up thread to clarify risks"
+            ]
+          },
+          {
+            "title": "Proactive update",
+            "points": [
+              "Scheduled note in shared channel",
+              "Status, changes, and risks upfront",
+              "Clear ask or 'no action needed'"
+            ]
+          }
+        ]
+      },
+      "alt": "Comparison of reactive status chasing versus proactive updates",
+      "caption": "Proactive updates replace ad-hoc interruptions with one predictable read",
+      "description": "Two columns side by side. Left column, \"Reactive chasing\": 1. Stakeholder pings mid-afternoon; 2. Engineer loses deep focus and reconstructs context; 3. Follow-up thread or ad-hoc call to clarify risks. Right column, \"Proactive update\": 1. Scheduled note lands in the shared channel; 2. Status, changes, and risks answered upfront; 3. Clear ask or \"no action needed\" closes the loop.",
+      "placement": {
+        "afterHeading": "every-quick-check-in-is-a-tax-on-two-calendars"
+      },
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 1600,
+          "height": null,
+          "maxHeight": 1200,
+          "file": "./_assets/pull-vs-push-status.desktop.light.png",
+          "aspect": null
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 1600,
+          "height": null,
+          "maxHeight": 1200,
+          "file": "./_assets/pull-vs-push-status.desktop.dark.png",
+          "aspect": null
+        },
+        {
+          "layout": "mobile",
+          "theme": "light",
+          "width": 1080,
+          "height": null,
+          "maxHeight": 1920,
+          "file": "./_assets/pull-vs-push-status.mobile.light.png",
+          "aspect": null
+        },
+        {
+          "layout": "mobile",
+          "theme": "dark",
+          "width": 1080,
+          "height": null,
+          "maxHeight": 1920,
+          "file": "./_assets/pull-vs-push-status.mobile.dark.png",
+          "aspect": null
+        }
+      ]
+    },
+    {
+      "id": "anatomy-of-an-update",
+      "kind": "figure",
+      "renderer": "template",
+      "style": "concept-card",
+      "template": "flow-3step",
+      "data": {
+        "title": "Anatomy of a Proactive Update",
+        "items": [
+          {
+            "title": "Where we stand",
+            "text": "Current status and target date"
+          },
+          {
+            "title": "Changes and risks",
+            "text": "What moved and what could slip"
+          },
+          {
+            "title": "What I need",
+            "text": "Named ask or 'no action needed'"
+          }
+        ]
+      },
+      "alt": "Three-step flow of a proactive status update: status and date, changes and risks, and explicit ask",
+      "caption": "Three parts turn a status note into a decision tool",
+      "description": "Three steps, left to right. 1. \"Where we stand\": current status and target date. 2. \"What changed and risks\": progress since last note plus active blockers. 3. \"What I need\": named ask with deadline, or \"no action needed\".",
+      "placement": {
+        "afterHeading": "answer-the-questions-before-anyone-asks"
+      },
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 1600,
+          "height": null,
+          "maxHeight": 1200,
+          "file": "./_assets/anatomy-of-an-update.desktop.light.png",
+          "aspect": null
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 1600,
+          "height": null,
+          "maxHeight": 1200,
+          "file": "./_assets/anatomy-of-an-update.desktop.dark.png",
+          "aspect": null
+        },
+        {
+          "layout": "mobile",
+          "theme": "light",
+          "width": 1080,
+          "height": null,
+          "maxHeight": 1920,
+          "file": "./_assets/anatomy-of-an-update.mobile.light.png",
+          "aspect": null
+        },
+        {
+          "layout": "mobile",
+          "theme": "dark",
+          "width": 1080,
+          "height": null,
+          "maxHeight": 1920,
+          "file": "./_assets/anatomy-of-an-update.mobile.dark.png",
+          "aspect": null
+        }
+      ]
+    }
+  ]
+}

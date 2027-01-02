@@ -1,0 +1,7 @@
+Asking for status feels free to the person asking. They are already switching between short coordination blocks, so a quick message seems harmless.
+
+Paul Graham's essay on maker and manager schedules explains the mismatch: managers can slice a day into hourly meetings, while engineers and writers often need a half-day block just to hold the whole problem in their heads. One interruption can split that block into two unusable halves.
+
+The research points to a real cost beyond the interruption itself. Gloria Mark and her collaborators observed information workers handling an average of two point three intervening tasks before returning to interrupted work. In a later lab study, interrupted people worked faster without losing quality, but reported more stress, frustration and time pressure.
+
+The requester pays too. They remember to check, wait, interpret a terse reply and decide whether to step in. Across four dependent teams, that becomes human polling.
