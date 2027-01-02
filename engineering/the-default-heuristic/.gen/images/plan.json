@@ -1,0 +1,193 @@
+{
+  "schemaVersion": 2,
+  "locked": true,
+  "sourceHash": "66391eb3f75cedb4944e0c2a923ad580b3eb65c1af15ee8a6aa1c1a2c6004dd9",
+  "concept": "Take the ready-made default road; the custom detour costs more: a fork with a wide easy branch and a narrow fiddly one.",
+  "images": [
+    {
+      "id": "cover",
+      "kind": "cover",
+      "renderer": "comfyui",
+      "style": "explanatory-illustration",
+      "scene": "Seen from above at an angle, one road splits into two branches. The wide branch is smooth and straight, with one big solid arrow on its surface, and leads to a neat finished stack of three identical server boxes. The narrow branch is thin and zigzags to a lopsided half-built machine surrounded by loose gears, bolts and a wrench. The wide road is far larger than the narrow one and uses the stronger accent colour, while the narrow one is a dull second colour.",
+      "alt": "A wide straight road with a big arrow leads to a tidy server stack, while a narrow zigzag path leads to a half-built machine with loose gears.",
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 1600,
+          "height": 900,
+          "file": "./_assets/cover.desktop.light.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 1600,
+          "height": 900,
+          "file": "./_assets/cover.desktop.dark.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "mobile",
+          "theme": "light",
+          "width": 1080,
+          "height": 1080,
+          "file": "./_assets/cover.mobile.light.jpg",
+          "aspect": "1:1"
+        },
+        {
+          "layout": "mobile",
+          "theme": "dark",
+          "width": 1080,
+          "height": 1080,
+          "file": "./_assets/cover.mobile.dark.jpg",
+          "aspect": "1:1"
+        }
+      ],
+      "prompts": {
+        "light": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. Seen from above at an angle, one road splits into two branches. The wide branch is smooth and straight, with one big solid arrow on its surface, and leads to a neat finished stack of three identical server boxes. The narrow branch is thin and zigzags to a lopsided half-built machine surrounded by loose gears, bolts and a wrench. The wide road is far larger than the narrow one and uses the stronger accent colour, while the narrow one is a dull second colour. A plain, very light off-white background with dark slate outlines, mid-grey objects and two clear accent colours, cobalt blue and warm orange, that tell the parts apart; even bright light and minimal soft shadows. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts.",
+        "dark": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. Seen from above at an angle, one road splits into two branches. The wide branch is smooth and straight, with one big solid arrow on its surface, and leads to a neat finished stack of three identical server boxes. The narrow branch is thin and zigzags to a lopsided half-built machine surrounded by loose gears, bolts and a wrench. The wide road is far larger than the narrow one and uses the stronger accent colour, while the narrow one is a dull second colour. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts."
+      }
+    },
+    {
+      "id": "thumbnail",
+      "kind": "thumbnail",
+      "renderer": "comfyui",
+      "style": "explanatory-illustration",
+      "scene": "One large fork in a road fills the middle of the frame, seen from above. The wide branch is straight, carries one big solid arrow and ends at a large check mark. The narrow branch zigzags and ends at a small jumble of gears.",
+      "alt": "A fork in a road: a wide straight branch with an arrow ends at a check mark, and a narrow zigzag branch ends in loose gears.",
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 800,
+          "height": 450,
+          "file": "./_assets/thumbnail.light.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 800,
+          "height": 450,
+          "file": "./_assets/thumbnail.dark.jpg",
+          "aspect": "16:9"
+        }
+      ],
+      "prompts": {
+        "light": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. One large fork in a road fills the middle of the frame, seen from above. The wide branch is straight, carries one big solid arrow and ends at a large check mark. The narrow branch zigzags and ends at a small jumble of gears. A plain, very light off-white background with dark slate outlines, mid-grey objects and two clear accent colours, cobalt blue and warm orange, that tell the parts apart; even bright light and minimal soft shadows. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts.",
+        "dark": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. One large fork in a road fills the middle of the frame, seen from above. The wide branch is straight, carries one big solid arrow and ends at a large check mark. The narrow branch zigzags and ends at a small jumble of gears. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts."
+      }
+    },
+    {
+      "id": "social",
+      "kind": "social",
+      "renderer": "template",
+      "style": "explanatory-illustration",
+      "scene": "A compact fork in a road sits in the middle of the frame, seen from above at an angle. The wide straight branch has one big solid arrow and leads to a neat stack of three identical server boxes. The thin zigzag branch leads to a small pile of loose gears and a wrench.",
+      "alt": "The Default Heuristic: a wide straight road leading to a tidy server stack, beside a zigzag path ending in loose gears.",
+      "text": {
+        "kicker": null,
+        "title": "The Default Heuristic",
+        "highlight": [
+          "Default Heuristic"
+        ],
+        "footer": "sujeet.pro"
+      },
+      "art": {
+        "renderer": "comfyui",
+        "size": [
+          1152,
+          1152
+        ],
+        "aspect": "1:1",
+        "prompt": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. A compact fork in a road sits in the middle of the frame, seen from above at an angle. The wide straight branch has one big solid arrow and leads to a neat stack of three identical server boxes. The thin zigzag branch leads to a small pile of loose gears and a wrench. The subject sits in the middle of a square frame with generous empty space on all sides, and the surroundings fade into plain deep shadow. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts."
+      },
+      "variants": [
+        {
+          "layout": "og",
+          "theme": null,
+          "width": 1200,
+          "height": 630,
+          "file": "./_assets/social/og.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "portrait",
+          "theme": null,
+          "width": 1080,
+          "height": 1350,
+          "file": "./_assets/social/portrait.jpg",
+          "aspect": "4:5"
+        },
+        {
+          "layout": "square",
+          "theme": null,
+          "width": 1080,
+          "height": 1080,
+          "file": "./_assets/social/square.jpg",
+          "aspect": "1:1"
+        },
+        {
+          "layout": "landscape",
+          "theme": null,
+          "width": 1600,
+          "height": 900,
+          "file": "./_assets/social/landscape.jpg",
+          "aspect": "16:9"
+        }
+      ]
+    },
+    {
+      "id": "default-heuristic-matrix",
+      "kind": "figure",
+      "renderer": "mermaid",
+      "style": "diagram",
+      "alt": "Decision tree. If deviating from the default does not change the outcome and is reversible: take the default when better information is expensive, or do a quick check when it is cheap. If deviating changes the outcome or is hard to reverse: decide explicitly and write it down when information is cheap, or invest deeply with a spike, RFC, and failure analysis when it is expensive.",
+      "caption": "Two questions place a decision: does deviating matter, and what does better information cost?",
+      "description": "A top-down decision tree that starts from a new technical decision.\n\nThe first question is: does deviating from the default change the outcome, or lock you in? The answer splits the tree into two branches. Both branches then ask the same second question: what does it cost to get better information?\n\n- **No, deviating changes little and is reversible**\n  - Information cost is **high**: take the default now.\n  - Information cost is **low**: do a quick check (under 1 hour), then move on.\n- **Yes, deviating changes the outcome or is hard to reverse**\n  - Information cost is **low**: decide explicitly and write it down.\n  - Information cost is **high**: invest deeply, with a spike, an RFC, and a failure analysis.",
+      "placement": {
+        "afterHeading": "stop-debating-every-choice-the-same-way"
+      },
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 1600,
+          "height": null,
+          "maxHeight": 1200,
+          "file": "./_assets/default-heuristic-matrix.desktop.light.png",
+          "aspect": null
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 1600,
+          "height": null,
+          "maxHeight": 1200,
+          "file": "./_assets/default-heuristic-matrix.desktop.dark.png",
+          "aspect": null
+        },
+        {
+          "layout": "mobile",
+          "theme": "light",
+          "width": 1080,
+          "height": null,
+          "maxHeight": 1920,
+          "file": "./_assets/default-heuristic-matrix.mobile.light.png",
+          "aspect": null
+        },
+        {
+          "layout": "mobile",
+          "theme": "dark",
+          "width": 1080,
+          "height": null,
+          "maxHeight": 1920,
+          "file": "./_assets/default-heuristic-matrix.mobile.dark.png",
+          "aspect": null
+        }
+      ]
+    }
+  ]
+}

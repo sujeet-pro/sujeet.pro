@@ -1,0 +1,139 @@
+{
+  "$comment": "Image presets. `targets` = output sizes per image kind. `styles` = light/dark looks composed around the scene the text model writes. `comfyui` = the only graph inputs: model files + sampling. No LoRAs, planners or negative prompts. `sources` = official platform docs backing each size.",
+  "defaultStyle": "photoreal",
+  "figureStyle": "editorial-studio",
+  "targets": {
+    "cover": {
+      "variants": { "desktop": [1600, 900], "mobile": [1080, 1080] },
+      "themes": ["light", "dark"],
+      "format": "jpg",
+      "quality": 88,
+      "matchBackdrop": false,
+      "sources": ["Site layout (plan 2027-01-02 §1); no platform requirement"]
+    },
+    "series-cover": {
+      "variants": { "desktop": [1600, 900], "mobile": [1080, 1080] },
+      "themes": ["light", "dark"],
+      "format": "jpg",
+      "quality": 88,
+      "matchBackdrop": false,
+      "sources": ["Site layout (plan 2027-01-02 §1); no platform requirement"]
+    },
+    "thumbnail": {
+      "variants": { "desktop": [800, 450] },
+      "themes": ["light", "dark"],
+      "format": "jpg",
+      "quality": 86,
+      "matchBackdrop": false,
+      "sources": ["Site layout (plan 2027-01-02 §1); no platform requirement"]
+    },
+    "social": {
+      "variants": { "og": [1200, 630], "portrait": [1080, 1350], "square": [1080, 1080], "landscape": [1600, 900] },
+      "optional": { "story": [1080, 1920] },
+      "format": "jpg",
+      "quality": 90,
+      "matchBackdrop": false,
+      "sources": ["https://developers.facebook.com/docs/sharing/webmasters/images/","https://www.linkedin.com/help/linkedin/answer/a521928","https://www.linkedin.com/help/linkedin/answer/a527229","https://help.instagram.com/1631821640426723","https://www.facebook.com/business/ads-guide/update/image/instagram-story","https://web.archive.org/web/20260112050218/https://developer.x.com/en/docs/x-for-websites/cards/overview/summary-card-with-large-image","https://help.x.com/en/using-x/posting-gifs-and-pictures"]
+    },
+    "figure": {
+      "$comment": "Art figures use `variants` exactly; diagram and template figures use the width and fit the height up to `maxHeight`.",
+      "variants": { "desktop": [1600, 900], "mobile": [1080, 1350] },
+      "maxHeight": { "desktop": 1200, "mobile": 1920 },
+      "themes": ["light", "dark"],
+      "format": "png",
+      "artFormat": "jpg",
+      "quality": 88,
+      "matchBackdrop": true,
+      "sources": ["Site layout (plan 2027-01-02 §1); no platform requirement"]
+    }
+  },
+  "render": {
+    "$comment": "ComfyUI renders near this pixel count at multiples of 16, then the result is cropped and resized to the exact size.",
+    "megapixels": 1.05
+  },
+  "styles": {
+    "photoreal": {
+      "description": "Photorealistic editorial photograph: a real scene or still life.",
+      "lead": "A photorealistic editorial photograph taken on a full-frame camera with a 50mm lens, natural materials and textures, shallow depth of field and one clear subject.",
+      "light": "Bright, airy daylight from a large window, a pale warm-white palette with soft neutrals and one muted cobalt-blue accent, high-key exposure and gentle shadows.",
+      "dark": "Night time, low-key exposure, deep charcoal and ink-blue shadows, a single warm practical lamp as the key light and a thin cool rim of light on the subject.",
+      "plainBackdrop": false
+    },
+    "editorial-illustration": {
+      "description": "Magazine editorial illustration with layered flat shapes and paper grain.",
+      "lead": "A refined editorial magazine illustration with layered flat shapes, subtle paper grain, crisp edges and a confident, uncluttered composition.",
+      "light": "A light, airy palette of off-white, warm grey and sand with one cobalt-blue accent, soft daylight and short gentle shadows.",
+      "dark": "A night palette of deep charcoal, slate and indigo with one glowing sky-blue accent and a few warm highlights, low-key and calm.",
+      "plainBackdrop": false
+    },
+    "explanatory-illustration": {
+      "description": "Clean explanatory vector illustration of recognisable objects that show how the idea works (Engineering default).",
+      "lead": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small.",
+      "light": "A plain, very light off-white background with dark slate outlines, mid-grey objects and two clear accent colours, cobalt blue and warm orange, that tell the parts apart; even bright light and minimal soft shadows.",
+      "dark": "A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast.",
+      "constraints": "The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur.",
+      "plainBackdrop": false
+    },
+    "warm-illustration": {
+      "description": "Warm, clear storybook illustration of one story moment, for life and fiction posts.",
+      "lead": "A warm, friendly hand-drawn storybook illustration of one everyday moment, with soft gouache and coloured-pencil textures, clear outlines, simple rounded shapes, a familiar place and objects that are easy to name, one focal subject large in the centre and an uncluttered background.",
+      "light": "A sunny palette of cream, peach, terracotta and sage green, soft morning light, gentle shadows and clear contrast between the subject and the background.",
+      "dark": "An evening palette of deep plum, navy and warm charcoal with amber lamplight on the focal subject, low-key and cosy.",
+      "constraints": "The scene is literal and readable at a glance: it is not abstract, not surreal and not a moody photograph.",
+      "plainBackdrop": false
+    },
+    "3d-render": {
+      "description": "Polished 3D render with tactile materials.",
+      "lead": "A polished 3D render with soft global illumination, tactile matte and frosted-glass materials, precise forms and one clear focal object.",
+      "light": "A bright studio daylight look, pale neutral palette with one cobalt-blue accent, high-key exposure and soft contact shadows.",
+      "dark": "A dim night look, graphite and slate palette with one glowing sky-blue accent and cool rim lighting, low-key exposure.",
+      "plainBackdrop": false
+    },
+    "editorial-studio": {
+      "description": "Minimal architectural 3D studio model on a plain backdrop that matches the page.",
+      "lead": "A minimal 3D studio render of a small sculptural tabletop model, photographed on one seamless studio backdrop that extends past every edge of the frame, so no horizon, backdrop edge, seam or wall is visible.",
+      "light": "The whole backdrop and floor are one clean, very light off-white, nearly white, softly lit by even diffuse daylight, and that pale off-white fills every edge of the frame. The model is made of pale warm grey and soft stone-coloured matte clay with a single small restrained cobalt-blue accent. Gentle soft contact shadows, high-key exposure, generous empty space, calm editorial magazine craft.",
+      "dark": "The whole backdrop and floor are one deep, even charcoal grey, and that dark charcoal fills every edge of the frame. The model is made of graphite and slate matte clay, with a soft cool rim light picking out its edges and a single small glowing sky-blue accent. Low-key exposure, generous empty space, calm editorial magazine craft.",
+      "constraints": "This is an isolated object study, not a landscape: no sky, no horizon, no grass, no terrain, no trees, no buildings at real scale.",
+      "plainBackdrop": true
+    }
+  },
+  "constraints": "The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts.",
+  "social": {
+    "$comment": "Social cards are theme-less: a dark card with square art and an HTML text overlay. `art.renderer`: comfyui | nano-banana | gradient.",
+    "footer": "sujeet.pro",
+    "safeArea": { "default": { "top": 0.1, "bottom": 0.1, "side": 0.1 }, "story": { "top": 0.14, "bottom": 0.35, "side": 0.08 } },
+    "maxBytes": 5000000,
+    "accent": "#7DB2FF",
+    "art": { "renderer": "comfyui", "size": [1152, 1152] },
+    "artHint": "The subject sits in the middle of a square frame with generous empty space on all sides, and the surroundings fade into plain deep shadow."
+  },
+  "comfyui": {
+    "model": {
+      "unet": "lustify-v10-krea-turbo-fp8.safetensors",
+      "weightDtype": "fp8_e4m3fn",
+      "textEncoder": "qwen3vl_4b_fp8_scaled.safetensors",
+      "textEncoderType": "krea2",
+      "vae": "qwen_image_vae.safetensors"
+    },
+    "sampling": {
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler": "euler",
+      "scheduler": "beta",
+      "shift": 4.0
+    },
+    "filenamePrefix": "sujeet-pro"
+  },
+  "qa": {
+    "$comment": "Luminance is 0 (black) to 1 (white). `mean` applies to every render. Plain-backdrop styles are checked for seams: `maxEdgeStep` is the largest allowed luminance jump between neighbouring segments of a side's 4% border. Framed images fail when 2+ sides exceed it; images that blend into the page fail on any side and must also meet the edge luminance limits (light page #FAFAFA ≈ 0.98, dark page #1E1E1E ≈ 0.12).",
+    "light": { "minMeanLuminance": 0.42, "minEdgeLuminance": 0.9 },
+    "dark": { "maxMeanLuminance": 0.36, "maxEdgeLuminance": 0.2 },
+    "maxEdgeStep": 0.08,
+    "minVisionScore": 7
+  },
+  "finish": {
+    "$comment": "Figures only (`targets.figure.matchBackdrop`): per-channel levels so the median frame-edge colour equals the page colour in _site/theme.json (gain capped). Covers and thumbnails are framed by the site and keep their own colours.",
+    "maxGain": 1.5
+  }
+}

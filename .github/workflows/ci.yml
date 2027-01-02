@@ -1,0 +1,50 @@
+name: CI Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: jdx/mise-action@v5
+
+      - name: Verify toolchain
+        run: |
+          mise current
+          node --version
+          npm --version
+
+      # Content and agent wiring (no AI, no rendering: media pipelines never run in CI).
+      - name: Pipeline install
+        working-directory: .agents/pipeline
+        run: npm ci --no-audit --no-fund
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - name: Content checks
+        working-directory: .agents/pipeline
+        run: node cli.mjs check --all
+      - name: Agent wiring
+        working-directory: .agents/pipeline
+        run: node cli.mjs validate-agents
+
+      # Site.
+      - name: Site install
+        working-directory: _site
+        run: npm ci --no-audit --no-fund
+      - name: Astro check
+        working-directory: _site
+        run: npx astro check
+      - name: Build
+        working-directory: _site
+        run: npm run build
+      - name: Validate dist
+        working-directory: _site
+        run: npm run validate:dist

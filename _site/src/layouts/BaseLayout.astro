@@ -1,0 +1,349 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import { spConfig } from '../../sp.config.ts';
+import ThemeControls from '../components/ThemeControls.tsx';
+import CommandPalette from '../components/CommandPalette.tsx';
+import ShortcutsModal from '../components/ShortcutsModal.tsx';
+import { getLiveSections } from '../lib/content';
+import { searchIndexUrl } from '../lib/search-index';
+import { DEFAULT_SEO_IMAGE, type SeoImage } from '../lib/media/site';
+import '../styles/global.css';
+import '../styles/editorial.css';
+import '../styles/components.css';
+import '../components/audio/audio.css';
+
+interface Props {
+  title: string;
+  description: string;
+  canonicalPath: string;
+  noindex?: boolean;
+  hasPdf?: boolean;
+  pdfUrl?: string;
+  pagefindBody?: boolean;
+  /** Social preview; indexable pages default to the site image. */
+  ogImage?: SeoImage;
+  /** `article` for published post pages (adds article:* meta); default `website`. */
+  ogType?: 'website' | 'article';
+  /** Extra JSON-LD nodes (TechArticle, BreadcrumbList). The site-level Person is always emitted. */
+  jsonLd?: Record<string, unknown>[];
+  articleDates?: { published?: string; modified?: string };
+  /**
+   * Render the `[data-sp-audio-host]` placeholder so a playing audio bar persists onto this page (non-article
+   * pages). PostLayout passes `false`: a post without audio drops the previous post's player.
+   */
+  audioHost?: boolean;
+}
+
+const {
+  title,
+  description,
+  canonicalPath,
+  noindex = false,
+  hasPdf = false,
+  pdfUrl,
+  pagefindBody = false,
+  ogImage,
+  ogType = 'website',
+  jsonLd = [],
+  articleDates,
+  audioHost = true,
+} = Astro.props;
+
+const canonical = new URL(canonicalPath, spConfig.siteUrl).href;
+const og = ogImage ?? (noindex ? undefined : DEFAULT_SEO_IMAGE);
+const ogImageUrl = og ? new URL(og.url, spConfig.siteUrl).href : undefined;
+// Site-level Person on every page; page-specific nodes follow. `<` is escaped so the payload can never close the tag.
+const personNode = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  '@id': `${spConfig.siteUrl}/#person`,
+  name: spConfig.author.name,
+  url: spConfig.siteUrl,
+  sameAs: [
+    spConfig.notesUrl,
+    ...spConfig.social.map((s) => s.url),
+    spConfig.author.hashnodeProfileUrl,
+    spConfig.repoUrl,
+  ],
+};
+const ldBlocks = [personNode, ...jsonLd].map((n) => JSON.stringify(n).replace(/</g, '\\u003c'));
+const boot = JSON.stringify({
+  storageKey: spConfig.storageKey,
+  defaults: {
+    scheme: spConfig.theme.defaultScheme,
+    contrast: spConfig.theme.defaultContrast,
+    textSize: spConfig.theme.defaultTextSize,
+  },
+});
+const sections = await getLiveSections();
+const indexUrl = await searchIndexUrl();
+const path = Astro.url.pathname;
+/** `page` on the section's own page, `true` on pages below it. */
+const current = (p: string) => (path === p ? 'page' : path.startsWith(p) ? 'true' : undefined);
+// Analytics: active only in production builds, on non-noindex pages, and strictly on productionHost (skips *.pages.dev previews).
+const gaMeasurementId = (import.meta.env.PUBLIC_GA_MEASUREMENT_ID ?? spConfig.analytics.gaMeasurementId).trim();
+const cfBeaconToken = (import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN ?? spConfig.analytics.cloudflareBeaconToken).trim();
+const analyticsHost = spConfig.analytics.productionHost;
+// Never start GA4 when Measurement ID is missing, invalid, or an example placeholder.
+const hasValidGaId = /^G-[A-Z0-9]+$/i.test(gaMeasurementId) && !/^G-X+$/i.test(gaMeasurementId);
+const emitGa = import.meta.env.PROD && !noindex && hasValidGaId;
+const emitCfBeacon = import.meta.env.PROD && !noindex && cfBeaconToken.length > 0;
+---
+
+<!doctype html>
+<html lang="en" data-sp-has-pdf={hasPdf ? '' : undefined}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="alternate" type="application/rss+xml" title={spConfig.author.handle} href="/rss.xml" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={spConfig.author.handle} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {ogImageUrl && <meta property="og:image" content={ogImageUrl} />}
+    {og && <meta property="og:image:width" content={String(og.width)} />}
+    {og && <meta property="og:image:height" content={String(og.height)} />}
+    {og && <meta property="og:image:alt" content={og.alt} />}
+    {articleDates?.published && <meta property="article:published_time" content={articleDates.published} />}
+    {articleDates?.modified && <meta property="article:modified_time" content={articleDates.modified} />}
+    {ogType === 'article' && <meta property="article:author" content={spConfig.author.name} />}
+    <meta name="twitter:card" content={ogImageUrl ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    {ogImageUrl && <meta name="twitter:image" content={ogImageUrl} />}
+    {og && <meta name="twitter:image:alt" content={og.alt} />}
+    {ldBlocks.map((b) => <script type="application/ld+json" set:html={b} />)}
+    <meta name="sp-index-url" content={indexUrl} />
+    {hasPdf && pdfUrl && <meta name="sp-pdf-url" content={pdfUrl} />}
+    <meta name="sp-boot" content={boot} />
+    <script is:inline>
+      // Pre-paint prefs (zero FOUC). Config comes from <meta name="sp-boot">.
+      (function () {
+        if (!window.__spApplyPrefs) {
+          var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+          // Themed <picture> sources: keep only those of the active theme matchable (without JS they follow the OS).
+          var themeSource = function (el) {
+            var theme = el.getAttribute('data-sp-theme');
+            var base = el.getAttribute('data-sp-layout') === 'mobile' ? '(max-width: 640px)' : 'all';
+            var media = theme === document.documentElement.getAttribute('data-sp-scheme') ? base : 'not all';
+            if (el.getAttribute('media') !== media) el.setAttribute('media', media);
+          };
+          var themePictures = function (scope) {
+            scope.querySelectorAll('source[data-sp-theme]').forEach(themeSource);
+          };
+          // While the first page is parsed, rewrite each source before its <img> picks a file.
+          var parsing = new MutationObserver(function (records) {
+            records.forEach(function (r) {
+              r.addedNodes.forEach(function (n) {
+                if (n.nodeName === 'SOURCE' && n.hasAttribute('data-sp-theme')) themeSource(n);
+              });
+            });
+          });
+          if (document.readyState === 'loading') {
+            parsing.observe(document.documentElement, { childList: true, subtree: true });
+            document.addEventListener('DOMContentLoaded', function () {
+              parsing.disconnect();
+              themePictures(document);
+            });
+          }
+          window.__spApplyPrefs = function () {
+            var root = document.documentElement;
+            var cfg = {};
+            try {
+              var m = document.querySelector('meta[name="sp-boot"]');
+              cfg = m ? JSON.parse(m.getAttribute('content') || '{}') : {};
+            } catch (_) {}
+            var d = cfg.defaults || {};
+            var prefs = { scheme: d.scheme || 'auto', contrast: d.contrast || 'default', textSize: d.textSize || 'default' };
+            try {
+              var raw = localStorage.getItem(cfg.storageKey || 'sp-v9-prefs');
+              if (raw) {
+                var p = JSON.parse(raw);
+                if (p && typeof p === 'object') {
+                  if (p.scheme === 'auto' || p.scheme === 'light' || p.scheme === 'dark') prefs.scheme = p.scheme;
+                  if (p.contrast === 'default' || p.contrast === 'high') prefs.contrast = p.contrast;
+                  if (p.textSize === 'default' || p.textSize === 'large') prefs.textSize = p.textSize;
+                }
+              }
+            } catch (_) {}
+            var resolved = prefs.scheme === 'auto' ? (mq && mq.matches ? 'dark' : 'light') : prefs.scheme;
+            root.setAttribute('data-sp-scheme', resolved);
+            root.setAttribute('data-sp-scheme-pref', prefs.scheme);
+            root.setAttribute('data-sp-contrast', prefs.contrast);
+            root.setAttribute('data-sp-text', prefs.textSize);
+            themePictures(document);
+          };
+          document.addEventListener('astro:after-swap', window.__spApplyPrefs);
+          document.addEventListener('astro:page-load', window.__spApplyPrefs);
+          if (mq) {
+            var onChange = function () {
+              var pref = document.documentElement.getAttribute('data-sp-scheme-pref');
+              if (pref === 'auto') window.__spApplyPrefs();
+            };
+            mq.addEventListener('change', onChange);
+          }
+        }
+        window.__spApplyPrefs();
+      })();
+    </script>
+    <slot name="head" />
+    {
+      emitGa && (
+        <script
+          is:inline
+          define:vars={{ gaMeasurementId, analyticsHost }}
+        >
+          (function () {
+            if (location.hostname !== analyticsHost) return;
+            window.dataLayer = window.dataLayer || [];
+            function gtag() { window.dataLayer.push(arguments); }
+            window.gtag = gtag;
+            gtag('js', new Date());
+            // send_page_view: false prevents double-counting; astro:page-load fires initial + View Transition navigations.
+            gtag('config', gaMeasurementId, { send_page_view: false });
+            var s = document.createElement('script');
+            s.async = true;
+            s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(gaMeasurementId);
+            document.head.appendChild(s);
+            if (!window.__spGaBound) {
+              window.__spGaBound = true;
+              document.addEventListener('astro:page-load', function () {
+                if (location.hostname !== analyticsHost || !window.gtag) return;
+                window.gtag('event', 'page_view', {
+                  page_title: document.title,
+                  page_location: location.href,
+                  page_path: location.pathname + location.search,
+                });
+              });
+            }
+          })();
+        </script>
+      )
+    }
+    {
+      emitCfBeacon && (
+        <script
+          is:inline
+          define:vars={{ cfBeaconToken, analyticsHost }}
+        >
+          (function () {
+            if (location.hostname !== analyticsHost) return;
+            var s = document.createElement('script');
+            s.defer = true;
+            s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+            s.setAttribute('data-cf-beacon', JSON.stringify({ token: cfBeaconToken }));
+            document.head.appendChild(s);
+          })();
+        </script>
+      )
+    }
+    <ClientRouter />
+  </head>
+  <body>
+    <a href="#main" class="sp-skip">Skip to content</a>
+    <header class="sp-topbar sp-app-shell">
+      <div class="sp-topbar-inner sp-container">
+        <div class="sp-brand-group">
+          <a href="/" class="sp-brand" aria-label="sujeet.pro home" aria-current={path === '/' ? 'page' : undefined}>
+            <span class="sp-brand-dot" aria-hidden="true"></span>
+            <span>sujeet.pro</span>
+          </a>
+          {
+            sections.length > 0 && (
+              <div class="sp-nav-group">
+                <button
+                  type="button"
+                  class="sp-icon-btn sp-nav-toggle"
+                  aria-label="Sections menu"
+                  aria-expanded="false"
+                  aria-controls="sp-nav"
+                >
+                  <span aria-hidden="true">☰</span>
+                </button>
+                <nav id="sp-nav" class="sp-nav" aria-label="Sections">
+                  {sections.map((s) => (
+                    <a class="sp-nav-link" href={`/${s.dir}/`} aria-current={current(`/${s.dir}/`)}>
+                      {s.title}
+                    </a>
+                  ))}
+                </nav>
+              </div>
+            )
+          }
+        </div>
+        <div class="sp-top-actions">
+          <button type="button" class="sp-cmd-trigger" data-sp-open-palette aria-keyshortcuts="Meta+K Control+K">
+            <span class="sp-cmd-trigger-text">Search or jump to…</span>
+            <kbd class="sp-kbd" aria-hidden="true">⌘K</kbd>
+          </button>
+          <ThemeControls client:idle transition:persist="sp-theme-controls" />
+          <button type="button" class="sp-icon-btn" data-sp-open-shortcuts title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
+            <kbd class="sp-kbd">?</kbd>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1" class="sp-main sp-container" data-pagefind-body={pagefindBody ? '' : undefined}>
+      <slot />
+    </main>
+
+    <footer class="sp-site-footer sp-app-shell">
+      <div class="sp-site-footer-inner sp-container" style="flex-wrap:wrap;gap:12px 24px;">
+        <span>© {new Date().getFullYear()} {spConfig.author.name}</span>
+        <nav class="sp-footer-nav" aria-label="Elsewhere">
+          <a href="/about/">About</a>
+          <a href={spConfig.notesUrl} rel="noopener">Notes</a>
+          {spConfig.social.map((s) => (
+            <a href={s.url} rel="noopener me">{s.label}</a>
+          ))}
+          <a href={spConfig.repoUrl} rel="noopener">Source</a>
+        </nav>
+      </div>
+    </footer>
+
+    <!-- Polite announcements for changes with no visible focus of their own (theme, contrast, text size). -->
+    <div class="sp-sr-only" role="status" data-sp-announcer data-pagefind-ignore></div>
+
+    <!-- Overlays live outside the header: its backdrop-filter would become the containing block for position:fixed. -->
+    <CommandPalette client:idle transition:persist="sp-palette" />
+    <ShortcutsModal client:idle transition:persist="sp-shortcuts" />
+
+    <!-- Persistent audio bar: PostLayout fills this slot when the post has linked audio. -->
+    <slot name="audio">{audioHost && <div data-sp-audio-host hidden />}</slot>
+
+    <script>
+      // Bundled module script: runs once per full page load (ClientRouter does not re-run it).
+      import { navigate } from 'astro:transitions/client';
+      import { installDispatcher, openPalette, openShortcuts } from '../lib/keyboard/dispatcher.ts';
+      import { cycleScheme, readPrefs, type Prefs } from '../lib/prefs.ts';
+      import { installPage } from '../lib/a11y/page.ts';
+      import { installViewer } from '../lib/media/viewer.ts';
+      import { installFigureDescriptions } from '../lib/media/figure-desc.ts';
+
+      installDispatcher((href) => navigate(href), () => cycleScheme());
+      installPage(readPrefs() as Prefs);
+      installViewer();
+      installFigureDescriptions();
+      // The View Transitions API rejects with InvalidStateError when the viewport changes mid-transition
+      // (e.g. mobile browser chrome resizing). The navigation still completes; swallow only that rejection.
+      window.addEventListener('unhandledrejection', (ev) => {
+        const r = ev.reason as { name?: string; message?: string } | undefined;
+        if (r?.name === 'InvalidStateError' && /Transition was aborted/i.test(r.message ?? '')) ev.preventDefault();
+      });
+      document.addEventListener('click', (ev) => {
+        const t = ev.target as Element | null;
+        if (t?.closest('[data-sp-open-palette]')) openPalette('');
+        else if (t?.closest('[data-sp-open-shortcuts]')) openShortcuts();
+      });
+    </script>
+  </body>
+</html>

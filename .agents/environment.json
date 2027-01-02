@@ -1,3 +1,3 @@
 {
-  "install": "npm ci --no-audit --no-fund && npx playwright install chromium"
+  "install": "cd _site && npm ci --no-audit --no-fund && cd ../.agents/pipeline && npm ci --no-audit --no-fund"
 }

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+/*BASE*/
+.flow { display: flex; align-items: stretch; gap: 10px; }
+.flow .card { flex: 1 1 0; }
+.num { width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center; }
+.arrow { align-self: center; color: var(--accent); font-size: 26px; line-height: 1; }
+.mobile .flow { flex-direction: column; }
+.mobile .flow .card { flex: none; }
+.mobile .num { width: 42px; height: 42px; font-size: 21px; }
+.mobile .arrow { font-size: 30px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const { el, data, root, mobile } = SP;
+if (data.title) root.append(el('div', 'heading', data.title));
+const flow = el('div', 'flow');
+data.items.slice(0, 5).forEach((item, i) => {
+  if (i) flow.append(el('div', 'arrow', mobile ? '↓' : '→'));
+  flow.append(el('div', 'card', [el('div', 'num', String(i + 1)), el('h2', '', item.title), item.text && el('p', '', item.text)]));
+});
+root.append(flow);
+</script>
+</body>
+</html>

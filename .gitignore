@@ -1,33 +1,27 @@
-# build output
-dist/
-# generated types
-.astro/
-
 # dependencies
 node_modules/
 
-# logs
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
+# site build output and generated types
+_site/dist/
+_site/dist-*/
+_site/.astro/
+_site/playwright-report/
+_site/test-results/
 
+# pipeline: local config and per-post render caches (candidates, TTS chunks)
+.agents/pipeline/.env
+**/.gen/cache/
 
 # environment variables
 .env
 .env.production
 
-# macOS-specific files
-.DS_Store
+# logs
+npm-debug.log*
 
-# jetbrains setting folder
+# OS / editors
+.DS_Store
 .idea/
 
-# article generated caches / test output
-src/articles/*/audio/.cache/
-src/articles/*/diagrams/.cache.json
-playwright-report/
-test-results/
-
-# per-agent scratch builds
-dist-*/
+# pipeline: local A/B listening samples
+**/.gen/audio/samples/

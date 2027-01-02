@@ -1,0 +1,369 @@
+{
+  "cover.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 83767028,
+      "passed": false,
+      "issues": [
+        "text detected",
+        "people detected",
+        "Numbers on rulers are slightly blurry and hard to read",
+        "Minor pixelation visible on the emoji figures' edges",
+        "Subtle color banding on the table surface",
+        "Ruler text is not crisp enough for clear readability",
+        "Emoji figures show minor pixelation",
+        "Subtle color banding on table surface",
+        "Shadows under emoji figures are slightly inconsistent"
+      ],
+      "vision": {
+        "hasText": true,
+        "hasPeople": true,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Numbers on rulers are slightly blurry and hard to read",
+          "Minor pixelation visible on the emoji figures' edges",
+          "Subtle color banding on the table surface"
+        ],
+        "score": 7,
+        "issues": [
+          "Ruler text is not crisp enough for clear readability",
+          "Emoji figures show minor pixelation",
+          "Subtle color banding on table surface",
+          "Shadows under emoji figures are slightly inconsistent"
+        ]
+      },
+      "at": "2027-01-02T04:38:17.236Z"
+    },
+    {
+      "attempt": 1,
+      "seed": 83767028,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blurriness on the far left edge of the image",
+          "Minor noise in the white table surface"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor edge artifacts on left side",
+          "Very subtle noise in the white areas"
+        ]
+      },
+      "at": "2027-01-02T04:50:01.123Z"
+    }
+  ],
+  "cover.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 83767028,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Subtle noise in the dark background",
+          "Minor texture inconsistency on the table surface near the bottom edge"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor noise in shadow areas",
+          "Very slight texture irregularity on table surface"
+        ]
+      },
+      "at": "2027-01-02T04:38:26.612Z"
+    },
+    {
+      "attempt": 1,
+      "seed": 83767028,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blurriness on the left edge of the frame",
+          "Minor color banding in the dark background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor edge artifacts on left side",
+          "Subtle banding in dark backdrop"
+        ]
+      },
+      "at": "2027-01-02T04:50:09.877Z"
+    }
+  ],
+  "cover.mobile.light": [
+    {
+      "attempt": 1,
+      "seed": 1997103750,
+      "passed": false,
+      "issues": [
+        "people detected",
+        "Slight blurriness on the edge of the table surface in bottom right corner",
+        "Minor texture inconsistency on the table surface near the family emoji",
+        "Minor texture artifacts on table surface",
+        "Very slight blur on extreme edge of frame"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": true,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blurriness on the edge of the table surface in bottom right corner",
+          "Minor texture inconsistency on the table surface near the family emoji"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor texture artifacts on table surface",
+          "Very slight blur on extreme edge of frame"
+        ]
+      },
+      "at": "2027-01-02T04:38:37.488Z"
+    },
+    {
+      "attempt": 1,
+      "seed": 1997103750,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blurriness on the far left edge of the table surface",
+          "Minor noise in the shadow areas"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor generation noise in shadows",
+          "Very slight blur on extreme left edge"
+        ]
+      },
+      "at": "2027-01-02T04:50:18.547Z"
+    }
+  ],
+  "cover.mobile.dark": [
+    {
+      "attempt": 1,
+      "seed": 1997103750,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Subtle blurring on the edge of the blue glowing rectangle",
+          "Minor texture inconsistency on the table surface near the bottom right corner"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor generation artifacts on the glowing blue rectangle's edges",
+          "Very slight texture noise on the table surface"
+        ]
+      },
+      "at": "2027-01-02T04:38:47.847Z"
+    },
+    {
+      "attempt": 1,
+      "seed": 1997103750,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blurriness on the far right edge of the image",
+          "Minor noise in the dark background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor edge artifacts on right side",
+          "Background has some digital noise"
+        ]
+      },
+      "at": "2027-01-02T04:50:27.177Z"
+    }
+  ],
+  "thumbnail.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 1097493915,
+      "passed": false,
+      "issues": [
+        "people detected",
+        "Slight blurriness on the edges of the emoji figures",
+        "Minor noise in the white backdrop area",
+        "Minor generation artifacts in the white background",
+        "Emoji figures have slight edge blurring"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": true,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blurriness on the edges of the emoji figures",
+          "Minor noise in the white backdrop area"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor generation artifacts in the white background",
+          "Emoji figures have slight edge blurring"
+        ]
+      },
+      "at": "2027-01-02T04:38:55.726Z"
+    },
+    {
+      "attempt": 1,
+      "seed": 1097493915,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight color banding visible in the concrete surface",
+          "Minor noise in the shadow areas"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor color banding in the concrete",
+          "Slight noise in shadows"
+        ]
+      },
+      "at": "2027-01-02T04:50:34.161Z"
+    }
+  ],
+  "thumbnail.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 1097493915,
+      "passed": false,
+      "issues": [
+        "people detected",
+        "Slight blurriness on the right edge of the ruler",
+        "Minor noise in the dark background",
+        "Minor generation artifacts in the dark background",
+        "Ruler edge has slight softness on the right side"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": true,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blurriness on the right edge of the ruler",
+          "Minor noise in the dark background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor generation artifacts in the dark background",
+          "Ruler edge has slight softness on the right side"
+        ]
+      },
+      "at": "2027-01-02T04:39:03.642Z"
+    },
+    {
+      "attempt": 1,
+      "seed": 1097493915,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Subtle noise in the dark background areas",
+          "Minor color banding in the gradient sky reflection"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor noise in shadow areas",
+          "Slight color banding visible in the reflected sky"
+        ]
+      },
+      "at": "2027-01-02T04:50:41.399Z"
+    }
+  ],
+  "social.art": [
+    {
+      "attempt": 1,
+      "seed": 1274569602,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight color banding visible in the blue ruler",
+          "Minor texture inconsistency at the intersection of the rulers"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor color banding in the blue ruler section",
+          "Very subtle texture artifacts where the rulers overlap"
+        ]
+      },
+      "at": "2027-01-02T04:39:13.442Z"
+    },
+    {
+      "attempt": 1,
+      "seed": 1274569602,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blurriness on the edges of the mosaic fragments",
+          "Minor color banding in the dark background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor generation artifacts on fragment edges",
+          "Very subtle banding in the dark backdrop"
+        ]
+      },
+      "at": "2027-01-02T04:50:50.506Z"
+    }
+  ]
+}

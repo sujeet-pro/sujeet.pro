@@ -1,0 +1,5 @@
+{
+  "$comment": "Single source for page colours. Content images (*.light.* / *.dark.*) use the same background so they blend into the page. Read by _site (CSS tokens) and by .agents/pipeline (diagram render, image checks).",
+  "light": { "background": "#FAFAFA", "foreground": "#1E1E1E" },
+  "dark": { "background": "#1E1E1E", "foreground": "#ECECEC" }
+}

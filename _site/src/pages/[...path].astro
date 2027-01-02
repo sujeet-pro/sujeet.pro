@@ -1,0 +1,121 @@
+---
+// One route for every section, folder and post below the repo-root section folders.
+import type { GetStaticPaths } from 'astro';
+import { render } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PostLayout from '../layouts/PostLayout.astro';
+import PostList from '../components/PostList.astro';
+import ThemedCover from '../components/ThemedCover.astro';
+import {
+  breadcrumbs,
+  countPosts,
+  flattenFolders,
+  getAllPosts,
+  getFolderTree,
+  seriesParts,
+  type FolderNode,
+  type Post,
+} from '../lib/content';
+import { seoImage } from '../lib/media/site';
+import { spConfig } from '../../sp.config.ts';
+
+type Props = { kind: 'post'; post: Post } | { kind: 'folder'; node: FolderNode; hasAnyPost: boolean };
+
+export const getStaticPaths = (async () => {
+  const posts = await getAllPosts();
+  const paths: Array<{ params: { path: string }; props: Props }> = posts.map((post) => ({
+    params: { path: post.id },
+    props: { kind: 'post', post },
+  }));
+  for (const section of spConfig.sections) {
+    if (!posts.some((p) => p.section.dir === section.dir)) continue;
+    const full = await getFolderTree(section, { published: false });
+    const listed = await getFolderTree(section, { published: true });
+    const listedById = new Map(flattenFolders(listed).map((n) => [n.id, n]));
+    for (const node of flattenFolders(full)) {
+      const shown = listedById.get(node.id) ?? { ...node, folders: [], posts: [] };
+      paths.push({ params: { path: node.id }, props: { kind: 'folder', node: shown, hasAnyPost: true } });
+    }
+  }
+  return paths;
+}) satisfies GetStaticPaths;
+
+const props = Astro.props as Props;
+let Content: Awaited<ReturnType<typeof render>>['Content'] | undefined;
+if (props.kind === 'post') ({ Content } = await render(props.post.entry));
+const crumbs = props.kind === 'folder' ? await breadcrumbs(props.node.section.dir, props.node.segments.slice(0, -1)) : [];
+const node = props.kind === 'folder' ? props.node : undefined;
+const empty = node ? countPosts(node) === 0 : false;
+const parts = node?.meta.series ? seriesParts(node) : undefined;
+const og = node && !empty ? await seoImage({ owner: node, media: node.meta.media }) : undefined;
+---
+
+{
+  props.kind === 'post' && Content && (
+    <PostLayout post={props.post}>
+      <Content />
+    </PostLayout>
+  )
+}
+{
+  node && (
+    <BaseLayout
+      title={`${node.title} · ${spConfig.siteName}`}
+      description={node.description ?? `${node.title} on ${spConfig.siteName}`}
+      canonicalPath={node.url}
+      noindex={empty}
+      ogImage={og}
+    >
+      {node.segments.length > 0 && (
+        <div class="sp-ctx-bar">
+          <nav class="sp-breadcrumb" aria-label="Breadcrumb">
+            {crumbs.map((c) => (
+              <>
+                <a class="sp-crumb-link" href={c.url}>
+                  {c.name}
+                </a>
+                <span class="sp-crumb-sep" aria-hidden="true">
+                  ›
+                </span>
+              </>
+            ))}
+            <span class="sp-crumb-current" aria-current="page">
+              {node.title}
+            </span>
+          </nav>
+        </div>
+      )}
+      <div class="sp-page-hero">
+        {parts && <div class="sp-page-eyebrow">Series</div>}
+        <h1>{node.title}</h1>
+        {node.description && <p>{node.description}</p>}
+      </div>
+      {empty && <p class="sp-empty">Nothing published here yet.</p>}
+      {node.meta.media?.cover && <ThemedCover owner={node} cover={node.meta.media.cover} />}
+      {parts && parts.length > 0 && (
+        <ol class="sp-series-list" role="list" aria-label="Posts in reading order">
+          {parts.map((p, i) => (
+            <li>
+              <span class="sp-series-part">Part {i + 1}</span>
+              <h2 class="sp-post-title">
+                <a href={p.url}>{p.data.title}</a>
+              </h2>
+              <p class="sp-post-desc">{p.data.description}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+      {!parts && node.posts.length > 0 && <PostList posts={node.posts} headingLevel="h2" />}
+      {node.folders.map((f) => (
+        <section class="sp-folder" aria-labelledby={`sp-folder-${f.id.replaceAll('/', '-')}`}>
+          <h2 class="sp-section-title" id={`sp-folder-${f.id.replaceAll('/', '-')}`}>
+            <a href={f.url}>{f.title}</a>
+            <span class="sp-folder-count">{countPosts(f)}</span>
+          </h2>
+          {f.description && <p class="sp-folder-desc">{f.description}</p>}
+          <PostList posts={[...f.posts, ...f.folders.flatMap((g) => flattenFolders(g).flatMap((n) => n.posts))]} />
+        </section>
+      ))}
+    </BaseLayout>
+  )
+}

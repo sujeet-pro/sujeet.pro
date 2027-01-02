@@ -1,0 +1,35 @@
+---
+// Previous/next links at the end of a post in a series. Plain links, no script.
+import type { Post, Series } from '../lib/content';
+
+interface Props {
+  post: Post;
+  series: Series;
+}
+
+const { post, series } = Astro.props;
+const index = series.parts.findIndex((p) => p.id === post.id);
+const links = [
+  { label: 'Previous', rel: 'prev', part: series.parts[index - 1], number: index },
+  { label: 'Next', rel: 'next', part: series.parts[index + 1], number: index + 2 },
+].filter((l) => l.part);
+---
+
+{
+  links.length > 0 && (
+    <nav class="sp-series-nav sp-measure" aria-label={`Series: ${series.title}`} data-pagefind-ignore>
+      <ul role="list">
+        {links.map((l) => (
+          <li class={`sp-series-${l.rel}`}>
+            <a href={l.part.url} rel={l.rel}>
+              <span class="sp-series-nav-label">
+                {l.label} · Part {l.number}
+              </span>
+              <span class="sp-series-nav-title">{l.part.data.title}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}

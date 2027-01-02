@@ -1,0 +1,16 @@
+/* Shared by the image templates. Colours come from _site/theme.json (--bg, --fg) plus the theme class. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--fg); font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+.light { --card: #ffffff; --border: #d4d4d4; --muted: #525252; --accent: #1f5fd0; --accent-soft: #e8effb; }
+.dark { --card: #282828; --border: #474747; --muted: #b8b8b8; --accent: #7db2ff; --accent-soft: #24324a; }
+#root { width: 100%; padding: 32px; display: flex; flex-direction: column; gap: 16px; }
+.mobile #root { padding: 24px; gap: 14px; }
+.heading { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; text-align: center; }
+.mobile .heading { font-size: 26px; }
+.card { background: var(--card); border: 1.5px solid var(--border); border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.card h2 { font-size: 21px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+.card p, .card li { font-size: 17px; line-height: 1.4; color: var(--muted); }
+.mobile .card h2 { font-size: 25px; }
+.mobile .card p, .mobile .card li { font-size: 21px; }
+.tag { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
+.mobile .tag { font-size: 16px; }

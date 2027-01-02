@@ -1,0 +1,44 @@
+---
+import { formatDate, humanize, type Post } from '../lib/content';
+import { thumbnailPicture } from '../lib/media/site';
+
+interface Props {
+  posts: Post[];
+  /** Show the section/folder trail under each title. */
+  showTrail?: boolean;
+  headingLevel?: 'h2' | 'h3';
+}
+
+const { posts, showTrail = false, headingLevel = 'h3' } = Astro.props;
+const H = headingLevel;
+const items = await Promise.all(
+  posts.map(async (p) => ({ p, thumb: p.data.media.thumbnail && (await thumbnailPicture(p, p.data.media.thumbnail)) })),
+);
+---
+
+<ul class="sp-post-list" role="list">
+  {
+    items.map(({ p, thumb }) => {
+      return (
+        <li class="sp-post-item">
+          {thumb && (
+            <a href={p.url} class="sp-post-thumb" tabindex="-1" aria-hidden="true" set:html={thumb} />
+          )}
+          <div class="sp-post-body">
+            <p class="sp-post-meta">
+              {showTrail && <span>{[p.section.title, ...p.segments.slice(0, -1).map(humanize)].join(' › ')}</span>}
+              {showTrail && <span aria-hidden="true"> · </span>}
+              <time datetime={(p.data.updated ?? p.data.date)?.toISOString()}>{formatDate(p.data.updated ?? p.data.date)}</time>
+              <span aria-hidden="true"> · </span>
+              <span>{p.readingMinutes} min read</span>
+            </p>
+            <H class="sp-post-title">
+              <a href={p.url}>{p.data.title}</a>
+            </H>
+            <p class="sp-post-desc">{p.data.description}</p>
+          </div>
+        </li>
+      );
+    })
+  }
+</ul>

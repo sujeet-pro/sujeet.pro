@@ -1,0 +1,147 @@
+{
+  "$comment": "Text-to-speech presets (mlx-audio, local). Engines clone the owner's voice from config.tts.refAudio/refText; profiles set the delivery per content kind (.agents/content-kinds.json → voiceProfile). Switch engine with `defaultEngine`, a profile's `engine`, TTS_ENGINE or --engine. The same script.md is ElevenLabs-ready (.agents/guidelines/monologue-script.md).",
+  "defaultEngine": "voxcpm2",
+  "engines": {
+    "voxcpm2": {
+      "model": "mlx-community/VoxCPM2-bf16",
+      "clone": true,
+      "refAsPath": true,
+      "instruct": true
+    },
+    "qwen3-tts": {
+      "model": "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16",
+      "clone": true,
+      "refText": true,
+      "langCode": "english"
+    },
+    "chatterbox": {
+      "model": "mlx-community/chatterbox-fp16",
+      "clone": true,
+      "langCode": "en"
+    },
+    "kokoro": {
+      "$comment": "Stock voice, not a clone: for layout tests only.",
+      "model": "mlx-community/Kokoro-82M-bf16",
+      "clone": false,
+      "voice": "am_michael",
+      "langCode": "a"
+    }
+  },
+  "profiles": {
+    "$comment": "wpm is the overall pace (words over first to last sound, pauses included). params are passed to the engine's generate() as written.",
+    "engineering": {
+      "wpm": [155, 165],
+      "gaps": { "sentenceMs": 300, "paragraphMs": 650, "chapterMs": 1100 },
+      "pitchTolerance": 0.12,
+      "takes": 2,
+      "params": {
+        "voxcpm2": { "instruct": "energetic, confident presenter, clear and engaging, slightly faster", "cfg_value": 2.0, "inference_timesteps": 10 },
+        "qwen3-tts": { "temperature": 0.7 },
+        "chatterbox": { "exaggeration": 0.7, "cfg_weight": 0.3 },
+        "kokoro": { "speed": 1 }
+      },
+      "elevenlabs": {
+        "voiceSettings": { "stability": 0.4, "similarity_boost": 0.75 },
+        "tags": { "documented": ["excited", "curious", "sighs"], "assumed": ["confident", "thoughtful", "serious"] }
+      }
+    },
+    "life": {
+      "wpm": [140, 150],
+      "gaps": { "sentenceMs": 450, "paragraphMs": 850, "chapterMs": 1400 },
+      "pitchTolerance": 0.12,
+      "takes": 2,
+      "params": {
+        "voxcpm2": { "instruct": "warm, friendly, playful storyteller, smiling, relaxed pace", "cfg_value": 2.0, "inference_timesteps": 10 },
+        "qwen3-tts": { "temperature": 0.7 },
+        "chatterbox": { "exaggeration": 0.6, "cfg_weight": 0.3 },
+        "kokoro": { "speed": 0.95 }
+      },
+      "elevenlabs": {
+        "voiceSettings": { "stability": 0.5, "similarity_boost": 0.75 },
+        "tags": { "documented": ["laughs", "curious", "sighs", "excited", "mischievously"], "assumed": ["warm", "chuckles", "playful", "thoughtful"] }
+      }
+    }
+  },
+  "chunking": {
+    "$comment": "Local engines get one sentence per call; sentences under minWords are merged with a neighbour.",
+    "minWords": 4
+  },
+  "pacing": {
+    "$comment": "Local engines do not perform audio tags: a tag adds this pause before its sentence and, on engines with `instruct`, appends the nudge to the style text.",
+    "leadInMs": 300,
+    "tailMs": 800,
+    "tagPauseMs": {
+      "thoughtful": 250,
+      "serious": 200,
+      "sighs": 250,
+      "exhales": 250,
+      "laughs": 250,
+      "chuckles": 200,
+      "curious": 150,
+      "excited": 100,
+      "warm": 100,
+      "confident": 100,
+      "pause": 400,
+      "short pause": 200,
+      "long pause": 800
+    },
+    "tagNudge": {
+      "excited": "excited",
+      "curious": "curious",
+      "confident": "confident",
+      "thoughtful": "thoughtful, reflective",
+      "serious": "serious and measured",
+      "warm": "warm and gentle",
+      "playful": "playful",
+      "mischievously": "mischievous",
+      "chuckles": "amused, with a smile",
+      "laughs": "amused, laughing lightly"
+    }
+  },
+  "processing": {
+    "$comment": "Per sentence: trim edge silence, level to the episode median, then one tempo factor for the whole episode toward the profile's wpm band (atempo keeps pitch; no pitch shifting).",
+    "trim": { "thresholdDb": -45, "padMs": 30, "fadeMs": 8 },
+    "maxTempoChange": 0.06,
+    "peakCeiling": 0.97,
+    "maxLevelGainDb": 12
+  },
+  "mastering": {
+    "sampleRateHz": 24000,
+    "filter": "highpass=f=70,deesser=i=0.3:m=0.5:f=0.5,acompressor=threshold=-18dB:ratio=2.0:attack=8:release=100,equalizer=f=180:t=q:w=1.1:g=1.2,equalizer=f=3500:t=q:w=1.4:g=1.8",
+    "loudness": {
+      "targetLufs": -16,
+      "toleranceLu": 0.5,
+      "truePeakDbtp": -1.5,
+      "lra": 9
+    },
+    "bitrateKbps": 96
+  },
+  "script": {
+    "$comment": "Budget for the monologue relative to the article, and the per-chapter cap that fits one ElevenLabs request on every model (Eleven v3 allows 5,000 characters).",
+    "minWords": 350,
+    "maxWords": 4350,
+    "wordsPerArticleWord": 0.9,
+    "maxChapterChars": 4500,
+    "wordsPerMinute": 150
+  },
+  "qa": {
+    "$comment": "Each sentence gets `takes` takes (profile); while none passes, more seeds up to maxTakes. Pass: WER ≤ WER_MAX, pitch median near the reference, pitch spread inside spreadSemitones, pace correctable into the band, no clipping. WER is skipped below minWords; spread and pace below minWordsForProsody.",
+    "maxTakes": 6,
+    "seedStep": 7919,
+    "minWords": 4,
+    "minWordsForProsody": 6,
+    "spreadSemitones": [1.2, 5.5],
+    "rateSlack": 0.15
+  },
+  "elevenlabs": {
+    "$comment": "voice-export. Facts and sources: .agents/plans/research-2027-01-02.md. Eleven v4 has Stability and Similarity only; the values per profile are starting points.",
+    "modelId": "eleven_v4",
+    "outputFormat": "mp3_44100_128",
+    "maxChapterChars": 4500
+  },
+  "sample": {
+    "$comment": "audio-sample: about 20 s. Used when the post has no script.md.",
+    "maxWords": 55,
+    "text": "Most architecture debates are not stuck because the problem is hard. They are stuck because nobody agreed whether the decision deserves the room. So before you book the meeting, ask two things. What does it cost to learn more? And if we pick the boring default, can we change our mind later?"
+  }
+}

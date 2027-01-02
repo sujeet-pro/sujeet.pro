@@ -1,0 +1,8 @@
+flowchart TD
+  Q["New technical decision"] --> C{{"Does deviating change the outcome<br/>or lock you in?"}}
+  C -- "No / reversible" --> I1{{"Cost to get<br/>better information?"}}
+  C -- "Yes / hard to reverse" --> I2{{"Cost to get<br/>better information?"}}
+  I1 -- "High" --> D["Take the default now"]
+  I1 -- "Low" --> QK["Quick check (under 1 hr),<br/>then move on"]
+  I2 -- "Low" --> EX["Decide explicitly,<br/>write it down"]
+  I2 -- "High" --> INV["Invest deeply:<br/>spike, RFC, failure analysis"]

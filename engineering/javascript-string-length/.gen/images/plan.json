@@ -1,0 +1,305 @@
+{
+  "schemaVersion": 2,
+  "locked": true,
+  "sourceHash": "7a54e831375d0c3fe09d7ae6c5c8f23e924b4f3190c0852113e0b103b97cbee0",
+  "concept": "One thing on screen is many units underneath: a single tile in a text box breaks into more small blocks than the box can hold.",
+  "images": [
+    {
+      "id": "cover",
+      "kind": "cover",
+      "renderer": "comfyui",
+      "style": "explanatory-illustration",
+      "scene": "A wide rounded input box with a thin vertical cursor bar sits in the upper part of the frame and holds one large square tile showing a simple star. A big arrow points down from the tile to a second box of the same size. In the second box the same item has become a long row of many small square blocks that runs past the right end of the box. The blocks that stick out use a second, warning colour. The view is straight on.",
+      "alt": "One star tile fits easily in an input box, but broken into many small blocks it overflows the same size of box.",
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 1600,
+          "height": 900,
+          "file": "./_assets/cover.desktop.light.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 1600,
+          "height": 900,
+          "file": "./_assets/cover.desktop.dark.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "mobile",
+          "theme": "light",
+          "width": 1080,
+          "height": 1080,
+          "file": "./_assets/cover.mobile.light.jpg",
+          "aspect": "1:1"
+        },
+        {
+          "layout": "mobile",
+          "theme": "dark",
+          "width": 1080,
+          "height": 1080,
+          "file": "./_assets/cover.mobile.dark.jpg",
+          "aspect": "1:1"
+        }
+      ],
+      "prompts": {
+        "light": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. A wide rounded input box with a thin vertical cursor bar sits in the upper part of the frame and holds one large square tile showing a simple star. A big arrow points down from the tile to a second box of the same size. In the second box the same item has become a long row of many small square blocks that runs past the right end of the box. The blocks that stick out use a second, warning colour. The view is straight on. A plain, very light off-white background with dark slate outlines, mid-grey objects and two clear accent colours, cobalt blue and warm orange, that tell the parts apart; even bright light and minimal soft shadows. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts.",
+        "dark": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. A wide rounded input box with a thin vertical cursor bar sits in the upper part of the frame and holds one large square tile showing a simple star. A big arrow points down from the tile to a second box of the same size. In the second box the same item has become a long row of many small square blocks that runs past the right end of the box. The blocks that stick out use a second, warning colour. The view is straight on. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts."
+      }
+    },
+    {
+      "id": "thumbnail",
+      "kind": "thumbnail",
+      "renderer": "comfyui",
+      "style": "explanatory-illustration",
+      "scene": "One large square tile with a simple star sits on the left. A big arrow points from it to a rounded input box on the right, packed with many small square blocks that spill out past the end of the box. The blocks that stick out use a second, warning colour. The view is straight on.",
+      "alt": "A single star tile turns into many small blocks that spill out of an input box.",
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 800,
+          "height": 450,
+          "file": "./_assets/thumbnail.light.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 800,
+          "height": 450,
+          "file": "./_assets/thumbnail.dark.jpg",
+          "aspect": "16:9"
+        }
+      ],
+      "prompts": {
+        "light": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. One large square tile with a simple star sits on the left. A big arrow points from it to a rounded input box on the right, packed with many small square blocks that spill out past the end of the box. The blocks that stick out use a second, warning colour. The view is straight on. A plain, very light off-white background with dark slate outlines, mid-grey objects and two clear accent colours, cobalt blue and warm orange, that tell the parts apart; even bright light and minimal soft shadows. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts.",
+        "dark": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. One large square tile with a simple star sits on the left. A big arrow points from it to a rounded input box on the right, packed with many small square blocks that spill out past the end of the box. The blocks that stick out use a second, warning colour. The view is straight on. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts."
+      }
+    },
+    {
+      "id": "social",
+      "kind": "social",
+      "renderer": "template",
+      "style": "explanatory-illustration",
+      "scene": "One large square tile with a simple star sits at the top. A big arrow points down from it to a rounded input box packed with many small square blocks, and the last blocks spill out past its right end in a second, warning colour. Everything is grouped in the middle of the frame and seen straight on.",
+      "alt": "Your Character Limit Is Counting the Wrong Thing: one star tile breaks into many small blocks that overflow an input box.",
+      "text": {
+        "kicker": null,
+        "title": "Your Character Limit Is Counting the Wrong Thing",
+        "highlight": [
+          "Character Limit"
+        ],
+        "footer": "sujeet.pro"
+      },
+      "art": {
+        "renderer": "comfyui",
+        "size": [
+          1152,
+          1152
+        ],
+        "aspect": "1:1",
+        "prompt": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. One large square tile with a simple star sits at the top. A big arrow points down from it to a rounded input box packed with many small square blocks, and the last blocks spill out past its right end in a second, warning colour. Everything is grouped in the middle of the frame and seen straight on. The subject sits in the middle of a square frame with generous empty space on all sides, and the surroundings fade into plain deep shadow. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts."
+      },
+      "variants": [
+        {
+          "layout": "og",
+          "theme": null,
+          "width": 1200,
+          "height": 630,
+          "file": "./_assets/social/og.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "portrait",
+          "theme": null,
+          "width": 1080,
+          "height": 1350,
+          "file": "./_assets/social/portrait.jpg",
+          "aspect": "4:5"
+        },
+        {
+          "layout": "square",
+          "theme": null,
+          "width": 1080,
+          "height": 1080,
+          "file": "./_assets/social/square.jpg",
+          "aspect": "1:1"
+        },
+        {
+          "layout": "landscape",
+          "theme": null,
+          "width": 1600,
+          "height": 900,
+          "file": "./_assets/social/landscape.jpg",
+          "aspect": "16:9"
+        }
+      ]
+    },
+    {
+      "id": "three-layers",
+      "kind": "figure",
+      "renderer": "mermaid",
+      "style": "diagram",
+      "alt": "One family emoji counts as 1 visible character, 7 Unicode characters and 11 storage units",
+      "caption": "One character on screen, 11 to JavaScript",
+      "description": "Three boxes in order, for one family emoji. First, what you see: 1 character. Second, Unicode characters: 7, made of 4 people and 3 invisible joiners. Third, storage units: 11, which is what JavaScript's length reports.",
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 1600,
+          "height": null,
+          "maxHeight": 1200,
+          "file": "./_assets/three-layers.desktop.light.png",
+          "aspect": null
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 1600,
+          "height": null,
+          "maxHeight": 1200,
+          "file": "./_assets/three-layers.desktop.dark.png",
+          "aspect": null
+        },
+        {
+          "layout": "mobile",
+          "theme": "light",
+          "width": 1080,
+          "height": null,
+          "maxHeight": 1920,
+          "file": "./_assets/three-layers.mobile.light.png",
+          "aspect": null
+        },
+        {
+          "layout": "mobile",
+          "theme": "dark",
+          "width": 1080,
+          "height": null,
+          "maxHeight": 1920,
+          "file": "./_assets/three-layers.mobile.dark.png",
+          "aspect": null
+        }
+      ]
+    },
+    {
+      "id": "truncation-cut",
+      "kind": "figure",
+      "renderer": "template",
+      "style": "concept-card",
+      "alt": "Cutting by storage unit leaves one man; cutting by visible character keeps the family",
+      "caption": "Where you cut decides what the reader sees",
+      "description": "A comparison of two ways to shorten \"Hello 👨‍👩‍👧‍👦 World\". Cut by storage unit, keeping 8 units: the result is \"Hello 👨\", and the family has become one man. Cut by visible character, keeping 7 characters: the result is \"Hello 👨‍👩‍👧‍👦\", and the family stays whole.",
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 1600,
+          "height": null,
+          "maxHeight": 1200,
+          "file": "./_assets/truncation-cut.desktop.light.png",
+          "aspect": null
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 1600,
+          "height": null,
+          "maxHeight": 1200,
+          "file": "./_assets/truncation-cut.desktop.dark.png",
+          "aspect": null
+        },
+        {
+          "layout": "mobile",
+          "theme": "light",
+          "width": 1080,
+          "height": null,
+          "maxHeight": 1920,
+          "file": "./_assets/truncation-cut.mobile.light.png",
+          "aspect": null
+        },
+        {
+          "layout": "mobile",
+          "theme": "dark",
+          "width": 1080,
+          "height": null,
+          "maxHeight": 1920,
+          "file": "./_assets/truncation-cut.mobile.dark.png",
+          "aspect": null
+        }
+      ],
+      "template": "compare",
+      "data": {
+        "items": [
+          {
+            "title": "Cut by storage unit",
+            "points": [
+              "Keep 8 units",
+              "Result: Hello 👨",
+              "The family is gone"
+            ]
+          },
+          {
+            "title": "Cut by visible character",
+            "points": [
+              "Keep 7 characters",
+              "Result: Hello 👨‍👩‍👧‍👦",
+              "The family stays whole"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "one-field-many-rulers",
+      "kind": "figure",
+      "renderer": "mermaid",
+      "style": "diagram",
+      "alt": "Text passes from browser to service to database to partner API, each counting differently",
+      "caption": "Text that passes one check can fail the next",
+      "description": "An example request path with four steps in order. 1. The browser field counts storage units. 2. Your service counts visible characters. 3. The database counts Unicode characters. 4. A partner API applies its own rules.",
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 1600,
+          "height": null,
+          "maxHeight": 1200,
+          "file": "./_assets/one-field-many-rulers.desktop.light.png",
+          "aspect": null
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 1600,
+          "height": null,
+          "maxHeight": 1200,
+          "file": "./_assets/one-field-many-rulers.desktop.dark.png",
+          "aspect": null
+        },
+        {
+          "layout": "mobile",
+          "theme": "light",
+          "width": 1080,
+          "height": null,
+          "maxHeight": 1920,
+          "file": "./_assets/one-field-many-rulers.mobile.light.png",
+          "aspect": null
+        },
+        {
+          "layout": "mobile",
+          "theme": "dark",
+          "width": 1080,
+          "height": null,
+          "maxHeight": 1920,
+          "file": "./_assets/one-field-many-rulers.mobile.dark.png",
+          "aspect": null
+        }
+      ]
+    }
+  ]
+}

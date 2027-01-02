@@ -1,0 +1,45 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { spConfig } from '../../sp.config.ts';
+---
+
+<BaseLayout
+  title="About · sujeet.pro"
+  description="Who Sujeet Jaiswal is — dad of two, husband, cooking enthusiast, and principal-level builder of distributed and web systems."
+  canonicalPath="/about/"
+  pagefindBody
+>
+  <article class="sp-prose" style="max-width:43rem;margin-inline:auto;">
+    <div class="sp-page-eyebrow"><span>About</span></div>
+    <h1 style="font-size:clamp(1.9rem,3.6vw,2.4rem);line-height:1.14;letter-spacing:-0.028em;margin:0 0 0.5em;">
+      The human behind the diagrams
+    </h1>
+    <p style="font-size:1.1875rem;color:var(--sp-ink-secondary);margin-bottom:1.8em;">
+      Short version: I love building things that stay standing, feeding people food I actually made, and keeping my family laughing.
+    </p>
+
+    <h2>Away from the keyboard</h2>
+    <ul>
+      <li><strong>Dad of two:</strong> My toughest systems-design reviews happen around dinner when someone insists the rice is touching the dal.</li>
+      <li><strong>Loved husband:</strong> Grateful every day for my partner-in-crime who listens patiently even when I start a sentence with "okay, so think about caching..."</li>
+      <li><strong>Cooking &amp; tinkering:</strong> Comfort food, spicy experiments, and the quiet joy of a recipe turning out better the third time around.</li>
+    </ul>
+
+    <h2>At work (the part that pays for groceries)</h2>
+    <p>
+      I build and guide large-scale software systems — balancing architecture, performance, reliability, developer experience, and real business constraints.
+      I care less about textbook "planet-scale" designs and much more about right-sized judgment: starting simple, naming tradeoffs honestly, and earning every extra box on the diagram.
+    </p>
+    <p>
+      Most of my technical writing lives in <a href="/engineering/">Engineering</a> (with raw working notes over at <a href={spConfig.notesUrl} rel="noopener">notes.sujeet.pro</a>).
+    </p>
+
+    <h2>Elsewhere on the internet</h2>
+    <ul class="sp-link-list">
+      <li><a href={spConfig.notesUrl} rel="noopener">notes.sujeet.pro</a> — raw engineering notes &amp; references</li>
+      {spConfig.social.map((s) => (
+        <li><a href={s.url} rel="noopener me">{s.label}</a></li>
+      ))}
+    </ul>
+  </article>
+</BaseLayout>

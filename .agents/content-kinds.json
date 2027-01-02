@@ -1,0 +1,6 @@
+{
+  "kinds": {
+    "engineering": { "sections": ["engineering", "leadership", "tom"], "voiceProfile": "engineering", "imageStyle": "explanatory-illustration" },
+    "life":        { "sections": ["life", "fiction"],                 "voiceProfile": "life",        "imageStyle": "warm-illustration" }
+  }
+}

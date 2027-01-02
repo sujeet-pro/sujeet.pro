@@ -1,0 +1,730 @@
+/* =====================================================================
+   sujeet.pro editorial readability & declutter layer (Medium / Ghost feel).
+   Loaded after global.css. High-contrast overrides ([data-sp-contrast="high"])
+   stay in global.css with higher specificity.
+   ===================================================================== */
+
+/* ---- 1. Neutral palette. --sp-bg must equal _site/theme.json so *.light/*.dark images blend in. ---- */
+:root,
+[data-sp-scheme="light"] {
+  --sp-bg: #FAFAFA;
+  --sp-surface: #FFFFFF;
+  --sp-surface-subtle: #F2F2F2;
+  --sp-surface-elevated: #FFFFFF;
+  --sp-border: #E4E4E4;
+  --sp-border-strong: #D0D0D0;
+
+  --sp-ink: #1E1E1E;
+  --sp-ink-secondary: #454545;
+  --sp-ink-muted: #5E5E5E; /* 6.4:1 on #FAFAFA */
+
+  --sp-accent: #1D4ED8;
+  --sp-accent-hover: #1E40AF;
+  --sp-accent-soft: rgba(29, 78, 216, 0.08);
+  --sp-accent-border: rgba(29, 78, 216, 0.28);
+
+  --sp-code-bg: #F2F2F2;
+  --sp-code-border: #E4E4E4;
+
+  --sp-measure: 68ch;
+  --sp-prose-size: 1.125rem;
+  --sp-prose-lh: 1.7;
+}
+
+[data-sp-scheme="dark"] {
+  --sp-bg: #1E1E1E;
+  --sp-surface: #252525;
+  --sp-surface-subtle: #2A2A2A;
+  --sp-surface-elevated: #2E2E2E;
+  --sp-border: #363636;
+  --sp-border-strong: #4A4A4A;
+
+  --sp-ink: #ECECEC;
+  --sp-ink-secondary: #BDBDBD;
+  --sp-ink-muted: #A0A0A0; /* 6.0:1 on #1E1E1E */
+
+  --sp-accent: #7AB2FF;
+  --sp-accent-hover: #9BC6FF;
+  --sp-accent-soft: rgba(122, 178, 255, 0.12);
+  --sp-accent-border: rgba(122, 178, 255, 0.34);
+
+  --sp-code-bg: #262626;
+  --sp-code-border: #363636;
+}
+
+[data-sp-text="large"] {
+  --sp-prose-size: 1.25rem;
+  --sp-prose-lh: 1.74;
+}
+
+/* Keep tabular numerals on mono tokens (costs, level badges, timestamps, counters). */
+.sp-mono,
+kbd.sp-kbd {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- 2. Reading typography & prose rhythm ---- */
+.sp-prose {
+  font-size: var(--sp-prose-size);
+  line-height: var(--sp-prose-lh);
+  color: var(--sp-ink);
+  overflow-wrap: break-word;
+}
+
+.sp-prose h2 {
+  font-size: clamp(1.5rem, 2.4vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.26;
+  letter-spacing: -0.022em;
+  margin: 2.3em 0 0.65em;
+  color: var(--sp-ink);
+}
+
+.sp-prose h3 {
+  font-size: clamp(1.2rem, 1.8vw, 1.32rem);
+  font-weight: 650;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+  margin: 1.9em 0 0.55em;
+  color: var(--sp-ink);
+}
+
+.sp-prose h4 {
+  font-size: 1.05rem;
+  font-weight: 650;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+  margin: 1.55em 0 0.45em;
+  color: var(--sp-ink);
+}
+
+.sp-prose p {
+  margin: 0 0 1.3em;
+}
+
+.sp-prose strong {
+  font-weight: 650;
+  color: var(--sp-ink);
+}
+
+/* WCAG 1.4.1: distinguish inline prose links without relying on colour alone. */
+.sp-prose a:not(.sp-ladder-row):not(.sp-ref-card):not(.sp-action-btn):not(.sp-prevnext-card):not(.sp-nav-link):not(.sp-zoom) {
+  color: var(--sp-accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--sp-accent) 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: color 120ms ease, text-decoration-color 120ms ease;
+}
+
+.sp-prose a:not(.sp-ladder-row):not(.sp-ref-card):not(.sp-action-btn):not(.sp-prevnext-card):not(.sp-nav-link):not(.sp-zoom):hover {
+  color: var(--sp-accent-hover);
+  text-decoration-color: currentColor;
+}
+
+.sp-prose blockquote {
+  margin: 1.6em 0;
+  padding: 0.2em 0 0.2em 1.25em;
+  border-left: 2px solid var(--sp-border-strong);
+  color: var(--sp-ink-secondary);
+  font-style: italic;
+}
+
+.sp-prose blockquote > :first-child {
+  margin-top: 0;
+}
+
+.sp-prose blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.sp-prose hr {
+  width: 64px;
+  height: 1px;
+  margin: 2.5em auto;
+  border: 0;
+  background: var(--sp-border-strong);
+}
+
+.sp-prose figcaption {
+  margin-top: 0.6em;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--sp-ink-muted);
+}
+
+/* Nested lists (no > combinator), keeping component/layout lists unbulleted. */
+.sp-prose ul:not(.sp-ladder-list):not(.sp-conn-list):not(.sp-card-grid):not(.sp-chips):not(.sp-legend),
+.sp-prose ol:not(.sp-ladder-list):not(.sp-conn-list):not(.sp-card-grid) {
+  margin: 0 0 1.25em;
+  padding-left: 1.4em;
+}
+
+.sp-prose ul:not(.sp-ladder-list):not(.sp-conn-list):not(.sp-card-grid):not(.sp-chips):not(.sp-legend) {
+  list-style: disc;
+}
+
+.sp-prose ul:not(.sp-ladder-list):not(.sp-conn-list):not(.sp-card-grid):not(.sp-chips):not(.sp-legend) ul:not(.sp-ladder-list):not(.sp-conn-list):not(.sp-card-grid):not(.sp-chips):not(.sp-legend) {
+  list-style: circle;
+}
+
+.sp-prose ol:not(.sp-ladder-list):not(.sp-conn-list):not(.sp-card-grid) {
+  list-style: decimal;
+}
+
+.sp-prose :is(ul, ol):not(.sp-ladder-list):not(.sp-conn-list):not(.sp-card-grid):not(.sp-chips):not(.sp-legend) :is(ul, ol):not(.sp-ladder-list):not(.sp-conn-list):not(.sp-card-grid):not(.sp-chips):not(.sp-legend) {
+  margin-top: 0.35em;
+  margin-bottom: 0.35em;
+}
+
+.sp-prose :is(ul, ol):not(.sp-ladder-list):not(.sp-conn-list):not(.sp-card-grid):not(.sp-chips):not(.sp-legend) > li {
+  margin-block: 0.35em;
+}
+
+.sp-prose :is(ul, ol):not(.sp-ladder-list):not(.sp-conn-list):not(.sp-card-grid):not(.sp-chips):not(.sp-legend) > li::marker {
+  color: var(--sp-ink-muted);
+}
+
+/* Explicitly protect non-prose list layouts regardless of stylesheet order. */
+.sp-ladder-list,
+.sp-conn-list,
+.sp-card-grid {
+  list-style: none;
+  padding-left: 0;
+}
+
+/* Calm tables with hairline rows, comfortable padding, and horizontal scroll on narrow screens. */
+.sp-table-wrap {
+  overflow-x: auto;
+  margin: 1.6em 0;
+}
+
+.sp-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+.sp-prose caption {
+  margin-bottom: 0.5em;
+  text-align: left;
+  font-weight: 600;
+}
+
+.sp-prose th,
+.sp-prose td {
+  padding: 10px 14px;
+  border-top: 0;
+  border-bottom: 1px solid var(--sp-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.sp-prose thead th {
+  background: transparent;
+  border-bottom: 1px solid var(--sp-border-strong);
+  font-family: var(--sp-font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--sp-ink-secondary);
+}
+
+.sp-prose tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.sp-prose pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.sp-prose code {
+  font-size: 0.86em;
+  background: var(--sp-code-bg);
+  border: 1px solid var(--sp-code-border);
+}
+
+/* Heading anchors: a link beside each post heading, shown on hover and focus (always on touch screens). */
+.sp-heading { display: flex; align-items: baseline; gap: 4px; }
+.sp-heading-2 { margin: 2.3em 0 0.65em; font-size: clamp(1.5rem, 2.4vw, 1.75rem); }
+.sp-heading-3 { margin: 1.9em 0 0.55em; font-size: clamp(1.2rem, 1.8vw, 1.32rem); }
+.sp-heading-4 { margin: 1.55em 0 0.45em; font-size: 1.05rem; }
+.sp-prose .sp-heading > :is(h2, h3, h4) { margin: 0; min-width: 0; }
+.sp-prose .sp-heading > a.sp-anchor {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px;
+  font-size: 1rem; text-decoration: none !important; color: var(--sp-ink-muted); opacity: 0;
+}
+.sp-heading:hover > a.sp-anchor, .sp-prose .sp-heading > a.sp-anchor:focus-visible { opacity: 1; }
+@media (hover: none) { .sp-prose .sp-heading > a.sp-anchor { opacity: 1; } }
+
+/* Links inside running text need more than colour (WCAG 1.4.1). */
+:is(.sp-page-hero, .sp-empty, .sp-folder-desc) a { text-decoration: underline; }
+
+/* ---- 3. De-noise uppercase-mono dashboard chrome -> calm sentence-case sans ---- */
+.sp-article-meta,
+.sp-quickread-label,
+.sp-card-meta,
+.sp-card-foot,
+.sp-section-title,
+.sp-connections-title,
+.sp-prevnext-dir,
+.sp-page-eyebrow {
+  font-family: var(--sp-font-sans);
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 500;
+  color: var(--sp-ink-muted);
+}
+
+.sp-article-meta {
+  font-size: 0.875rem;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.sp-quickread-label {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--sp-accent);
+}
+
+.sp-card-meta {
+  font-size: 0.8125rem;
+  color: var(--sp-ink-muted);
+}
+
+.sp-card-foot {
+  font-size: 0.8125rem;
+  color: var(--sp-ink-muted);
+}
+
+.sp-section-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin: 48px 0 18px;
+  color: var(--sp-ink-muted);
+}
+
+.sp-connections-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--sp-ink-muted);
+}
+
+.sp-prevnext-dir {
+  font-size: 0.8125rem;
+  color: var(--sp-ink-muted);
+}
+
+.sp-page-eyebrow {
+  font-size: 0.875rem;
+  color: var(--sp-ink-muted);
+  margin-bottom: 14px;
+}
+
+.sp-card-badge,
+.sp-draft-badge {
+  font-family: var(--sp-font-sans);
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+/* ---- 4. Right-size reading chrome & flatten nested boxes ---- */
+
+/* Article hero cover image (zero CLS: each <source> carries its intrinsic width/height) */
+.sp-article-cover {
+  max-width: min(100%, 820px);
+  margin: 0 0 28px;
+}
+.sp-article-cover img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--sp-radius-lg);
+  border: 1px solid var(--sp-border);
+}
+
+/* Keep Mermaid draft previews compact and crisp */
+.sp-mermaid-preview {
+  max-width: min(100%, 820px);
+  margin: 1.75rem 0;
+  padding: 1.25rem;
+}
+.sp-mermaid-preview svg {
+  max-height: 460px;
+}
+
+/* Center the reading column on standard essays (Medium / Ghost feel).
+   Use a single fixed-rem width (`43rem` ≈ `68ch` at 18px) so headings, prose, lists,
+   tables, header, and Summary share one razor-straight left edge instead of staggering by `ch`. */
+.sp-article-header,
+.sp-article-header ~ .sp-quickread,
+.sp-article-header ~ .sp-connections {
+  max-width: 43rem;
+  margin-inline: auto;
+}
+.sp-article-header ~ .sp-article-cover {
+  max-width: min(100%, 51.25rem);
+  margin-inline: auto;
+}
+.sp-article-header ~ .sp-article-body .sp-prose {
+  max-width: 43rem;
+  margin-inline: auto;
+}
+.sp-article-header ~ .sp-article-body .sp-prose > * {
+  max-width: 100%;
+  margin-inline: 0;
+}
+.sp-article-header ~ .sp-article-body .sp-prose > .sp-mermaid-preview {
+  max-width: 100%;
+  margin-inline: 0;
+}
+
+/* Hide duplicate `# Title` at the top of plain GitHub-readable Markdown (rendered in <header><h1>). */
+.sp-article-body .sp-prose > h1:first-child {
+  display: none;
+}
+
+.sp-topbar {
+  border-bottom-color: color-mix(in srgb, var(--sp-border) 75%, transparent);
+}
+
+.sp-cmd-trigger {
+  box-shadow: none;
+  background: transparent;
+  border-color: var(--sp-border);
+  min-width: 0;
+}
+
+.sp-cmd-trigger:hover {
+  background: var(--sp-surface-subtle);
+  border-color: var(--sp-border-strong);
+}
+
+.sp-icon-btn {
+  background: transparent;
+  border-color: transparent;
+}
+
+.sp-icon-btn:hover {
+  background: var(--sp-surface-subtle);
+  border-color: var(--sp-border);
+}
+
+.sp-ctx-bar {
+  min-height: 0;
+  margin: -8px 0 24px;
+  padding-block: 0;
+  border-bottom: 0;
+  font-size: 0.8125rem;
+  color: var(--sp-ink-muted);
+}
+
+.sp-crumb-link {
+  color: var(--sp-ink-muted);
+}
+
+/* Targets of at least 24×24 for links that are not part of a sentence (WCAG 2.5.8). */
+.sp-crumb-link, .sp-article-source a, .sp-link-list a { display: inline-block; min-width: 24px; padding-block: 3px; }
+a.sp-action-btn { gap: 0.3em; }
+
+.sp-crumb-current {
+  color: var(--sp-ink-secondary);
+  font-weight: 500;
+  overflow-wrap: break-word;
+}
+
+.sp-series-btn {
+  background: transparent;
+  border-color: var(--sp-border);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--sp-ink-secondary);
+}
+
+.sp-article-header {
+  max-width: var(--sp-measure);
+  margin-bottom: 28px;
+}
+
+.sp-article-title {
+  font-size: clamp(1.9rem, 3.8vw, 2.55rem);
+  line-height: 1.16;
+  letter-spacing: -0.028em;
+  margin: 0 0 14px;
+  overflow-wrap: break-word;
+}
+
+.sp-article-subtitle {
+  font-size: clamp(1.0625rem, 1.8vw, 1.2rem);
+  line-height: 1.55;
+  color: var(--sp-ink-secondary);
+  margin: 0 0 20px;
+}
+
+.sp-article-actions {
+  gap: 6px;
+}
+
+.sp-action-btn {
+  padding: 5px 12px;
+  border-radius: var(--sp-radius-sm);
+  border: 1px solid var(--sp-border);
+  background: transparent;
+  color: var(--sp-ink-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.sp-action-btn:hover:not([aria-disabled="true"]),
+a.sp-action-btn:hover {
+  background: var(--sp-surface-subtle);
+  border-color: var(--sp-border-strong);
+  color: var(--sp-ink);
+  text-decoration: none;
+}
+
+/* Editorial left-border Summary callout */
+.sp-quickread {
+  max-width: var(--sp-measure);
+  margin: 0 0 32px;
+  padding: 4px 0 4px 20px;
+  border: 0;
+  border-left: 2px solid var(--sp-accent);
+  border-radius: 0;
+  background: transparent;
+}
+
+.sp-quickread-head {
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sp-quickread-time {
+  font-size: 0.8125rem;
+  color: var(--sp-ink-muted);
+}
+
+.sp-quickread-tldr {
+  font-size: 1rem;
+  line-height: 1.62;
+  color: var(--sp-ink-secondary);
+  margin: 0 0 10px;
+}
+
+.sp-quickread-list {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--sp-ink-secondary);
+}
+
+.sp-quickread-list > li + li {
+  margin-top: 0.35em;
+}
+
+/* Homepage hero & calmer 2-column editorial cards */
+.sp-page-hero {
+  padding: 20px 0 32px;
+  max-width: var(--sp-measure);
+}
+
+.sp-page-hero h1 {
+  font-size: clamp(2rem, 4.2vw, 2.75rem);
+  line-height: 1.14;
+  letter-spacing: -0.03em;
+  margin: 0 0 14px;
+}
+
+.sp-page-hero p {
+  font-size: 1.08rem;
+  line-height: 1.62;
+  color: var(--sp-ink-secondary);
+}
+
+.sp-card-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+@media (min-width: 720px) {
+  .sp-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.sp-home-card {
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius-md);
+  box-shadow: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.sp-home-card:hover,
+.sp-home-card:focus-within {
+  border-color: var(--sp-border-strong);
+  transform: none;
+}
+
+.sp-card-body {
+  padding: 22px 24px;
+  gap: 10px;
+}
+
+.sp-card-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+}
+
+.sp-card-desc {
+  font-size: 0.94rem;
+  line-height: 1.6;
+}
+
+.sp-card-foot {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--sp-border) 75%, transparent);
+}
+
+.sp-filter-group {
+  background: transparent;
+  border-color: var(--sp-border);
+}
+
+.sp-filter-pill[aria-pressed="true"] {
+  color: #FFFFFF;
+}
+
+[data-sp-scheme="dark"] .sp-filter-pill[aria-pressed="true"] {
+  color: #121417;
+}
+
+.sp-filter-status {
+  font-family: var(--sp-font-sans);
+  font-size: 0.8125rem;
+}
+
+/* Flattened Connections & Backlinks (no nested box-inside-box borders) */
+.sp-connections {
+  margin-top: 56px;
+  padding: 28px 0 0;
+  border: 0;
+  border-top: 1px solid var(--sp-border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.sp-connections-head {
+  margin-bottom: 20px;
+}
+
+.sp-conn-explore {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.sp-conn-grid {
+  gap: 24px 32px;
+  margin-bottom: 24px;
+}
+
+.sp-conn-col h3 {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--sp-ink-secondary);
+  margin-bottom: 8px;
+}
+
+.sp-conn-list {
+  display: block;
+  font-size: 0.9rem;
+}
+
+.sp-conn-item {
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--sp-border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.sp-conn-item:last-child {
+  border-bottom: 1px solid var(--sp-border);
+}
+
+.sp-conn-item a {
+  color: var(--sp-ink);
+  font-weight: 500;
+}
+
+.sp-conn-item a:hover {
+  color: var(--sp-accent);
+}
+
+.sp-prevnext-variant {
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--sp-border);
+}
+
+.sp-prevnext-card {
+  padding: 10px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.sp-prevnext-card:hover .sp-prevnext-title {
+  color: var(--sp-accent);
+}
+
+.sp-prevnext-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  transition: color 120ms ease;
+}
+
+/* Quiet footer */
+.sp-site-footer {
+  background: transparent;
+  margin-top: 64px;
+  border-top: 1px solid var(--sp-border);
+}
+
+.sp-site-footer-inner {
+  padding-block: 24px;
+  font-size: 0.8125rem;
+}
+
+/* ---- 5. Mobile 390px safety (zero horizontal overflow) ---- */
+@media (max-width: 600px) {
+  .sp-topbar-inner {
+    gap: 8px;
+  }
+
+  .sp-brand-group {
+    gap: 12px;
+  }
+
+  .sp-cmd-trigger {
+    padding: 0 8px;
+    gap: 4px;
+  }
+
+  .sp-card-body {
+    padding: 18px 20px;
+  }
+
+  .sp-quickread {
+    padding-left: 16px;
+  }
+}

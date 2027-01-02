@@ -1,0 +1,575 @@
+{
+  "cover.light": [
+    {
+      "attempt": 1,
+      "seed": 827064558,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "artifacts": [
+          "Slight blurriness on the blue tile detail",
+          "Minor noise in the background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor generation noise in the background",
+          "Blue tile detail is slightly soft/fuzzy"
+        ]
+      },
+      "at": "2027-01-02T03:04:18.632Z"
+    }
+  ],
+  "cover.dark": [
+    {
+      "attempt": 1,
+      "seed": 827064558,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "artifacts": [
+          "Slight noise in the dark background",
+          "Minor texture inconsistency on the cobblestone path"
+        ],
+        "score": 8,
+        "issues": [
+          "Background has some digital noise in the shadows",
+          "Cobblestone texture shows minor generation artifacts"
+        ]
+      },
+      "at": "2027-01-02T03:04:27.014Z"
+    }
+  ],
+  "thumbnail.light": [
+    {
+      "attempt": 1,
+      "seed": 1558280327,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "artifacts": [
+          "Slight noise in the white background",
+          "Minor texture irregularities on the sculptural form"
+        ],
+        "score": 8,
+        "issues": [
+          "Background has subtle noise that could be cleaner",
+          "Minimal surface texture on the form appears slightly inconsistent in places"
+        ]
+      },
+      "at": "2027-01-02T03:04:33.797Z"
+    }
+  ],
+  "thumbnail.dark": [
+    {
+      "attempt": 1,
+      "seed": 1558280327,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "artifacts": [
+          "Slight noise in the shadow areas",
+          "Minor texture inconsistency on the rough branch surface"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor noise in shadows could be cleaner",
+          "Rough branch texture has slight irregularities"
+        ]
+      },
+      "at": "2027-01-02T03:04:40.316Z"
+    },
+    {
+      "attempt": 1,
+      "seed": 569127453,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "artifacts": [
+          "Slight noise in the dark backdrop areas",
+          "Minor edge softness on the left side of the form"
+        ],
+        "score": 8,
+        "issues": [
+          "Minimal surface noise in shadows",
+          "Very subtle edge blur on one side of the sculpture"
+        ]
+      },
+      "at": "2027-01-02T03:19:16.085Z"
+    }
+  ],
+  "cover.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 439052889,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blurriness on the blue accents in the path",
+          "Minor noise in the shadow area beneath the model"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor generation noise in shadow areas",
+          "Blue accents slightly soft/fuzzy"
+        ]
+      },
+      "at": "2027-01-02T05:07:32.563Z"
+    }
+  ],
+  "cover.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 439052889,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Subtle noise in the shadow areas of the floor",
+          "Minor texture inconsistency on the cobblestone path"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor noise in shadows",
+          "Slight texture artifacts on the cobblestones"
+        ]
+      },
+      "at": "2027-01-02T05:07:41.563Z"
+    }
+  ],
+  "cover.mobile.light": [
+    {
+      "attempt": 1,
+      "seed": 1817668133,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Subtle noise in the plain backdrop area",
+          "Minor texture inconsistency on the stone model's surface"
+        ],
+        "score": 8,
+        "issues": [
+          "Very slight noise visible in the white background",
+          "Minor texture artifacts on the sculptural model's stone surface"
+        ]
+      },
+      "at": "2027-01-02T05:07:50.815Z"
+    }
+  ],
+  "cover.mobile.dark": [
+    {
+      "attempt": 1,
+      "seed": 1817668133,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Subtle noise in the dark backdrop area",
+          "Minor texture inconsistency on the cobblestone path"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor noise visible in the dark background",
+          "Very slight texture artifacts on the cobblestones"
+        ]
+      },
+      "at": "2027-01-02T05:07:59.862Z"
+    }
+  ],
+  "thumbnail.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 962817912,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Minor noise in the smooth surface of the left branch",
+          "Very slight color banding in the plain backdrop"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor surface noise on the smooth branch",
+          "Subtle banding in the white backdrop"
+        ]
+      },
+      "at": "2027-01-02T05:08:07.219Z"
+    }
+  ],
+  "thumbnail.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 962817912,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Subtle noise in the shadow areas",
+          "Minor texture inconsistency on the rough branch"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor noise in shadows",
+          "Rough branch texture slightly overworked"
+        ]
+      },
+      "at": "2027-01-02T05:08:14.257Z"
+    }
+  ],
+  "social.art": [
+    {
+      "attempt": 1,
+      "seed": 1484680294,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight noise in the dark areas of the backdrop",
+          "Minor banding visible in the gradient of the shadow"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor noise in shadow areas",
+          "Subtle banding in shadow gradient"
+        ]
+      },
+      "at": "2027-01-02T05:08:23.359Z"
+    }
+  ],
+  "cover@c001.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 2003483321,
+      "passed": true,
+      "issues": [],
+      "notes": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [],
+        "score": 9,
+        "issues": [],
+        "about": "Two paths to different servers"
+      },
+      "at": "2027-01-02T07:18:00.331Z"
+    }
+  ],
+  "cover@c001.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 2003483321,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight blur on the edge of the blue road surface",
+        "Minor banding in the black background",
+        "Minor blur on road edges",
+        "Slight banding in dark background"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blur on the edge of the blue road surface",
+          "Minor banding in the black background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor blur on road edges",
+          "Slight banding in dark background"
+        ],
+        "about": "Two paths diverge to different destinations"
+      },
+      "at": "2027-01-02T07:18:00.332Z"
+    }
+  ],
+  "cover@c002.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 952151584,
+      "passed": true,
+      "issues": [],
+      "notes": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [],
+        "score": 9,
+        "issues": [],
+        "about": "Two paths to different technology destinations"
+      },
+      "at": "2027-01-02T07:18:00.332Z"
+    }
+  ],
+  "cover@c002.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 952151584,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight color banding in the blue road surface",
+        "Minor noise in the dark background",
+        "Minor color banding visible in the blue road",
+        "Very slight noise in the dark background areas"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight color banding in the blue road surface",
+          "Minor noise in the dark background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor color banding visible in the blue road",
+          "Very slight noise in the dark background areas"
+        ],
+        "about": "Two paths diverge: one to finished servers, one to half-built machine"
+      },
+      "at": "2027-01-02T07:18:00.332Z"
+    }
+  ],
+  "thumbnail@c001.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 1128291469,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "The fork's tines have inconsistent thickness and spacing",
+        "The blue arrow has a slight blur on its edges",
+        "Minor banding visible in the gray road surface",
+        "Inconsistent detail in fork tines",
+        "Slight edge blur on arrow",
+        "Minor color banding in gray areas"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "The fork's tines have inconsistent thickness and spacing",
+          "The blue arrow has a slight blur on its edges",
+          "Minor banding visible in the gray road surface"
+        ],
+        "score": 7,
+        "issues": [
+          "Inconsistent detail in fork tines",
+          "Slight edge blur on arrow",
+          "Minor color banding in gray areas"
+        ],
+        "about": "Fork in road with check mark and gears"
+      },
+      "at": "2027-01-02T07:18:00.332Z"
+    }
+  ],
+  "thumbnail@c001.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 1128291469,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight banding visible in the black background",
+        "Minor banding in dark backdrop"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight banding visible in the black background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor banding in dark backdrop"
+        ],
+        "about": "Fork in road diagram"
+      },
+      "at": "2027-01-02T07:18:00.332Z"
+    }
+  ],
+  "thumbnail@c002.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 1349849904,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "The fork's tines have inconsistent thickness and spacing",
+        "The arrow has a slight blur on its edges",
+        "Minor banding visible in the shadow areas",
+        "Inconsistent detail level between the fork tines",
+        "Slight edge blur on the arrow",
+        "Minor color banding in shadows"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "The fork's tines have inconsistent thickness and spacing",
+          "The arrow has a slight blur on its edges",
+          "Minor banding visible in the shadow areas"
+        ],
+        "score": 7,
+        "issues": [
+          "Inconsistent detail level between the fork tines",
+          "Slight edge blur on the arrow",
+          "Minor color banding in shadows"
+        ],
+        "about": "Fork in road with arrow and gears"
+      },
+      "at": "2027-01-02T07:18:00.332Z"
+    }
+  ],
+  "thumbnail@c002.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 1349849904,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight blur on the fork tines",
+        "Minor banding in the black background",
+        "Minor generation blur on fork prongs",
+        "Subtle banding in dark backdrop"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blur on the fork tines",
+          "Minor banding in the black background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor generation blur on fork prongs",
+          "Subtle banding in dark backdrop"
+        ],
+        "about": "Fork in road with check mark and gears"
+      },
+      "at": "2027-01-02T07:18:00.332Z"
+    }
+  ],
+  "social@c001.art": [
+    {
+      "attempt": 1,
+      "seed": 546433143,
+      "passed": true,
+      "issues": [],
+      "notes": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [],
+        "score": 9,
+        "issues": [],
+        "about": "Road choice between servers and tools"
+      },
+      "at": "2027-01-02T07:18:00.332Z"
+    }
+  ],
+  "social@c002.art": [
+    {
+      "attempt": 1,
+      "seed": 616660949,
+      "passed": true,
+      "issues": [],
+      "notes": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [],
+        "score": 9,
+        "issues": [],
+        "about": "Road choice between servers and tools"
+      },
+      "at": "2027-01-02T07:18:00.332Z"
+    }
+  ]
+}

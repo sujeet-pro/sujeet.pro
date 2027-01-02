@@ -1,0 +1,191 @@
+{
+  "schemaVersion": 1,
+  "id": "engineering/javascript-string-length",
+  "url": "https://sujeet.pro/engineering/javascript-string-length/",
+  "title": "Your Character Limit Is Counting the Wrong Thing",
+  "description": "One emoji can count as 1, 2, 7, 11 or 25 depending on who is counting. Where that breaks products, and what to ask teams to standardize on.",
+  "subtitle": "Why string length in JavaScript disagrees with your users, your database and your other APIs.",
+  "status": "draft",
+  "tags": [
+    "unicode",
+    "javascript",
+    "api-design",
+    "internationalization"
+  ],
+  "tldr": "JavaScript's `length` counts UTF-16 storage units, not the characters a person sees, so one family emoji reports 11. Databases and APIs count in other units. Write the unit next to every text limit, count visible characters for anything a person reads, cap bytes separately, and enforce the same rule on client and server.",
+  "keyTakeaways": [
+    "A text limit without a unit is an incomplete requirement. Visible characters, code points, UTF-16 units and bytes give different answers for the same string.",
+    "JavaScript's `length`, and the HTML `maxlength` attribute, count UTF-16 code units. Use `Intl.Segmenter` to count what people see.",
+    "Cutting text by storage unit can turn a family emoji into one man, or leave a broken symbol.",
+    "A database `VARCHAR(20)` can reject text that a UI counted as 3 characters.",
+    "Pair a visible-character limit with a byte limit. One visible character has no maximum size."
+  ],
+  "wordCount": 1371,
+  "headings": [
+    {
+      "depth": 2,
+      "text": "One emoji, five counts",
+      "slug": "one-emoji-five-counts"
+    },
+    {
+      "depth": 2,
+      "text": "Three layers of text",
+      "slug": "three-layers-of-text"
+    },
+    {
+      "depth": 2,
+      "text": "Why JavaScript counts this way",
+      "slug": "why-javascript-counts-this-way"
+    },
+    {
+      "depth": 2,
+      "text": "Where it breaks in products",
+      "slug": "where-it-breaks-in-products"
+    },
+    {
+      "depth": 3,
+      "text": "Truncation cuts characters apart",
+      "slug": "truncation-cuts-characters-apart"
+    },
+    {
+      "depth": 3,
+      "text": "Limits reject what users can see is short",
+      "slug": "limits-reject-what-users-can-see-is-short"
+    },
+    {
+      "depth": 3,
+      "text": "Cursors and editing land mid-character",
+      "slug": "cursors-and-editing-land-mid-character"
+    },
+    {
+      "depth": 3,
+      "text": "Database columns have their own unit",
+      "slug": "database-columns-have-their-own-unit"
+    },
+    {
+      "depth": 3,
+      "text": "APIs disagree about the same string",
+      "slug": "apis-disagree-about-the-same-string"
+    },
+    {
+      "depth": 2,
+      "text": "When it matters, and when it does not",
+      "slug": "when-it-matters-and-when-it-does-not"
+    },
+    {
+      "depth": 2,
+      "text": "What to ask your teams to standardize on",
+      "slug": "what-to-ask-your-teams-to-standardize-on"
+    }
+  ],
+  "intro": "A user types one family emoji: 👨‍👩‍👧‍👦. They see one character. JavaScript says its length is 11. X counts it as 2. A database column counts 7. It takes 25 bytes on the wire.\nNone of these is a bug. Each counts a different thing, and most requirements that say \"max 50 characters\" never say which. Decide the unit per limit, write it down, and make every layer enforce the same one.\n[!NOTE] Sujeet's Notes\nThe deep dive on JavaScript string length, UTF-16 and Unicode is the implementation side of this post, with TypeScript examples. It explains surrogate pair encoding, ES2024 well-formed strings, Unicode-aware regular expressions, normalization forms and grapheme-safe truncation. It also covers mixed-script look-alike attacks, which this post leaves out.",
+  "sections": [
+    {
+      "title": "One emoji, five counts",
+      "slug": "one-emoji-five-counts",
+      "text": "Who is counting: A person; What it counts: Visible characters; Family emoji: 1.\nWho is counting: X's post limit; What it counts: A weighted score; every emoji costs 2; Family emoji: 2.\nWho is counting: A database VARCHAR column; What it counts: Unicode characters; Family emoji: 7.\nWho is counting: JavaScript length; What it counts: 16-bit storage units; Family emoji: 11.\nWho is counting: A network or disk limit; What it counts: UTF-8 bytes; Family emoji: 25."
+    },
+    {
+      "title": "Three layers of text",
+      "slug": "three-layers-of-text",
+      "text": "Text has three layers, and trouble starts when code counts one while the requirement meant another.\n- What the user sees. Unicode calls this a grapheme cluster: a best-effort, programmable version of \"one character\" as a person would point at it. The rules are in Unicode Standard Annex #29.\n- Unicode characters, formally code points. These are the numbered entries in the Unicode catalogue.\n- Storage units. The fixed-size pieces an encoding uses to hold those numbers: 16-bit units in UTF-16, bytes in UTF-8.\nThe family emoji is four people (man, woman, girl, boy) glued together by three invisible \"joiner\" characters. That makes seven Unicode characters. Each person needs two UTF-16 units and each joiner needs one, so JavaScript reports 4 × 2 + 3 = 11.\nOne family emoji counts as 1 visible character, 7 Unicode characters and 11 storage units\nEmoji are the vivid case, not the only one:\nYou see: é, stored as one character; Visible characters: 1; Unicode characters: 1; JavaScript length: 1.\nYou see: é, stored as e plus an accent mark; Visible characters: 1; Unicode characters: 2; JavaScript length: 2.\nYou see: 🇮🇳; Visible characters: 1; Unicode characters: 2; JavaScript length: 4.\nYou see: क्षि (one Hindi syllable); Visible characters: 1; Unicode characters: 4; JavaScript length: 4.\nThe two é rows look identical on screen and compare as different strings until you normalize them, which means converting to one agreed form.\nThe Hindi row carries a second warning. The definition of a visible character changes: Unicode 15.1 changed how syllables cluster in six South and Southeast Asian scripts. Two services on different Unicode versions can count the same name differently."
+    },
+    {
+      "title": "Why JavaScript counts this way",
+      "slug": "why-javascript-counts-this-way",
+      "text": "The language defines a string as a sequence of 16-bit values, and length counts those values. The design dates from when 16 bits looked like enough for all of Unicode. Unicode 2.0 ended that assumption by adding pairs of 16-bit units for everything beyond the first 65,536 characters.\nChanging what length means would break existing code, so it stays. Newer APIs sit beside it. Intl.Segmenter counts visible characters and has been available across major browsers since April 2024. There is nothing to wait for; teams have to choose to use it."
+    },
+    {
+      "title": "Where it breaks in products",
+      "slug": "where-it-breaks-in-products",
+      "text": "Truncation cuts characters apart.\nShorten Hello 👨‍👩‍👧‍👦 World to 8 units, as a preview card or notification might, and you get Hello 👨. The family has become one man. Cut at 7 and you split that man in half, which typically shows as Hello �.\nCutting by Unicode character avoids the broken symbol but can still drop family members, strip a skin tone or remove an accent. Only cutting between visible characters keeps what the user typed.\nCutting by storage unit leaves one man; cutting by visible character keeps the family\nLimits reject what users can see is short.\nThe HTML maxlength attribute counts UTF-16 units. A display-name field capped at 20 has no room for two family emoji, which need 22. The same mismatch hits anyone whose script or symbols need more than one unit per visible character, not only emoji fans.\nCursors and editing land mid-character.\nThe family emoji spans 11 storage units but has only 2 cursor positions that make sense to a person: before it and after it. Custom editors, mention pickers and highlight features that compute positions from length can place a cursor or a style boundary inside a character. Unicode recommends visible-character boundaries as the default for arrow keys and selection, while noting that exact cursor placement also depends on fonts and the editing framework.\nDatabase columns have their own unit.\nVARCHAR(20) means 20 characters, not bytes, in both MySQL and PostgreSQL, and there a character is a Unicode character. Three family emoji are 3 visible characters and 21 Unicode characters. A UI that counts what people see accepts them; the column does not.\nMySQL adds an older trap. The character set historically called utf8 is utf8mb3, which cannot store characters outside the first 65,536, including most emoji. It is deprecated; utf8mb4 is the one that holds everything. Old schemas are worth an audit.\nAPIs disagree about the same string.\nPut the limits above in one request path. The browser field counts units, the service counts visible characters, the column counts Unicode characters, and a partner API applies its own weighting. Text that passes one check fails the next, and the user gets a generic error after pressing Save.\nText passes from browser to service to database to partner API, each counting differently"
+    },
+    {
+      "title": "When it matters, and when it does not",
+      "slug": "when-it-matters-and-when-it-does-not",
+      "text": "It matters: Names, bios, comments, chat, titles: anything a person types; It usually does not: Internal IDs and fixed codes restricted to plain English letters and digits (ASCII).\nIt matters: Previews, notifications and list rows that truncate; It usually does not: Code that stores or forwards whole strings without cutting, counting or matching them.\nIt matters: Any limit shown to a user as a counter; It usually does not: Sizing a buffer or payload, where you want bytes anyway.\nIt matters: Products with emoji, Indic scripts or rarer Chinese characters; It usually does not: Text your own system generates from a known, simple alphabet.\nThe catch: \"our users only type English\" is a bet, not a validation rule. Phone keyboards put emoji one tap away. If a field accepts more than plain letters and digits, treat it as the left column.\nCounting visible characters also has a cost. Setting up the segmenter is the expensive part, so create it once and reuse it. And because one visible character can be built from any number of Unicode characters, a visible-character limit alone is not a size limit. The Unicode annex says so directly, with the example of 300 visible characters plus a cap of 3,000 UTF-8 bytes."
+    },
+    {
+      "title": "What to ask your teams to standardize on",
+      "slug": "what-to-ask-your-teams-to-standardize-on",
+      "text": "Ask for one short policy, applied by every service that accepts text:\n- Every limit names its unit. \"50 visible characters, at most 500 bytes\", not \"50 characters\". The numbers here are an illustration; set your own.\n- User-facing counting and truncation use visible characters. In JavaScript, Intl.Segmenter; in other languages, a library that implements the same Unicode annex.\n- The server is the authority. The client counter uses the same rule, and the server owns the verdict, so a Unicode version gap shows up in one place.\n- Columns are sized from the byte cap, not the visible-character number. Every Unicode character takes at least one byte, so VARCHAR(500) has room for any text under 500 bytes. MySQL uses utf8mb4.\n- Text is normalized on the way in (NFC is the usual form), before it is counted, compared or stored.\n- One shared test set runs against every layer: the family emoji, a flag, both forms of é, a Hindi syllable and a string at exactly the limit.\nThe first check takes a minute: paste three family emoji into your display-name field, save, and reload."
+    }
+  ],
+  "images": [
+    {
+      "alt": "One family emoji counts as 1 visible character, 7 Unicode characters and 11 storage units",
+      "url": "./_assets/three-layers.desktop.dark.png"
+    },
+    {
+      "alt": "Cutting by storage unit leaves one man; cutting by visible character keeps the family",
+      "url": "./_assets/truncation-cut.desktop.dark.png"
+    },
+    {
+      "alt": "Text passes from browser to service to database to partner API, each counting differently",
+      "url": "./_assets/one-field-many-rulers.desktop.dark.png"
+    }
+  ],
+  "links": [
+    {
+      "text": "X counts it as 2",
+      "url": "https://docs.x.com/fundamentals/counting-characters"
+    },
+    {
+      "text": "deep dive on JavaScript string length, UTF-16 and Unicode",
+      "url": "https://notes.sujeet.pro/computer-science/design-patterns/javascript-string-length/"
+    },
+    {
+      "text": "Unicode Standard Annex #29",
+      "url": "https://www.unicode.org/reports/tr29/"
+    },
+    {
+      "text": "Unicode 15.1",
+      "url": "https://www.unicode.org/versions/Unicode15.1.0/"
+    },
+    {
+      "text": "a sequence of 16-bit values",
+      "url": "https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html"
+    },
+    {
+      "text": "counts those values",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/length"
+    },
+    {
+      "text": "Unicode 2.0 ended that assumption",
+      "url": "https://www.unicode.org/faq/utf_bom.html"
+    },
+    {
+      "text": "Intl.Segmenter",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Segmenter"
+    },
+    {
+      "text": "counts UTF-16 units",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/maxlength"
+    },
+    {
+      "text": "exact cursor placement also depends on fonts and the editing framework",
+      "url": "https://www.unicode.org/reports/tr29/"
+    },
+    {
+      "text": "MySQL",
+      "url": "https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/string-type-syntax.html"
+    },
+    {
+      "text": "PostgreSQL",
+      "url": "https://www.postgresql.org/docs/current/datatype-character.html"
+    },
+    {
+      "text": "cannot store characters outside the first 65,536",
+      "url": "https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/charset-unicode-utf8mb3.html"
+    },
+    {
+      "text": "utf8mb4",
+      "url": "https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/charset-unicode-utf8mb4.html"
+    },
+    {
+      "text": "300 visible characters plus a cap of 3,000 UTF-8 bytes",
+      "url": "https://www.unicode.org/reports/tr29/"
+    }
+  ],
+  "sourceHash": "ddbd79c0662ee10e13e4f77f3320015c3133f1240db0877dbdf6541c9ec89124"
+}

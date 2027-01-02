@@ -1,0 +1,177 @@
+{
+  "cover.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 256265617,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blurriness on the brass stands' reflections",
+          "Minor noise in the shadow areas under the table"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor generation artifacts in reflections and shadows",
+          "Brass stands have slightly inconsistent metallic sheen"
+        ]
+      },
+      "at": "2027-01-02T04:58:16.626Z"
+    }
+  ],
+  "cover.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 256265617,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blurriness on the far right edge of the wooden spool",
+          "Minor noise in the dark background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor generation artifacts in the dark background area",
+          "Very slight blurriness on the extreme right edge of the wooden spool"
+        ]
+      },
+      "at": "2027-01-02T04:58:26.315Z"
+    }
+  ],
+  "cover.mobile.light": [
+    {
+      "attempt": 1,
+      "seed": 1014233980,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blurriness on the edge of the second mirror's reflection",
+          "Minor noise in the shadow areas on the table"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor generation artifacts in shadow details",
+          "Very slight softness on reflective surfaces"
+        ]
+      },
+      "at": "2027-01-02T04:58:35.602Z"
+    }
+  ],
+  "cover.mobile.dark": [
+    {
+      "attempt": 1,
+      "seed": 1014233980,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blurriness on the edge of the second glass lens",
+          "Minor noise in the dark background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor generation artifacts in the glass reflections",
+          "Very subtle noise in the shadow areas"
+        ]
+      },
+      "at": "2027-01-02T04:58:44.728Z"
+    }
+  ],
+  "thumbnail.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 768644796,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blur on the left edge of the frame",
+          "Minor noise in the background texture"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor edge blur on left side",
+          "Background has subtle texture variation that could be cleaner"
+        ]
+      },
+      "at": "2027-01-02T04:58:51.898Z"
+    }
+  ],
+  "thumbnail.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 768644796,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blurriness in the reflection within the lens",
+          "Minor noise in the dark background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor generation noise in the dark background areas",
+          "Very subtle blurriness in the lens reflection"
+        ]
+      },
+      "at": "2027-01-02T04:58:59.211Z"
+    }
+  ],
+  "social.art": [
+    {
+      "attempt": 1,
+      "seed": 1682019466,
+      "passed": true,
+      "issues": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blurriness on the copper wire where it passes through the lens",
+          "Minor color banding in the dark background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor generation artifacts in the wire-lens intersection area",
+          "Very subtle noise in the dark background"
+        ]
+      },
+      "at": "2027-01-02T04:59:08.618Z"
+    }
+  ]
+}

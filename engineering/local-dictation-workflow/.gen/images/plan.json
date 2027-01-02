@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 2,
+  "locked": true,
+  "sourceHash": "44028332cdef2d49feeedd3567e474a4fe999987a90475f02fa4dfdfd6e79322",
+  "concept": "Two steps: speech comes in rough and jumbled, and a second step turns it into a clean page.",
+  "images": [
+    {
+      "id": "cover",
+      "kind": "cover",
+      "renderer": "comfyui",
+      "style": "explanatory-illustration",
+      "scene": "A large desk microphone stands on the left. A sound waveform of tall and short bars flows from it to the right and breaks into a jumble of crooked blocks that drop into a wide funnel in the middle. Out of the bottom of the funnel comes a clean sheet with a few thick solid bars, neatly aligned, and a large check mark, on the right. A big arrow shows the direction from left to right.",
+      "alt": "A microphone sends a sound waveform that breaks into jumbled blocks, passes through a funnel and comes out as a tidy page with a check mark.",
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 1600,
+          "height": 900,
+          "file": "./_assets/cover.desktop.light.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 1600,
+          "height": 900,
+          "file": "./_assets/cover.desktop.dark.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "mobile",
+          "theme": "light",
+          "width": 1080,
+          "height": 1080,
+          "file": "./_assets/cover.mobile.light.jpg",
+          "aspect": "1:1"
+        },
+        {
+          "layout": "mobile",
+          "theme": "dark",
+          "width": 1080,
+          "height": 1080,
+          "file": "./_assets/cover.mobile.dark.jpg",
+          "aspect": "1:1"
+        }
+      ],
+      "prompts": {
+        "light": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. A large desk microphone stands on the left. A sound waveform of tall and short bars flows from it to the right and breaks into a jumble of crooked blocks that drop into a wide funnel in the middle. Out of the bottom of the funnel comes a clean sheet with a few thick solid bars, neatly aligned, and a large check mark, on the right. A big arrow shows the direction from left to right. A plain, very light off-white background with dark slate outlines, mid-grey objects and two clear accent colours, cobalt blue and warm orange, that tell the parts apart; even bright light and minimal soft shadows. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts.",
+        "dark": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. A large desk microphone stands on the left. A sound waveform of tall and short bars flows from it to the right and breaks into a jumble of crooked blocks that drop into a wide funnel in the middle. Out of the bottom of the funnel comes a clean sheet with a few thick solid bars, neatly aligned, and a large check mark, on the right. A big arrow shows the direction from left to right. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts."
+      }
+    },
+    {
+      "id": "thumbnail",
+      "kind": "thumbnail",
+      "renderer": "comfyui",
+      "style": "explanatory-illustration",
+      "scene": "A large microphone on the left, a wide funnel in the middle and a clean sheet with three thick solid bars and a check mark on the right. A short sound waveform runs from the microphone into the funnel, and an arrow leads from the funnel to the sheet.",
+      "alt": "A microphone, a funnel and a tidy page with a check mark, joined from left to right.",
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 800,
+          "height": 450,
+          "file": "./_assets/thumbnail.light.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 800,
+          "height": 450,
+          "file": "./_assets/thumbnail.dark.jpg",
+          "aspect": "16:9"
+        }
+      ],
+      "prompts": {
+        "light": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. A large microphone on the left, a wide funnel in the middle and a clean sheet with three thick solid bars and a check mark on the right. A short sound waveform runs from the microphone into the funnel, and an arrow leads from the funnel to the sheet. A plain, very light off-white background with dark slate outlines, mid-grey objects and two clear accent colours, cobalt blue and warm orange, that tell the parts apart; even bright light and minimal soft shadows. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts.",
+        "dark": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. A large microphone on the left, a wide funnel in the middle and a clean sheet with three thick solid bars and a check mark on the right. A short sound waveform runs from the microphone into the funnel, and an arrow leads from the funnel to the sheet. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts."
+      }
+    },
+    {
+      "id": "social",
+      "kind": "social",
+      "renderer": "template",
+      "style": "explanatory-illustration",
+      "scene": "A microphone at the upper left sends a sound waveform into a wide funnel in the middle of the frame. Jumbled crooked blocks sit in the mouth of the funnel. A clean sheet with three thick solid bars and a check mark comes out below, towards the lower right.",
+      "alt": "Speech-to-Text Gets Close. Post-Processing Gets It Right: a microphone's waveform goes into a funnel and comes out as a tidy page.",
+      "text": {
+        "kicker": null,
+        "title": "Speech-to-Text Gets Close. Post-Processing Gets It Right",
+        "highlight": [
+          "Close",
+          "Right"
+        ],
+        "footer": "sujeet.pro"
+      },
+      "art": {
+        "renderer": "comfyui",
+        "size": [
+          1152,
+          1152
+        ],
+        "aspect": "1:1",
+        "prompt": "A clean explanatory editorial illustration in flat vector style with slight isometric depth, like the opening picture of a well-made explainer article: a few large, simple, instantly recognisable objects, crisp outlines, solid colour fills, one focal idea centred in the frame, a plain uncluttered background and strong contrast, easy to read even when shown very small. A microphone at the upper left sends a sound waveform into a wide funnel in the middle of the frame. Jumbled crooked blocks sit in the mouth of the funnel. A clean sheet with three thick solid bars and a check mark comes out below, towards the lower right. The subject sits in the middle of a square frame with generous empty space on all sides, and the surroundings fade into plain deep shadow. A plain deep charcoal background with light grey outlines, slate-grey objects and two clear accent colours, bright sky blue and warm amber, that tell the parts apart; flat, calm and high in contrast. The picture is literal, orderly and explanatory: it is not abstract art, not surreal and not a moody photograph, and it has no decorative clutter and no background blur. The image contains no text, no letters, no numbers, no logos, no watermarks, no screenshots and no people or body parts."
+      },
+      "variants": [
+        {
+          "layout": "og",
+          "theme": null,
+          "width": 1200,
+          "height": 630,
+          "file": "./_assets/social/og.jpg",
+          "aspect": "16:9"
+        },
+        {
+          "layout": "portrait",
+          "theme": null,
+          "width": 1080,
+          "height": 1350,
+          "file": "./_assets/social/portrait.jpg",
+          "aspect": "4:5"
+        },
+        {
+          "layout": "square",
+          "theme": null,
+          "width": 1080,
+          "height": 1080,
+          "file": "./_assets/social/square.jpg",
+          "aspect": "1:1"
+        },
+        {
+          "layout": "landscape",
+          "theme": null,
+          "width": 1600,
+          "height": 900,
+          "file": "./_assets/social/landscape.jpg",
+          "aspect": "16:9"
+        }
+      ]
+    },
+    {
+      "id": "two-stage-dictation",
+      "kind": "figure",
+      "renderer": "mermaid",
+      "style": "diagram",
+      "alt": "Speech passes through a speech model and then a language model before being pasted",
+      "caption": "The first model hears; the second one writes",
+      "description": "Four steps in order. 1. You talk. 2. A speech model gets close to the words. 3. A language model writes what you meant. 4. The text is pasted. A dashed side path goes from the speech model straight to the pasted text; it is used with the raw shortcut or when the language model fails.",
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 1600,
+          "height": null,
+          "maxHeight": 1200,
+          "file": "./_assets/two-stage-dictation.desktop.light.png",
+          "aspect": null
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 1600,
+          "height": null,
+          "maxHeight": 1200,
+          "file": "./_assets/two-stage-dictation.desktop.dark.png",
+          "aspect": null
+        },
+        {
+          "layout": "mobile",
+          "theme": "light",
+          "width": 1080,
+          "height": null,
+          "maxHeight": 1920,
+          "file": "./_assets/two-stage-dictation.mobile.light.png",
+          "aspect": null
+        },
+        {
+          "layout": "mobile",
+          "theme": "dark",
+          "width": 1080,
+          "height": null,
+          "maxHeight": 1920,
+          "file": "./_assets/two-stage-dictation.mobile.dark.png",
+          "aspect": null
+        }
+      ]
+    },
+    {
+      "id": "two-word-lists",
+      "kind": "figure",
+      "renderer": "template",
+      "style": "concept-card",
+      "alt": "A short hint list for the speech model beside a long spelling table for the language model",
+      "caption": "Keep the hint list short and the spelling table long",
+      "description": "A comparison of two vocabulary lists. The speech model gets hint words: about 25, only badly mangled terms, to get the sound closer. The language model gets a spelling table: as long as needed, \"heard as, write\" pairs, to get the spelling and meaning right.",
+      "variants": [
+        {
+          "layout": "desktop",
+          "theme": "light",
+          "width": 1600,
+          "height": null,
+          "maxHeight": 1200,
+          "file": "./_assets/two-word-lists.desktop.light.png",
+          "aspect": null
+        },
+        {
+          "layout": "desktop",
+          "theme": "dark",
+          "width": 1600,
+          "height": null,
+          "maxHeight": 1200,
+          "file": "./_assets/two-word-lists.desktop.dark.png",
+          "aspect": null
+        },
+        {
+          "layout": "mobile",
+          "theme": "light",
+          "width": 1080,
+          "height": null,
+          "maxHeight": 1920,
+          "file": "./_assets/two-word-lists.mobile.light.png",
+          "aspect": null
+        },
+        {
+          "layout": "mobile",
+          "theme": "dark",
+          "width": 1080,
+          "height": null,
+          "maxHeight": 1920,
+          "file": "./_assets/two-word-lists.mobile.dark.png",
+          "aspect": null
+        }
+      ],
+      "template": "compare",
+      "data": {
+        "items": [
+          {
+            "title": "Speech model: hint words",
+            "points": [
+              "About 25",
+              "Badly mangled terms only",
+              "Gets the sound closer"
+            ]
+          },
+          {
+            "title": "Language model: spelling table",
+            "points": [
+              "As long as needed",
+              "Heard as → write",
+              "Gets the meaning right"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+/*BASE*/
+html, body { width: 100%; height: 100%; overflow: hidden; }
+.card-root { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: var(--bg); }
+/* Text and art have separate zones on every size, so nothing is ever set on top of the art. */
+.art { position: absolute; right: 0; background-size: cover; background-position: center; mask-image: var(--fade); mask-composite: intersect; }
+.art.gradient { background-image: radial-gradient(circle at 60% 40%, color-mix(in srgb, var(--accent) 42%, transparent), transparent 60%), radial-gradient(circle at 35% 80%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 55%); }
+.safe { position: absolute; top: var(--top); bottom: var(--bottom); left: var(--side); right: var(--side); display: flex; flex-direction: column; justify-content: space-between; gap: var(--gap); }
+.top { display: flex; flex-direction: column; align-items: flex-start; gap: var(--gap); min-height: 0; }
+.kicker { font-size: var(--small); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #101010; background: var(--accent); border-radius: 999px; padding: 0.35em 0.9em; }
+h1 { width: 100%; font-size: var(--title); font-weight: 800; line-height: 1.08; letter-spacing: -0.025em; color: #fff; text-wrap: balance; }
+h1 em { font-style: normal; color: var(--accent); }
+.footer { font-size: var(--small); font-weight: 600; line-height: 1.3; color: #e6e6e6; display: flex; align-items: center; gap: 0.6em; }
+.footer::before { content: ""; flex: none; width: 1.4em; height: 4px; border-radius: 2px; background: var(--accent); }
+/* Wide (og, landscape): text column left of 52%, art to the right of it. */
+.wide .art { top: 0; bottom: 0; left: 52%; --fade: linear-gradient(90deg, transparent, #000 30%); }
+.wide .top { flex: 1; justify-content: center; }
+.wide .safe { right: 49%; }
+/* Square: title across the top, art bottom right, footer beside it. */
+.square .art { top: 47%; bottom: 0; left: 42%; --fade: linear-gradient(90deg, transparent, #000 28%), linear-gradient(180deg, transparent, #000 24%); }
+.square .footer { max-width: calc(42vw - var(--side) - var(--gap)); }
+/* Portrait: title on top, art in the lower zone, footer in a clear band under the art. */
+.portrait .art { top: 44%; bottom: var(--band); left: 16%; right: 16%; background-position: center 65%; --fade: linear-gradient(180deg, transparent, #000 12%, #000 90%, transparent), linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); }
+/* Story: all text stays in the upper safe area, art fills what is below it. */
+.story .art { top: var(--art-top); bottom: 0; left: 0; --fade: linear-gradient(180deg, transparent, #000 16%, #000 80%, transparent); }
+.story .safe { justify-content: flex-start; gap: calc(var(--gap) * 2); }
+</style>
+</head>
+<body>
+<div class="card-root" id="card"></div>
+<script>
+const { el, data } = SP;
+const W = innerWidth;
+const H = innerHeight;
+const card = document.getElementById('card');
+const ratio = W / H;
+const shape = ratio > 1.3 ? 'wide' : ratio > 0.95 ? 'square' : ratio > 0.65 ? 'portrait' : 'story';
+card.classList.add(shape);
+const safe = data.safe;
+const set = (k, v) => card.style.setProperty(k, v);
+const safeTop = Math.round(H * safe.top);
+set('--top', `${safeTop}px`);
+set('--bottom', `${Math.round(H * safe.bottom)}px`);
+set('--side', `${Math.round(W * safe.side)}px`);
+const unit = shape === 'wide' ? H / 630 : W / 1080;
+const gap = Math.round(22 * unit);
+const small = Math.round((shape === 'wide' ? 24 : 32) * unit);
+set('--gap', `${gap}px`);
+set('--small', `${small}px`);
+if (data.accent) set('--accent', data.accent);
+
+const art = el('div', data.art ? 'art' : 'art gradient');
+if (data.art) art.style.backgroundImage = `url("${data.art}")`;
+
+const title = el('h1', '');
+const marks = [...(data.highlight ?? [])].filter(Boolean).map((h) => h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+const parts = marks.length ? data.title.split(new RegExp(`(${marks.join('|')})`, 'i')) : [data.title];
+// Non-breaking hyphens: a hyphenated word shrinks the title instead of splitting over two lines.
+parts.map((p) => p.replaceAll('-', '\u2011')).forEach((p, i) => p && title.append(marks.length && i % 2 ? el('em', '', p) : document.createTextNode(p)));
+
+const head = el('div', 'top', [data.kicker && el('span', 'kicker', data.kicker), title]);
+const footer = el('div', 'footer', el('span', '', data.footer));
+card.append(art, el('div', 'safe', [head, footer]));
+
+// The footer band under portrait art: safe margin + footer + gap.
+set('--band', `${Math.round(H * safe.bottom + footer.offsetHeight + gap)}px`);
+
+// Largest title that fits its zone without splitting or clipping a word.
+const zone = { wide: () => H * (1 - safe.top - safe.bottom) - footer.offsetHeight - gap, square: () => H * 0.47 - safeTop, portrait: () => H * 0.44 - safeTop, story: () => H * 0.45 - safeTop }[shape]();
+let size = Math.round((shape === 'wide' ? 78 : 104) * unit);
+for (; size > 24; size -= 2) {
+  set('--title', `${size}px`);
+  const height = title.getBoundingClientRect().bottom - head.firstElementChild.getBoundingClientRect().top;
+  if (height <= zone && title.scrollWidth <= title.clientWidth + 1) break;
+}
+// Story art starts under the last line of text.
+set('--art-top', `${Math.round(footer.getBoundingClientRect().bottom + gap)}px`);
+</script>
+</body>
+</html>

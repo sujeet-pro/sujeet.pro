@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "steps": {
+    "diagrams:two-stage-dictation": {
+      "inputHash": "5d6d0c9c110fa6beb1352f284d161f19bb0aa0fad5b0044c760a5e165ba18232",
+      "outputs": {
+        "_assets/two-stage-dictation.desktop.light.png": "72fee84330f35a4044818915bc22d4a7511468e4f595d914fd37d4d7f233207e",
+        "_assets/two-stage-dictation.desktop.dark.png": "509265aa4bb14f009e225e8f68b608c83d7fa46320c95e3beef2f759c19d455a",
+        "_assets/two-stage-dictation.mobile.light.png": "d41817a4f5c5796784e1695d602209d268944803f9321dee33378881bc8b3e8f",
+        "_assets/two-stage-dictation.mobile.dark.png": "a9d5d281c9a1f515145978206219d2d06e26d84332698e9d7adefe920fd0a49f"
+      },
+      "at": "2027-01-02T04:30:32.816Z"
+    },
+    "image-plan": {
+      "inputHash": "f68d055aa00b563bbd192645fadb1e709953ec945ae4ff9ad29c5a930954a5e1",
+      "outputs": {
+        ".gen/images/plan.json": "68e16eb9c37772e03f719d6ec7bdc01ebaceffce2482c35354d5f987e8a2b8b8"
+      },
+      "at": "2027-01-02T06:14:03.361Z"
+    },
+    "images:cover.desktop.dark": {
+      "inputHash": "ade54878c1b74b7d2b98c6e1d6ecf1154ac9947fc4b2275c0507d2b77cb6a878",
+      "outputs": {
+        "_assets/cover.desktop.dark.jpg": "d820f1aeea1109f9a2d4dd56cf8a241bdcdd3a9239e56a4de509a5788cf522a2"
+      },
+      "at": "2027-01-02T04:58:26.320Z",
+      "seed": 256265617,
+      "attempt": 1,
+      "visionScore": 8,
+      "visionModel": "cydonia-vision:latest"
+    },
+    "images:cover.desktop.light": {
+      "inputHash": "1bfee97bdd4d396b927bca826dca0b8ea3655c8f7f558079bccae0bbde9ffadd",
+      "outputs": {
+        "_assets/cover.desktop.light.jpg": "29d94916d034a8f16ff734817d175192a9fe597a322b99e79fcf8de15dd5405f"
+      },
+      "at": "2027-01-02T04:58:16.638Z",
+      "seed": 256265617,
+      "attempt": 1,
+      "visionScore": 8,
+      "visionModel": "cydonia-vision:latest"
+    },
+    "images:cover.mobile.dark": {
+      "inputHash": "61cd6b3fe296eb84b25e6cceae168ff47d6dc4d8dd06c977a32eec643a2634c6",
+      "outputs": {
+        "_assets/cover.mobile.dark.jpg": "da999c84ee1a58454a98338fabe6e6af0da8e5526dc4b211a04080d71e9074b2"
+      },
+      "at": "2027-01-02T04:58:44.730Z",
+      "seed": 1014233980,
+      "attempt": 1,
+      "visionScore": 8,
+      "visionModel": "cydonia-vision:latest"
+    },
+    "images:cover.mobile.light": {
+      "inputHash": "663409930da1e2cc9867c1d4da6ca438a9d2a07a2dbe667b3ea2f613f59fba47",
+      "outputs": {
+        "_assets/cover.mobile.light.jpg": "daa84ddc44e7a5238fdb22566b2b875c44c9d741b2e6836481f07faf715e508c"
+      },
+      "at": "2027-01-02T04:58:35.603Z",
+      "seed": 1014233980,
+      "attempt": 1,
+      "visionScore": 8,
+      "visionModel": "cydonia-vision:latest"
+    },
+    "images:social.art": {
+      "inputHash": "5817739f83ef8a4e198bde9c232c8318a123e4e0e5673beee5a3af9b6dd514f9",
+      "outputs": {
+        ".gen/cache/images/art-social.png": "7be5995f2e34495c7bcb40f044176daec62e63571a108f740c79708534ce803d"
+      },
+      "at": "2027-01-02T04:59:08.623Z",
+      "seed": 1682019466,
+      "attempt": 1,
+      "visionScore": 8,
+      "visionModel": "cydonia-vision:latest"
+    },
+    "images:social.landscape": {
+      "inputHash": "7259a46d2efaac512ce45963e608fdedbb509abaf948fadeff9b1fd3ea44b839",
+      "outputs": {
+        "_assets/social/landscape.jpg": "053706238b0b3fcd937390b1b98139a818802dfe7d65a039f844b4d60b561edd"
+      },
+      "at": "2027-01-02T05:40:31.731Z"
+    },
+    "images:social.og": {
+      "inputHash": "ae92480d4c65ed252d23e80cff0480b2cdb6a515535539ef15612ef772052440",
+      "outputs": {
+        "_assets/social/og.jpg": "57ea07e2842e9131afccb7db93e51211ed7a78d7a4006106b441a70b88326b2e"
+      },
+      "at": "2027-01-02T05:40:31.069Z"
+    },
+    "images:social.portrait": {
+      "inputHash": "b2c9046e7f8029aa6cef21476559a0f22b59aade14318179845211eb367551fa",
+      "outputs": {
+        "_assets/social/portrait.jpg": "6bfbc0595ca0627ca217135898bf2d371d5fbdacf7ed09109058812b0eced51f"
+      },
+      "at": "2027-01-02T05:40:31.290Z"
+    },
+    "images:social.square": {
+      "inputHash": "72efba3b256387eb53f52227c2da7cd876ed64b6d03c2ff5acd2453a709f3c37",
+      "outputs": {
+        "_assets/social/square.jpg": "9ae3f6b0dc9c70151cafede8a5bb8e28767991c9aa0475e462a31408d03d328e"
+      },
+      "at": "2027-01-02T05:40:31.483Z"
+    },
+    "images:thumbnail.desktop.dark": {
+      "inputHash": "4ae2c2fbcd5136ab34144a02d20b6ed2d2e70f95ef45046b8158b2303d295260",
+      "outputs": {
+        "_assets/thumbnail.dark.jpg": "6be1911af048ab2c3f41113d0f138319a38cc1b2ed4adfe63105925df306570f"
+      },
+      "at": "2027-01-02T05:40:15.071Z",
+      "seed": 1071161084,
+      "attempt": 1,
+      "visionScore": 8,
+      "visionModel": "cydonia-vision:latest"
+    },
+    "images:thumbnail.desktop.light": {
+      "inputHash": "8ba549106d21547592ab67d84a5b14a4fc7371c7d0f407804388c6b19ec5179c",
+      "outputs": {
+        "_assets/thumbnail.light.jpg": "23e76a2d7cbc647abbe858c6f506e83945b71df47caf8898d8e9982ab3d402c7"
+      },
+      "at": "2027-01-02T05:40:15.070Z",
+      "seed": 1071161084,
+      "attempt": 1,
+      "visionScore": 8,
+      "visionModel": "cydonia-vision:latest"
+    },
+    "images:two-word-lists.desktop.dark": {
+      "inputHash": "70eae820f1e7a84174331ce532432777e3d54e4ebd447045dd228000446fe659",
+      "outputs": {
+        "_assets/two-word-lists.desktop.dark.png": "c447de341436bf736597b2ccdf2a3d043c730dae20530b2ee3ca43d8cf0796c4"
+      },
+      "at": "2027-01-02T04:30:33.051Z"
+    },
+    "images:two-word-lists.desktop.light": {
+      "inputHash": "6957faf90c86fd345060a993964f016953f6dc1fc8491f57f93f7c5d9b4ac5de",
+      "outputs": {
+        "_assets/two-word-lists.desktop.light.png": "42fedcef2fd27344b236796c7c278bd45e884b3240ac0eff61e8db8e13214108"
+      },
+      "at": "2027-01-02T04:30:32.970Z"
+    },
+    "images:two-word-lists.mobile.dark": {
+      "inputHash": "7ea544dfec5ac865eeedaaf13c4330eb7de220853d31fc5b7ee2bf2b411b30dd",
+      "outputs": {
+        "_assets/two-word-lists.mobile.dark.png": "f6f03e7ce331e4e800cc97304aa0f092809df457cff67205aa0013ce6f3a1c00"
+      },
+      "at": "2027-01-02T04:30:33.243Z"
+    },
+    "images:two-word-lists.mobile.light": {
+      "inputHash": "7d4589bcd0a3dc88dc54f62ec30454f5256c40d533a60cba09c93de5f0b63bdd",
+      "outputs": {
+        "_assets/two-word-lists.mobile.light.png": "fcd3a6c19a2a1b483ca4c0ca4b984362e2f0711db72805673ea671eae573a19c"
+      },
+      "at": "2027-01-02T04:30:33.144Z"
+    },
+    "prep": {
+      "inputHash": "f27ef5b4093f2450a3267308e2f37e503c2f92da853cf23ff3cb08a9d036a500",
+      "outputs": {
+        ".gen/source.json": "5d324bbdb719569dc90eec15d37fa97b154fef783bf6ad1270f6ec62c371214d"
+      },
+      "at": "2027-01-02T05:24:05.513Z"
+    },
+    "sidecar:two-stage-dictation": {
+      "inputHash": "807755e28b759a07b78a36b1606178aa07a8b2379f2b5b58841a4a4f0286725d",
+      "outputs": {
+        "_assets/two-stage-dictation.md": "807755e28b759a07b78a36b1606178aa07a8b2379f2b5b58841a4a4f0286725d"
+      },
+      "at": "2027-01-02T04:30:31.907Z"
+    },
+    "sidecar:two-word-lists": {
+      "inputHash": "4452c2eb4f6dfc9ea42921dc76375f5c4db55d7d3a92f4c868e6f52f386140f8",
+      "outputs": {
+        "_assets/two-word-lists.md": "4452c2eb4f6dfc9ea42921dc76375f5c4db55d7d3a92f4c868e6f52f386140f8"
+      },
+      "at": "2027-01-02T04:30:31.908Z"
+    }
+  }
+}

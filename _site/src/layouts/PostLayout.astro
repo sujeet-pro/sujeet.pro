@@ -1,0 +1,216 @@
+---
+import fs from 'node:fs';
+import path from 'node:path';
+import BaseLayout from './BaseLayout.astro';
+import QuickRead from '../components/ui/QuickRead.astro';
+import ThemedCover from '../components/ThemedCover.astro';
+import SeriesNav from '../components/SeriesNav.astro';
+import AudioPlayer, { formatTime, type AudioChapterProp } from '../components/AudioPlayer.tsx';
+import CopyAiPrompt from '../components/CopyAiPrompt.tsx';
+import { breadcrumbs, formatDate, getSeries, isoDate, type Post } from '../lib/content';
+import { renderFigures } from '../lib/media/figures';
+import { enhanceProse } from '../lib/markdown/a11y-html';
+import { optimizerFor, seoImage } from '../lib/media/site';
+import { spConfig } from '../../sp.config.ts';
+
+interface Props {
+  post: Post;
+}
+
+const { post } = Astro.props;
+const { data, isDraft } = post;
+const media = data.media;
+const abs = (p: string) => new URL(p, spConfig.siteUrl).href;
+const crumbs = await breadcrumbs(post.section.dir, post.segments.slice(0, -1));
+
+// Audio: chapters.json is written by the content pipeline next to the episode.
+let audio: { durationSec: number; chapters: AudioChapterProp[] } | undefined;
+if (media.audio && post.links.audio && post.links.chapters) {
+  const raw = JSON.parse(fs.readFileSync(path.join(post.absDir, media.audio.chapters), 'utf8')) as {
+    chapters: Array<{ id: string; title: string; startSec: number; endSec: number; targetSectionId?: string }>;
+  };
+  audio = {
+    durationSec: media.audio.durationSec,
+    chapters: raw.chapters.map((c) => {
+      const heading = c.targetSectionId ? post.headings.find((h) => h.slug === c.targetSectionId) : undefined;
+      return {
+        id: c.id,
+        title: c.title,
+        startSec: c.startSec,
+        endSec: c.endSec,
+        ...(heading ? { targetUrl: post.url, targetSectionId: heading.slug, jumpLabel: heading.text } : {}),
+      };
+    }),
+  };
+}
+
+const body = enhanceProse(
+  await renderFigures(await Astro.slots.render('default'), {
+    id: post.id,
+    absDir: post.absDir,
+    optimizer: optimizerFor(post),
+  }),
+);
+
+const series = await getSeries(post);
+const part = series ? series.parts.findIndex((p) => p.id === post.id) + 1 : 0;
+
+// Link previews have no theme: social image, series social image, light cover, then the site default.
+const og = isDraft
+  ? undefined
+  : await seoImage({ owner: post, media }, series && { owner: series, media: series.meta.media });
+const ogImage = og ? abs(og.url) : undefined;
+
+const jsonLd: Record<string, unknown>[] = isDraft
+  ? []
+  : [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BlogPosting',
+        mainEntityOfPage: abs(post.url),
+        headline: data.title,
+        description: data.description,
+        datePublished: isoDate(data.date),
+        dateModified: isoDate(data.updated ?? data.date),
+        author: { '@type': 'Person', name: spConfig.author.name, url: spConfig.siteUrl },
+        ...(ogImage ? { image: ogImage } : {}),
+        ...(data.tags.length ? { keywords: data.tags.join(', ') } : {}),
+        inLanguage: 'en',
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [...crumbs, { name: data.title, url: post.url }].map((c, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name: c.name,
+          item: abs(c.url),
+        })),
+      },
+    ];
+const sourceUrl = `${spConfig.repoUrl}/blob/main/${post.id}/index.md`;
+---
+
+<BaseLayout
+  title={`${data.title} · ${spConfig.siteName}`}
+  description={data.description}
+  canonicalPath={post.url}
+  noindex={isDraft}
+  pagefindBody={!isDraft}
+  hasPdf={!!post.links.pdf}
+  pdfUrl={post.links.pdf}
+  audioHost={false}
+  ogType={isDraft ? 'website' : 'article'}
+  ogImage={og}
+  jsonLd={jsonLd}
+  articleDates={isDraft ? undefined : { published: isoDate(data.date), modified: isoDate(data.updated ?? data.date) }}
+>
+  {!isDraft && <span data-pagefind-filter={`section:${post.section.dir}`} hidden />}
+
+  <div class="sp-ctx-bar" data-pagefind-ignore>
+    <nav class="sp-breadcrumb" aria-label="Breadcrumb">
+      {
+        crumbs.map((c) => (
+          <>
+            <a class="sp-crumb-link" href={c.url}>
+              {c.name}
+            </a>
+            <span class="sp-crumb-sep" aria-hidden="true">
+              ›
+            </span>
+          </>
+        ))
+      }
+      <span class="sp-crumb-current" aria-current="page">{data.title}</span>
+    </nav>
+  </div>
+
+  <header class="sp-article-header">
+    <p class="sp-article-meta">
+      <span>{post.section.title}</span>
+      {
+        (data.updated ?? data.date) && (
+          <>
+            <span aria-hidden="true"> · </span>
+            <time datetime={isoDate(data.updated ?? data.date)}>
+              {data.updated ? 'Updated' : 'Published'} {formatDate(data.updated ?? data.date)}
+            </time>
+          </>
+        )
+      }
+      <span aria-hidden="true"> · </span>
+      <span>{post.readingMinutes} min read</span>
+      {isDraft && <span class="sp-draft-badge">Draft · unlisted</span>}
+    </p>
+    {
+      series && (
+        <p class="sp-series-eyebrow">
+          Part {part} of {series.parts.length} · <a href={series.url}>{series.title}</a>
+        </p>
+      )
+    }
+    <h1 class="sp-article-title">{data.title}</h1>
+    {data.subtitle && <p class="sp-article-subtitle sp-measure">{data.subtitle}</p>}
+
+    <div class="sp-article-actions" role="group" aria-label="Post actions" data-pagefind-ignore>
+      {
+        audio && (
+          <button type="button" class="sp-action-btn" data-sp-audio-listen={post.id} aria-controls="sp-audio-bar">
+            <span aria-hidden="true">▶ </span>Listen · {formatTime(audio.durationSec)}
+          </button>
+        )
+      }
+      {
+        post.links.pdf && (
+          <a class="sp-action-btn" href={post.links.pdf} download data-sp-pdf-link title="Download the PDF edition">
+            <span aria-hidden="true">↓ </span>PDF
+          </a>
+        )
+      }
+      <CopyAiPrompt client:idle sourcePath={post.links.llms ?? post.links.markdown} title={data.title} />
+    </div>
+  </header>
+
+  {media.cover && <ThemedCover owner={post} cover={media.cover} zoom />}
+
+  {data.tldr && <QuickRead readingMinutes={post.readingMinutes} tldr={data.tldr} keyTakeaways={data.keyTakeaways ?? []} />}
+
+  <div class="sp-article-body">
+    <div class="sp-prose" set:html={body} />
+  </div>
+
+  {series && <SeriesNav post={post} series={series} />}
+
+  <footer class="sp-article-footer sp-measure" data-pagefind-ignore>
+    {
+      data.tags.length > 0 && (
+        <ul class="sp-tag-list" role="list" aria-label="Tags">
+          {data.tags.map((t) => (
+            <li class="sp-tag">{t}</li>
+          ))}
+        </ul>
+      )
+    }
+    <p class="sp-article-source">
+      <a href={sourceUrl} rel="noopener">View source on GitHub</a>
+    </p>
+  </footer>
+
+  <Fragment slot="audio">
+    {
+      audio && post.links.audio && post.links.chapters && (
+        <AudioPlayer
+          client:idle
+          transition:persist="sp-audio-player"
+          slug={post.id}
+          srcUrl={post.links.audio}
+          chaptersUrl={post.links.chapters}
+          title={data.title}
+          author={spConfig.author.name}
+          durationSec={audio.durationSec}
+          chapters={audio.chapters}
+        />
+      )
+    }
+  </Fragment>
+</BaseLayout>

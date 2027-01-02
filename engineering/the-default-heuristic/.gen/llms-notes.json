@@ -1,0 +1,46 @@
+{
+  "summary": "When the cost of acquiring better information is high and deviating from a known default changes little, take the default and move on. The post maps technical decisions onto two axes — information cost and consequence of deviating — and argues that AI has lowered the cost of writing code but not the cost of owning it, so the bar for non-default choices should stay high rather than drop.",
+  "keyFacts": [
+    "The core rule: when the cost of acquiring new information is high and the consequence of deviating from a default choice is low, sticking with the default will likely be the optimal choice.",
+    "'Consequence of deviating' means how much the outcome would change if a non-default option were chosen, including whether the choice can be reversed later — it does not mean the effort of switching tools.",
+    "The four quadrants: high info cost + low consequence → take the default; low + low → quick sanity check and move on; low info cost + high consequence → decide explicitly and write it down; high + high → invest deeply with a spike, RFC, and failure analysis.",
+    "One-way doors named as never-default: public URL structures and external API contracts, tenant isolation and authorization boundaries, and system-of-record (write-path) ownership.",
+    "Every default should carry an expiry trigger — the observable condition that would retire it — and vendor defaults should also record an honest exit cost.",
+    "AI lowers the cost of writing custom code but not the cost of owning it, so the bar for non-default choices should stay high; AI can lower the information-cost axis, which moves some decisions to 'quick check', not to 'build custom'.",
+    "The governance model is 'default + exception': paved-road choices need no approval, but stepping off requires a one-page exception covering the default bypassed with evidence, the measurable gain, what gets harder, and a named owner with a fold-back signal.",
+    "The hidden costs of non-default choices include operational muscle memory for on-call engineers, hiring and mobility friction, security and upgrade surface drift, and the fact that real traffic patterns are unknown before launch.",
+    "The only external source cited is Jeff Bezos's 2015 Amazon letter to shareholders (SEC Form 8-K Exhibit 8-K Exhibit 99.1, filed 2016-04-05), quoted for Type 1 vs. Type 2 decisions."
+  ],
+  "questions": [
+    {
+      "q": "What does 'consequence of deviating' actually mean in this framework?",
+      "a": "It means how much the outcome would change if a non-default option were chosen, including whether the choice can be reversed later. A small or reversible gap means the default costs you little. It does not mean the effort of switching tools."
+    },
+    {
+      "q": "Which decisions are named as one-way doors that should never be defaults?",
+      "a": "Public URL structures and external API contracts, tenant isolation and authorization boundaries, and system-of-record (write-path) ownership. These belong in the 'invest deeply' quadrant because high consequence overrides high information cost."
+    },
+    {
+      "q": "Does AI change the recommendation to take the default?",
+      "a": "AI lowers the cost of writing custom code but not the cost of owning it, so the bar for non-default choices should stay high. AI can lower the information-cost axis — making throwaway benchmarks and spikes cheaper — which shifts some decisions from 'take the default' to 'quick check', but not to 'adopt the custom thing'."
+    },
+    {
+      "q": "What does the 'default + exception' governance model require?",
+      "a": "Paved-road choices need no meetings, approvals, or RFCs. Stepping off the paved road requires a one-page exception with four bullets: which default is being bypassed and why (with evidence), the measurable gain, what gets harder (on-call, hiring, upgrades, cost), and a named owner with a fold-back signal."
+    },
+    {
+      "q": "What is an expiry trigger and why should every default have one?",
+      "a": "An expiry trigger is the observable condition that would retire a default. Without one, teams either follow a bad rule out of fear or build shadow workarounds. The post gives an example: 'Default to a single Postgres primary until write throughput, backup and restore time, or tenant-isolation requirements cross an agreed threshold.'"
+    },
+    {
+      "q": "What are the three failure modes where the default heuristic breaks?",
+      "a": "First, treating one-way doors as defaults — choices that look small on day one but become multi-quarter migrations. Second, defaults nobody remembers the reason for, which become a tax as the org grows. Third, ignoring vendor lock-in by taking a managed default without writing down the honest exit cost."
+    }
+  ],
+  "caveats": [
+    "Team sizes (10 vs. 150 engineers), 'two weeks', and 'five minutes' are illustrative, not measured data.",
+    "The only external source is Jeff Bezos's 2015 Amazon letter to shareholders; all other claims come from the author's own engineering notes and experience.",
+    "The post does not cover specific technology comparisons, benchmark results, or quantitative evidence for any of the quadrant placements.",
+    "The post does not address how to determine the information-cost axis in advance for novel or unprecedented decisions."
+  ]
+}

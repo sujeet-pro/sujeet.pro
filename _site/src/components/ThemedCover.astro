@@ -1,0 +1,18 @@
+---
+// Framed hero for a post or series; the theme and width pick the file (see lib/media/picture.ts).
+import { coverFigure } from '../lib/media/figures';
+import type { Cover } from '../lib/media/schema';
+import type { MediaOwner } from '../lib/media/site';
+
+interface Props {
+  owner: MediaOwner;
+  cover: Cover;
+  /** Open the full-size image on activation (post pages). */
+  zoom?: boolean;
+}
+
+const { owner, cover, zoom } = Astro.props;
+const figure = await coverFigure(owner, cover, zoom);
+---
+
+<Fragment set:html={figure} />

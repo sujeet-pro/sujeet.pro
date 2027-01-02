@@ -1,0 +1,11 @@
+{
+  "platforms": {
+    "linkedin-article": { "linkPlacement": "end", "linkText": "Originally published at {url}" },
+    "linkedin-post":    { "linkPlacement": "comment", "linkText": "Full post, with the figures and sources: {url}" },
+    "x-post":           { "linkPlacement": "post", "linkText": "Full post: {url}" },
+    "instagram":        { "linkPlacement": "bio", "linkText": "{url}" },
+    "hashnode":         { "linkPlacement": "canonical" },
+    "devto":            { "linkPlacement": "canonical" },
+    "medium":           { "linkPlacement": "canonical" }
+  }
+}

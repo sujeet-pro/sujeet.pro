@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+/*BASE*/
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.cols .card:last-child { border-color: var(--accent); border-width: 2px; }
+.card h2 { padding-bottom: 10px; border-bottom: 1.5px solid var(--border); }
+ul { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+li { position: relative; padding-left: 20px; }
+li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.mobile .cols { grid-template-columns: 1fr; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const { el, data, root } = SP;
+if (data.title) root.append(el('div', 'heading', data.title));
+root.append(
+  el('div', 'cols', data.items.slice(0, 2).map((col) =>
+    el('div', 'card', [
+      el('h2', '', col.title),
+      col.text && el('p', '', col.text),
+      col.points?.length && el('ul', '', col.points.map((p) => el('li', '', p))),
+    ]))),
+);
+</script>
+</body>
+</html>

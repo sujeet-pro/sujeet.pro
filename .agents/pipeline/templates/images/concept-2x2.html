@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+/*BASE*/
+.layout { display: grid; grid-template-columns: 34px 1fr; gap: 12px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grid .card { min-height: 150px; }
+.y { writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; }
+.axis { font-size: 15px; font-weight: 600; color: var(--muted); }
+.x { grid-column: 2; display: flex; justify-content: space-between; gap: 12px; }
+.mobile .layout { display: flex; flex-direction: column; }
+.mobile .grid { grid-template-columns: 1fr; }
+.mobile .grid .card { min-height: 0; }
+.mobile .y, .mobile .x { display: none; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const { el, data, root, mobile } = SP;
+const axis = (a = {}) => ({ label: a.label ?? '', low: a.low ?? 'Low', high: a.high ?? 'High' });
+const x = axis(data.xAxis);
+const y = axis(data.yAxis);
+// "Low" alone means nothing without its axis; "Cheap to learn" does.
+const full = (a, level) => (a.label && /^(low|high)$/i.test(level) ? `${level} ${a.label.toLowerCase()}` : level);
+// Grid order: top-left, top-right, bottom-left, bottom-right. Top row = y high, left column = x low.
+const slot = (item, i) => (item.x && item.y ? (item.y === 'high' ? 0 : 2) + (item.x === 'high' ? 1 : 0) : i);
+const items = data.items.slice(0, 4).map((item, i) => [slot(item, i), item]).sort((a, b) => a[0] - b[0]).map(([, item]) => item);
+const tags = [[y.high, x.low], [y.high, x.high], [y.low, x.low], [y.low, x.high]];
+const card = (item, i) => el('div', 'card', [el('span', 'tag', mobile ? `${full(y, tags[i][0])} · ${full(x, tags[i][1])}` : `${tags[i][0]} · ${tags[i][1]}`), el('h2', '', item.title), item.text && el('p', '', item.text)]);
+if (data.title) root.append(el('div', 'heading', data.title));
+root.append(
+  el('div', 'layout', [
+    el('div', 'axis y', y.label ? `${y.label} →` : ''),
+    el('div', 'grid', items.map(card)),
+    el('div', 'axis x', [el('span', '', x.low), el('span', '', x.label ? `${x.label} →` : '→'), el('span', '', x.high)]),
+  ]),
+);
+</script>
+</body>
+</html>

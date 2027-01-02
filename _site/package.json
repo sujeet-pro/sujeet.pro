@@ -1,0 +1,46 @@
+{
+  "name": "sujeet-pro-site",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "npm@12.2.3",
+  "engines": {
+    "node": "26.15.1",
+    "npm": "12.2.3"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && pagefind --site dist",
+    "preview": "astro preview",
+    "astro": "astro",
+    "check": "astro check",
+    "validate:dist": "node scripts/validate-dist.mjs",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "^7.4.0",
+    "@astrojs/react": "^7.1.9",
+    "@astrojs/rss": "^4.0.19",
+    "@astrojs/sitemap": "^3.7.6",
+    "@radix-ui/react-dialog": "^1.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.4.13",
+    "cmdk": "1.1.1",
+    "lucide-react": "^1.77.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.5",
+    "tailwindcss": "^4.3.5",
+    "unist-util-visit": "^5.0.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "node-html-parser": "^9.0.7",
+    "pagefind": "^1.6.0",
+    "typescript": "^5.9.3"
+  }
+}

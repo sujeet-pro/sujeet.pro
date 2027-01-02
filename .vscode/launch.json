@@ -3,6 +3,7 @@
   "configurations": [
     {
       "command": "./node_modules/.bin/astro dev",
+      "cwd": "${workspaceFolder}/_site",
       "name": "Development server",
       "request": "launch",
       "type": "node-terminal"

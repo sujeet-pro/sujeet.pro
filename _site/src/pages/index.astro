@@ -1,0 +1,43 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PostList from '../components/PostList.astro';
+import { getLiveSections, getPublishedPosts } from '../lib/content';
+
+const posts = await getPublishedPosts();
+const sections = await getLiveSections();
+const latest = posts.slice(0, 10);
+const countIn = (dir: string) => posts.filter((p) => p.section.dir === dir).length;
+---
+
+<BaseLayout
+  title="sujeet.pro — Sujeet Jaiswal"
+  description="Dad of two, husband, cook-in-progress, and someone who builds systems for a living. Writing on engineering, leadership, life, and stories."
+  canonicalPath="/"
+  pagefindBody
+>
+  <div class="sp-page-hero" style="max-width:44rem;">
+    <div class="sp-page-eyebrow"><span>sujeet.pro</span><span class="sp-page-eyebrow-muted">· Hi, I'm Sujeet</span></div>
+    <h1>Dad of two, loved husband, and someone who spends suspiciously long debugging things that worked yesterday.</h1>
+    <p>
+      By day, I help build systems and untangle architectural messes so teams can ship without crying at 3 AM.
+      By evening, I negotiate bedtime treaties with two tiny humans and pretend I followed the recipe while cooking.
+    </p>
+  </div>
+
+  {
+    sections.length > 1 && (
+      <nav class="sp-section-chips" aria-label="Browse sections">
+        {sections.map((s) => (
+          <a class="sp-chip" href={`/${s.dir}/`}>
+            {s.title} <span class="sp-chip-count">{countIn(s.dir)}</span>
+          </a>
+        ))}
+      </nav>
+    )
+  }
+
+  <section aria-labelledby="sp-latest-title">
+    <h2 id="sp-latest-title" class="sp-section-title">Latest</h2>
+    {latest.length > 0 ? <PostList posts={latest} showTrail /> : <p class="sp-empty">Nothing published yet.</p>}
+  </section>
+</BaseLayout>

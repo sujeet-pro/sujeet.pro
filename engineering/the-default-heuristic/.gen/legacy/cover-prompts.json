@@ -1,0 +1,12 @@
+{
+  "cover": {
+    "size": "1200x628",
+    "seed": null,
+    "prompt": "Minimalist architectural studio 3D editorial illustration of one clean straight pale concrete pathway cutting calmly forward through muted warm-stone and slate geometric blocks, with a faint branching detour receding in the background and a subtle thin blue accent edge line. Soft directional daylight, calm magazine craft, ample negative space. No text, no letters, no numbers, no logos, no watermarks, no humans."
+  },
+  "thumbnail": {
+    "size": "800x450",
+    "seed": null,
+    "prompt": "Minimalist architectural studio 3D editorial illustration matching the cover style: a single bold straight pale stone pathway cutting across muted slate geometric forms with a subtle thin blue edge line. Simple clean background, strong silhouette readable at small card size. No text, no letters, no numbers, no logos, no watermarks, no humans."
+  }
+}

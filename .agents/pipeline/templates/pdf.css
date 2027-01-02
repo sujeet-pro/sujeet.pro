@@ -1,0 +1,37 @@
+/* Print template for post PDFs (A4). Light theme only: paper is white-ish like the site's light page. */
+@page { size: A4; margin: 22mm 20mm 20mm; }
+* { box-sizing: border-box; }
+html { background: #FFFFFF; }
+body {
+  margin: 0;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  color: #1E1E1E;
+  font-size: 10.5pt;
+  line-height: 1.6;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.title-page { page-break-after: always; }
+.cover { width: 100%; border-radius: 6px; margin: 0 0 18pt; }
+.eyebrow { font-size: 9pt; color: #5E5E5E; letter-spacing: 0.02em; margin: 0 0 6pt; }
+h1.title { font-size: 26pt; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 8pt; }
+.subtitle { font-size: 13pt; color: #454545; margin: 0 0 14pt; }
+.meta { font-size: 9pt; color: #5E5E5E; margin: 0 0 18pt; }
+.meta a { color: #1D4ED8; }
+.summary { border-left: 3px solid #1D4ED8; background: #F2F2F2; padding: 10pt 14pt; border-radius: 0 6px 6px 0; }
+.summary h2 { font-size: 10pt; margin: 0 0 4pt; text-transform: none; }
+.summary p { margin: 0 0 6pt; }
+.summary ul { margin: 0; padding-left: 14pt; }
+.content h2 { font-size: 15pt; margin: 20pt 0 6pt; page-break-after: avoid; }
+.content h3 { font-size: 12pt; margin: 14pt 0 4pt; page-break-after: avoid; }
+.content p, .content li { orphans: 3; widows: 3; }
+.content a { color: #1D4ED8; text-decoration: none; }
+.content img { display: block; max-width: 100%; max-height: 120mm; margin: 12pt auto; page-break-inside: avoid; }
+.content hr { border: 0; border-top: 1px solid #E4E4E4; margin: 16pt 0; }
+.content blockquote { margin: 10pt 0; padding: 2pt 12pt; border-left: 3px solid #D0D0D0; color: #454545; }
+.content table { width: 100%; border-collapse: collapse; font-size: 9pt; margin: 10pt 0; page-break-inside: avoid; }
+.content th, .content td { border-bottom: 1px solid #E4E4E4; padding: 5pt 6pt; text-align: left; vertical-align: top; }
+.content th { background: #F2F2F2; }
+.content code { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 9pt; background: #F2F2F2; padding: 0 3pt; border-radius: 3px; }
+.content pre { background: #F2F2F2; padding: 8pt 10pt; border-radius: 6px; overflow: hidden; white-space: pre-wrap; font-size: 8.5pt; page-break-inside: avoid; }
+.content pre code { background: none; padding: 0; }

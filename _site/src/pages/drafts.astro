@@ -1,0 +1,53 @@
+---
+// Plain, noindex working list: drafts first, then published posts that still have pending items.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { formatDate, getAllPosts, pendingItems } from '../lib/content';
+
+const posts = await getAllPosts();
+const drafts = posts.filter((p) => p.isDraft);
+const incomplete = posts.filter((p) => !p.isDraft && pendingItems(p).length > 0);
+---
+
+<BaseLayout title="Drafts · sujeet.pro" description="Unlisted drafts and pending work." canonicalPath="/drafts/" noindex>
+  <div class="sp-page-hero">
+    <h1>Drafts</h1>
+    <p>Unlisted. Nothing here is indexed, searched, or linked from public pages.</p>
+  </div>
+
+  <h2 class="sp-section-title">Drafts <span class="sp-folder-count">{drafts.length}</span></h2>
+  {
+    drafts.length === 0 ? (
+      <p class="sp-empty">No drafts.</p>
+    ) : (
+      <ol class="sp-attention-list">
+        {drafts.map((p) => (
+          <li>
+            <a href={p.url}>{p.data.title}</a>
+            <span class="sp-attention-meta">
+              <code>{p.id}/</code> · {p.data.updated || p.data.date ? formatDate(p.data.updated ?? p.data.date) : 'no date'} · pending:{' '}
+              {pendingItems(p).join(', ') || 'none'}
+            </span>
+          </li>
+        ))}
+      </ol>
+    )
+  }
+
+  <h2 class="sp-section-title">Published, still pending <span class="sp-folder-count">{incomplete.length}</span></h2>
+  {
+    incomplete.length === 0 ? (
+      <p class="sp-empty">Every published post is complete.</p>
+    ) : (
+      <ol class="sp-attention-list">
+        {incomplete.map((p) => (
+          <li>
+            <a href={p.url}>{p.data.title}</a>
+            <span class="sp-attention-meta">
+              <code>{p.id}/</code> · pending: {pendingItems(p).join(', ')}
+            </span>
+          </li>
+        ))}
+      </ol>
+    )
+  }
+</BaseLayout>
