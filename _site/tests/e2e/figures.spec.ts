@@ -184,6 +184,15 @@ test.describe('description popover', () => {
     await expect(button).toBeFocused();
   });
 
+  test('a description taller than its panel is a focusable, named region', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 360 });
+    const { button, body } = parts(page);
+    await button.scrollIntoViewIfNeeded();
+    await button.click();
+    await expect(body).toHaveAttribute('tabindex', '0');
+    await expect(page.getByRole('region', { name: 'Image description, figure 1' })).toBeVisible();
+  });
+
   test('tap toggles it', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'touch');
     const { button, body } = parts(page);

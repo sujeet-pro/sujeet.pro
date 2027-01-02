@@ -4,13 +4,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import GithubSlugger from 'github-slugger';
 import { config } from '../config.mjs';
+import { scanFigures } from '../lib/figures.mjs';
 import { guidelinePath, systemPrompt } from '../lib/guidelines.mjs';
 import { kindConfig, kindOf } from '../lib/kinds.mjs';
 import { isFresh, lockEntry, record } from '../lib/lock.mjs';
 import { chat } from '../lib/ollama.mjs';
 import { sceneProblems } from '../lib/scene-check.mjs';
 import { completeEntry, imagePreset, planFile, readPlan, seriesStyle, writePlan } from '../lib/plan.mjs';
-import { assetPath, findPosts, genPath, hashOf } from '../lib/post.mjs';
+import { findPosts, genPath, hashOf } from '../lib/post.mjs';
 import { log, warn } from '../lib/log.mjs';
 import { loadSource } from './prep.mjs';
 
@@ -76,13 +77,13 @@ function existingFigures(post) {
     .map((f) => {
       const id = f.slice(0, -4);
       const ref = new RegExp(`!\\[([^\\]]*)\\]\\(\\./_assets/${id}(?:\\.[a-z]+){1,3}(?:\\s+"([^"]*)")?\\)`).exec(post.body);
-      const sidecar = assetPath(post, `${id}.md`);
+      const note = scanFigures(post.body).figures.find((f) => f.id === id)?.note;
       return {
         name: id,
         code: fs.readFileSync(path.join(dir, f), 'utf8').trim(),
         alt: ref?.[1] ?? null,
         caption: ref?.[2] ?? null,
-        description: fs.existsSync(sidecar) ? fs.readFileSync(sidecar, 'utf8').trim() : null,
+        description: note?.text ?? null,
       };
     });
 }

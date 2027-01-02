@@ -495,6 +495,7 @@ export default function AudioPlayer({ slug, srcUrl, chaptersUrl, title, author, 
             <span className="sp-audio-ch-title" title={chapter?.title}>
               {chapter?.title ?? title}
             </span>
+            <span className="sp-audio-ai-note">AI narrated in Sujeet’s voice</span>
           </div>
           <div className="sp-audio-meta-btns">
             <button

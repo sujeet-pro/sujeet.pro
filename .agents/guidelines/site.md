@@ -108,6 +108,7 @@ Hovering the image does nothing: the panel would cover what the reader is lookin
 | Structure | One `main`, labelled `nav`s, skip link first, `lang="en"`, unique titles, one `h1`, no skipped levels |
 | Keyboard | Everything reachable and operable; visible focus (≥ 3:1), not hidden by the sticky header or audio bar; no traps; dialogs restore focus; single-key shortcuts can be turned off |
 | Screen readers | Table header `scope`; scrollable code blocks focusable and labelled; audio controls and seek value labelled; polite live region for "Copied" and theme changes |
+| AI disclosure | Generated narration is labelled "AI narrated in Sujeet’s voice" next to Listen (also its accessible description) and in the audio bar (hidden below 640px, where the Listen note stays) |
 | Visual | Text ≥ 4.5:1, large text and UI ≥ 3:1 in every theme; targets ≥ 24×24 CSS px; honour `prefers-reduced-motion` |
 | Tests | `@axe-core/playwright` on each page type in light and dark, desktop and mobile, no violations; a keyboard-walk test |
 

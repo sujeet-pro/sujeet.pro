@@ -52,6 +52,14 @@ export function computeMedia(target) {
   if (desktop) {
     const mobile = pair(target, `${coverStem}.mobile`);
     media.cover = { desktop, ...(mobile ? { mobile } : {}), alt: alt(coverStem, 'cover') };
+    // Caption and description follow the picture: an entry being revised keeps the published ones, and ones written
+    // for a replaced picture (a new alt) are dropped.
+    const held = current.cover && isUndecided(target, coverStem);
+    const replaced = current.cover?.alt && media.cover.alt !== current.cover.alt;
+    for (const key of ['caption', 'description']) {
+      const value = held ? current.cover[key] : (entry(coverStem)?.[key]?.trim() || (replaced ? undefined : current.cover?.[key]));
+      if (value) media.cover[key] = value;
+    }
   } else keepLegacy('cover', pair(target, coverStem));
 
   if (!isGroup) {

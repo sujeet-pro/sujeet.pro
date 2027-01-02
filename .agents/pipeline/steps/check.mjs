@@ -1,11 +1,12 @@
 // Content checks (no AI, safe in CI): folder rules, image naming and variants, sizes, opacity and page colour
-// for figures, figure descriptions, linked media, inline images,
+// for figures, figure captions and descriptions, linked media, inline images,
 // the Sujeet's Notes panel and leftover image candidates. `--fix` flattens transparent images.
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { MAX_DEPTH, THEME } from '../config.mjs';
 import { candidateFiles } from '../lib/candidates.mjs';
+import { scanFigures } from '../lib/figures.mjs';
 import { colourDistance, cornerColour, flattenTo, hasTransparency, hexToRgb, luminanceStats } from '../lib/imaging.mjs';
 import { imagePreset, readPlan } from '../lib/plan.mjs';
 import { assetPath, genPath } from '../lib/post.mjs';
@@ -129,7 +130,6 @@ export async function checkPost(target, opts = {}) {
     if (!have.has('desktop.dark')) errors.push(`figure ${id}: missing ${id}.desktop.dark (required)`);
     const missing = ['desktop.light', 'mobile.dark', 'mobile.light'].filter((v) => !have.has(v));
     if (missing.length) warnings.push(`figure ${id}: missing ${missing.join(', ')} variant(s)`);
-    if (isDiagram(id) && !fs.existsSync(assetPath(target, `${id}.md`))) errors.push(`figure ${id}: missing description _assets/${id}.md (required for diagrams and text figures)`);
   }
   if (cover) {
     const coverId = isGroup ? 'series-cover' : 'cover';
@@ -140,7 +140,23 @@ export async function checkPost(target, opts = {}) {
     if (cover.has('thumbnail.light') !== cover.has('thumbnail.dark')) errors.push('thumbnail: needs both light and dark');
   }
 
+  /** Diagrams, charts, text figures and screenshots need the note (content.md#figures). */
+  const needsDescription = (id) => isDiagram(id) || /diagram|chart|screenshot/.test(id);
+  if (!isGroup) {
+    const { figures: shown, orphans } = scanFigures(target.body);
+    for (const f of shown) {
+      if (!f.caption) warnings.push(`figure ${f.id}: no caption (the Markdown image title)`);
+      if (!f.note && needsDescription(f.id)) errors.push(`figure ${f.id}: missing the "**Image description**" note directly under the image`);
+    }
+    for (const line of orphans) errors.push(`"Image description" note on body line ${line} is not directly after an image`);
+  }
+  for (const file of walk(assetPath(target))) {
+    const rel = path.relative(assetPath(target), file).split(path.sep).join('/');
+    if (rel.endsWith('.md') && rel !== 'llms.md') errors.push(`_assets/${rel}: a description goes in the note under the image in index.md, not in a sidecar file`);
+  }
+
   const media = target.data.media ?? {};
+  if (media.cover && !media.cover.description) warnings.push('cover has no description (media.cover.description)');
   if (media.cover && !media.cover.desktop) errors.push('media.cover uses the legacy shape; expected cover.desktop.{light,dark} (migrate the files, then run link)');
   if (media.social && !media.social.og) errors.push('media.social needs og');
   for (const l of mediaPaths(media)) {

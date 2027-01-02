@@ -25,7 +25,7 @@ function announcePrefs(before: Prefs, after: Prefs): void {
 // A box is a named, focusable region only while it has something to scroll to (WCAG 2.1.1).
 const labels = new WeakMap<Element, string>();
 const syncScroll = (el: Element) => {
-  if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) {
+  if (el.scrollWidth > el.clientWidth + 1) {
     el.setAttribute('role', 'region');
     el.setAttribute('aria-label', labels.get(el) ?? '');
     el.setAttribute('tabindex', '0');

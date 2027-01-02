@@ -68,6 +68,7 @@ test.describe('linked media', () => {
     await page.goto(POST);
     const listen = page.locator('[data-sp-audio-listen]');
     if ((await listen.count()) === 0) test.skip(true, 'post has no linked audio');
+    await expect(listen).toHaveAccessibleDescription('AI narrated in Sujeet’s voice');
     await listen.click();
     const bar = page.locator('[data-sp-audio-player]');
     await expect(bar).toBeVisible();

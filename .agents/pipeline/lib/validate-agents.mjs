@@ -30,6 +30,7 @@ const STALE = [
   [/\bpost-review(er)?\b/, 'post-review (use engineering-review or life-review)'],
   [/\bpost-social\b/, 'post-social (use post-crosspost)'],
   [/\bsocial\.md\b/, 'social.md (moved to crosspost.md)'],
+  [/_assets\/<name>\.md|\bsidecar\b/i, 'figure sidecar .md (write the "Image description" note under the image)'],
 ];
 
 function walk(dir, out = []) {

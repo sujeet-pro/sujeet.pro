@@ -155,9 +155,18 @@ const sourceUrl = `${spConfig.repoUrl}/blob/main/${post.id}/index.md`;
     <div class="sp-article-actions" role="group" aria-label="Post actions" data-pagefind-ignore>
       {
         audio && (
-          <button type="button" class="sp-action-btn" data-sp-audio-listen={post.id} aria-controls="sp-audio-bar">
-            <span aria-hidden="true">▶ </span>Listen · {formatTime(audio.durationSec)}
-          </button>
+          <>
+            <button
+              type="button"
+              class="sp-action-btn"
+              data-sp-audio-listen={post.id}
+              aria-controls="sp-audio-bar"
+              aria-describedby="sp-audio-ai-note"
+            >
+              <span aria-hidden="true">▶ </span>Listen · {formatTime(audio.durationSec)}
+            </button>
+            <span class="sp-action-note" id="sp-audio-ai-note">AI narrated in Sujeet’s voice</span>
+          </>
         )
       }
       {

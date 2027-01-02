@@ -50,7 +50,7 @@ function descriptionHtml(id: string, label: string, html: string): string {
     `<summary class="sp-figure__toggle">${INFO_ICON}<span class="sp-figure__label">Image description</span></summary>` +
     '<div class="sp-figure__panel">' +
     '<p class="sp-figure__title" aria-hidden="true" data-pagefind-ignore>Image description</p>' +
-    `<div class="sp-figure__body" data-sp-scroll role="region" aria-label="Image description, ${label}" tabindex="0">${html}</div>` +
+    `<div class="sp-figure__body" data-sp-label="Image description, ${label}">${html}</div>` +
     '</div></details>'
   );
 }

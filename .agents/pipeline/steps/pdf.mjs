@@ -49,7 +49,8 @@ export async function run(post, opts = {}) {
     return { status: 'skipped' };
   }
   const d = post.data;
-  const body = post.body.replace(/^\s*#\s+.+\n+/, '');
+  // marked knows no alerts: drop their markers so they print as plain quotes.
+  const body = post.body.replace(/^\s*#\s+.+\n+/, '').replace(/^> ?\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*\r?\n/gm, '');
   const renderer = new marked.Renderer();
   renderer.image = ({ href, text }) => {
     const src = /^\.{1,2}\//.test(href) ? pathToFileURL(path.join(post.dir, lightTwin(post, href))).href : href;

@@ -25,6 +25,16 @@ function close(d: HTMLDetailsElement): void {
   d.removeAttribute('data-sp-peek');
 }
 
+/** A panel that has to scroll is a named, focusable region, so the keyboard can scroll it (WCAG 2.1.1). */
+function syncScroll(body: HTMLElement): void {
+  const scrolls = body.scrollHeight > body.clientHeight + 1;
+  const attributes = { role: 'region', 'aria-label': body.dataset.spLabel ?? '', tabindex: '0' };
+  for (const [name, value] of Object.entries(attributes)) {
+    if (scrolls) body.setAttribute(name, value);
+    else body.removeAttribute(name);
+  }
+}
+
 /** Open below the button, or above it when there is more room there. */
 function open(d: HTMLDetailsElement): void {
   for (const other of document.querySelectorAll<HTMLDetailsElement>(DESC)) {
@@ -47,6 +57,8 @@ function open(d: HTMLDetailsElement): void {
   if (up) d.setAttribute('data-sp-side', 'top');
   const room = Math.max(160, up ? above : below);
   if (panel.offsetHeight > room) panel.style.maxHeight = `${room}px`;
+  const body = d.querySelector<HTMLElement>('.sp-figure__body');
+  if (body) syncScroll(body);
 }
 
 function peek(d: HTMLDetailsElement): void {

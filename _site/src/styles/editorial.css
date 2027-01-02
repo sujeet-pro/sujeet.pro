@@ -728,3 +728,9 @@ a.sp-action-btn:hover {
     padding-left: 16px;
   }
 }
+
+.sp-action-note {
+  align-self: center;
+  color: var(--sp-ink-muted);
+  font-size: 0.8125rem;
+}

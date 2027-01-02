@@ -7,10 +7,11 @@ import sharp from 'sharp';
 import { THEME } from '../config.mjs';
 import { launchBrowser } from '../lib/browser.mjs';
 import { isUndecided } from '../lib/candidates.mjs';
+import { addDescription } from '../lib/figures.mjs';
 import { abs, artJob, artSet, comfyJob, comfySet, composeSocial, importHash, importVariant, incoming, incomingDir, incomingFor, incomingStem, label, lockKey, socialArt, socialCards } from '../lib/image-jobs.mjs';
-import { isFresh, lockEntry, record } from '../lib/lock.mjs';
+import { isFresh, record } from '../lib/lock.mjs';
 import { completeEntry, imagePreset, readPlan, seriesStyle } from '../lib/plan.mjs';
-import { assetPath, ensureDir, fileHash, genPath, hashOf, sha256 } from '../lib/post.mjs';
+import { assetPath, ensureDir, fileHash, genPath, hashOf } from '../lib/post.mjs';
 import { renderJobs } from '../lib/render-comfy.mjs';
 import { renderFigureTemplate, templateHash } from '../lib/templates.mjs';
 import { fail, log, warn } from '../lib/log.mjs';
@@ -20,21 +21,13 @@ import { CANDIDATE_FLAGS, runCandidates } from './image-candidates.mjs';
 export const name = 'images';
 export const describe = 'Render every plan.json image (ComfyUI, templates, Mermaid, Nano Banana --import) at exact sizes';
 
-/** The long description next to a figure, for screen readers. Hand edits are never overwritten. */
-function writeSidecar(target, entry, dryRun) {
-  if (entry.kind !== 'figure' || !entry.description) return false;
-  const file = assetPath(target, `${entry.id}.md`);
-  const content = `${entry.description.trim()}\n`;
-  const key = `sidecar:${entry.id}`;
-  if (fs.existsSync(file)) {
-    if (fs.readFileSync(file, 'utf8') === content) return false;
-    if (lockEntry(target, key)?.outputs?.[`_assets/${entry.id}.md`] !== fileHash(file)) return false;
-  }
-  if (dryRun) return false;
-  ensureDir(path.dirname(file));
-  fs.writeFileSync(file, content);
-  record(target, key, sha256(content), [`./_assets/${entry.id}.md`]);
-  log(name, `wrote _assets/${entry.id}.md`);
+/** A figure's description goes under its image line, when that has none. Hand-written notes are never overwritten. */
+function writeDescription(target, entry, dryRun) {
+  if (entry.kind !== 'figure' || target.type === 'group') return false;
+  const next = addDescription(fs.readFileSync(target.file, 'utf8'), entry.id, entry.description);
+  if (!next || dryRun) return false;
+  fs.writeFileSync(target.file, next);
+  log(name, `added the image description of ${entry.id} to index.md`);
   return true;
 }
 
@@ -91,7 +84,7 @@ export async function run(target, opts = {}) {
 
   for (const entry of entries) {
     const variants = entry.variants.filter((v) => !v.theme || !opts.themes || opts.themes.includes(v.theme));
-    if (writeSidecar(target, entry, opts.dryRun)) wrote++;
+    if (writeDescription(target, entry, opts.dryRun)) wrote++;
 
     if (entry.renderer === 'mermaid') {
       if (!held(entry)) diagrams.push(entry);

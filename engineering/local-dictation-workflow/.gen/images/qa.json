@@ -173,5 +173,356 @@
       },
       "at": "2027-01-02T04:59:08.618Z"
     }
+  ],
+  "cover@c001.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 1560756364,
+      "passed": true,
+      "issues": [],
+      "notes": [],
+      "vision": null,
+      "at": "2027-01-02T07:54:10.747Z"
+    },
+    {
+      "attempt": 2,
+      "seed": 1459167457,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight banding in gradient areas",
+        "Minor pixelation on curved surfaces",
+        "Minor banding visible in the white background",
+        "Very slight pixelation on the microphone's curved surface"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight banding in gradient areas",
+          "Minor pixelation on curved surfaces"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor banding visible in the white background",
+          "Very slight pixelation on the microphone's curved surface"
+        ],
+        "about": "Microphone sound becoming organized data"
+      },
+      "at": "2027-01-02T07:54:10.752Z"
+    }
+  ],
+  "cover@c001.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 1560756364,
+      "passed": false,
+      "issues": [
+        "too bright for the dark theme (mean 0.73)"
+      ],
+      "notes": [],
+      "vision": null,
+      "at": "2027-01-02T07:54:10.752Z"
+    },
+    {
+      "attempt": 2,
+      "seed": 1459167457,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight blur on the microphone's shadow",
+        "Minor banding in the gradient background",
+        "Minor visual noise in the dark background",
+        "Very slight softness on fine details"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blur on the microphone's shadow",
+          "Minor banding in the gradient background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor visual noise in the dark background",
+          "Very slight softness on fine details"
+        ],
+        "about": "Microphone sound processing into clean data"
+      },
+      "at": "2027-01-02T07:54:10.752Z"
+    }
+  ],
+  "cover@c002.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 1862061119,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight banding in gradient areas",
+        "Minor pixelation on curved edges",
+        "Minor banding visible in the waveform gradients",
+        "Very slight pixelation on some curved surfaces"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight banding in gradient areas",
+          "Minor pixelation on curved edges"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor banding visible in the waveform gradients",
+          "Very slight pixelation on some curved surfaces"
+        ],
+        "about": "Microphone sound filtered through funnel"
+      },
+      "at": "2027-01-02T07:54:10.752Z"
+    }
+  ],
+  "cover@c002.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 1862061119,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight blur on the microphone grille texture",
+        "Minor banding in the black background",
+        "Minor background noise and banding visible in dark areas",
+        "Microphone grille has slight blur"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blur on the microphone grille texture",
+          "Minor banding in the black background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor background noise and banding visible in dark areas",
+          "Microphone grille has slight blur"
+        ],
+        "about": "Audio processing visualization diagram"
+      },
+      "at": "2027-01-02T07:54:10.752Z"
+    }
+  ],
+  "thumbnail@c003.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 26108399,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "The waveform between microphone and funnel appears slightly distorted with irregular spacing",
+        "Minor aliasing on the edges of the funnel's shadow",
+        "Waveform has inconsistent spacing between peaks",
+        "Minor edge aliasing on funnel shadow"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "The waveform between microphone and funnel appears slightly distorted with irregular spacing",
+          "Minor aliasing on the edges of the funnel's shadow"
+        ],
+        "score": 8,
+        "issues": [
+          "Waveform has inconsistent spacing between peaks",
+          "Minor edge aliasing on funnel shadow"
+        ],
+        "about": "Microphone sound filtered through funnel to checklist"
+      },
+      "at": "2027-01-02T07:54:10.752Z"
+    }
+  ],
+  "thumbnail@c003.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 26108399,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Microphone wire mesh has slight pixelation",
+        "Funnel has minor banding in gradient",
+        "Paper edge has subtle aliasing",
+        "Minor pixelation in microphone mesh detail",
+        "Subtle banding visible in funnel gradient",
+        "Paper edge shows slight aliasing"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Microphone wire mesh has slight pixelation",
+          "Funnel has minor banding in gradient",
+          "Paper edge has subtle aliasing"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor pixelation in microphone mesh detail",
+          "Subtle banding visible in funnel gradient",
+          "Paper edge shows slight aliasing"
+        ],
+        "about": "Microphone sound filtered through funnel to checklist"
+      },
+      "at": "2027-01-02T07:54:10.752Z"
+    }
+  ],
+  "thumbnail@c004.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 2103522615,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "The check mark on the right has a slight color gradient that appears slightly warped at the tip",
+        "Minor warping on the check mark's tip"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "The check mark on the right has a slight color gradient that appears slightly warped at the tip"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor warping on the check mark's tip"
+        ],
+        "about": "Microphone sound filtered through funnel to checklist"
+      },
+      "at": "2027-01-02T07:54:10.752Z"
+    }
+  ],
+  "thumbnail@c004.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 2103522615,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Microphone stand has slight warping on the base",
+        "Minor banding visible in the dark background gradient",
+        "Slight geometric distortion on microphone stand base",
+        "Minor banding in dark backdrop"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Microphone stand has slight warping on the base",
+          "Minor banding visible in the dark background gradient"
+        ],
+        "score": 8,
+        "issues": [
+          "Slight geometric distortion on microphone stand base",
+          "Minor banding in dark backdrop"
+        ],
+        "about": "Microphone funneling sound to checklist"
+      },
+      "at": "2027-01-02T07:54:10.752Z"
+    }
+  ],
+  "social@c001.art": [
+    {
+      "attempt": 1,
+      "seed": 49303159,
+      "passed": false,
+      "issues": [
+        "too bright for the dark theme (mean 0.46)"
+      ],
+      "notes": [],
+      "vision": null,
+      "at": "2027-01-02T07:54:10.752Z"
+    },
+    {
+      "attempt": 2,
+      "seed": 1322574434,
+      "passed": false,
+      "issues": [
+        "too bright for the dark theme (mean 0.50)"
+      ],
+      "notes": [],
+      "vision": null,
+      "at": "2027-01-02T07:54:10.752Z"
+    },
+    {
+      "attempt": 3,
+      "seed": 542464487,
+      "passed": true,
+      "issues": [],
+      "notes": [],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [],
+        "score": 9,
+        "issues": [],
+        "about": "Microphone filtering noise into organized data"
+      },
+      "at": "2027-01-02T07:54:10.752Z"
+    }
+  ],
+  "social@c002.art": [
+    {
+      "attempt": 1,
+      "seed": 93869666,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight blur on the waveform lines",
+        "Minor noise in the black background",
+        "Minor background noise visible in dark areas",
+        "Waveform lines have slight softness"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blur on the waveform lines",
+          "Minor noise in the black background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor background noise visible in dark areas",
+          "Waveform lines have slight softness"
+        ],
+        "about": "Sound filtering through a funnel"
+      },
+      "at": "2027-01-02T07:54:10.752Z"
+    }
   ]
 }

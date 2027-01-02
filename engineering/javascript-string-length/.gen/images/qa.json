@@ -365,5 +365,325 @@
       },
       "at": "2027-01-02T04:50:50.506Z"
     }
+  ],
+  "cover@c001.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 588916528,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight blur on the star symbol",
+        "Minor banding in the gradient background",
+        "Minor visual noise in the background gradient",
+        "Very slight softness on the star icon"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blur on the star symbol",
+          "Minor banding in the gradient background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor visual noise in the background gradient",
+          "Very slight softness on the star icon"
+        ],
+        "about": "Star icon resizing from single to many small blocks"
+      },
+      "at": "2027-01-02T07:33:07.896Z"
+    }
+  ],
+  "cover@c001.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 588916528,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight blur on the edges of the boxes",
+        "Minor banding in the gradient fills",
+        "Minor blur on box edges",
+        "Slight banding in color gradients"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blur on the edges of the boxes",
+          "Minor banding in the gradient fills"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor blur on box edges",
+          "Slight banding in color gradients"
+        ],
+        "about": "Star icon resizing from single to many blocks"
+      },
+      "at": "2027-01-02T07:33:07.897Z"
+    }
+  ],
+  "cover@c002.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 2057173837,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "The arrowhead is slightly warped/melted at the tip",
+        "Minor banding visible in the gradient of the boxes",
+        "Arrow tip has slight warping",
+        "Minor color banding in box gradients"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "The arrowhead is slightly warped/melted at the tip",
+          "Minor banding visible in the gradient of the boxes"
+        ],
+        "score": 7,
+        "issues": [
+          "Arrow tip has slight warping",
+          "Minor color banding in box gradients"
+        ],
+        "about": "Star icon transforms into overflowing blocks"
+      },
+      "at": "2027-01-02T07:33:07.897Z"
+    }
+  ],
+  "cover@c002.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 2057173837,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight blur on the cursor line",
+        "Minor banding in the gradient blocks",
+        "Minor blur on cursor line",
+        "Slight banding in color gradient"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blur on the cursor line",
+          "Minor banding in the gradient blocks"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor blur on cursor line",
+          "Slight banding in color gradient"
+        ],
+        "about": "Star icon expands into overflowing blocks"
+      },
+      "at": "2027-01-02T07:33:07.897Z"
+    }
+  ],
+  "thumbnail@c001.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 2111380481,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight blur on the edge of the spilled blocks",
+        "Minor banding in the gradient of the arrow",
+        "Minor blur on spilled block edges",
+        "Slight banding in arrow gradient"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blur on the edge of the spilled blocks",
+          "Minor banding in the gradient of the arrow"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor blur on spilled block edges",
+          "Slight banding in arrow gradient"
+        ],
+        "about": "Star tile broken into many blocks"
+      },
+      "at": "2027-01-02T07:33:07.897Z"
+    }
+  ],
+  "thumbnail@c001.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 2111380481,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "The spilled blocks on the right side have inconsistent shading and some appear to have slight warping at the edges",
+        "Minor banding visible in the black background",
+        "Slight warping on spilled blocks",
+        "Minor banding in background"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "The spilled blocks on the right side have inconsistent shading and some appear to have slight warping at the edges",
+          "Minor banding visible in the black background"
+        ],
+        "score": 7,
+        "issues": [
+          "Slight warping on spilled blocks",
+          "Minor banding in background"
+        ],
+        "about": "Star tile becomes many blocks"
+      },
+      "at": "2027-01-02T07:33:07.897Z"
+    }
+  ],
+  "thumbnail@c002.desktop.light": [
+    {
+      "attempt": 1,
+      "seed": 2143686933,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight blur on the edge of the arrow",
+        "Minor banding in the gradient of the input box",
+        "Minor blur on arrow edge",
+        "Slight banding in gradients"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blur on the edge of the arrow",
+          "Minor banding in the gradient of the input box"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor blur on arrow edge",
+          "Slight banding in gradients"
+        ],
+        "about": "Star tile becomes many blocks"
+      },
+      "at": "2027-01-02T07:33:07.897Z"
+    }
+  ],
+  "thumbnail@c002.desktop.dark": [
+    {
+      "attempt": 1,
+      "seed": 2143686933,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight blur on the star outline",
+        "Minor banding in the black background",
+        "Minor blur on star outline",
+        "Slight banding in dark background"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blur on the star outline",
+          "Minor banding in the black background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor blur on star outline",
+          "Slight banding in dark background"
+        ],
+        "about": "Star tile becomes overflowing block container"
+      },
+      "at": "2027-01-02T07:33:07.897Z"
+    }
+  ],
+  "social@c001.art": [
+    {
+      "attempt": 1,
+      "seed": 411313067,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight blur on the arrow's edges",
+        "Minor banding in the black background",
+        "Minor blur on geometric edges",
+        "Very slight banding in dark background"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blur on the arrow's edges",
+          "Minor banding in the black background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor blur on geometric edges",
+          "Very slight banding in dark background"
+        ],
+        "about": "Star tile pointing to overflowing input box"
+      },
+      "at": "2027-01-02T07:33:07.897Z"
+    }
+  ],
+  "social@c002.art": [
+    {
+      "attempt": 1,
+      "seed": 1344769182,
+      "passed": true,
+      "issues": [],
+      "notes": [
+        "Slight blur on the edges of some blocks",
+        "Minor banding in the black background",
+        "Minor blur on geometric edges",
+        "Very slight banding in dark background"
+      ],
+      "vision": {
+        "hasText": false,
+        "hasPeople": false,
+        "themeMatches": true,
+        "sceneMatches": true,
+        "hasBackdropEdge": false,
+        "artifacts": [
+          "Slight blur on the edges of some blocks",
+          "Minor banding in the black background"
+        ],
+        "score": 8,
+        "issues": [
+          "Minor blur on geometric edges",
+          "Very slight banding in dark background"
+        ],
+        "about": "Star tile pointing to overflowing input box"
+      },
+      "at": "2027-01-02T07:33:07.897Z"
+    }
   ]
 }

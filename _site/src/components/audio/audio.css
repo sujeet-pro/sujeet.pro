@@ -205,3 +205,11 @@ html:has(.sp-audio-drawer:not([hidden])) { scroll-padding-bottom: calc(var(--sp-
   .sp-audio-bar { display: none !important; }
   body:has([data-sp-audio-player]) { padding-bottom: 0 !important; }
 }
+.sp-audio-ai-note {
+  flex: 0 0 auto;
+  color: var(--sp-ink-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+@media (max-width: 640px) { .sp-audio-ai-note { display: none; } }

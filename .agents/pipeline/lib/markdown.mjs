@@ -1,6 +1,7 @@
 // Markdown → structured plain text (headings with the same slugs the site generates, sections, images, links).
 import { marked } from 'marked';
 import GithubSlugger from 'github-slugger';
+import { stripDescriptions } from './figures.mjs';
 
 function inlineText(tokens = []) {
   let out = '';
@@ -73,7 +74,8 @@ function collect(tokens, kind, out = []) {
  *   wordCount: number, images: Array<{alt:string,url:string}>, links: Array<{text:string,url:string}> }}
  */
 export function analyzeMarkdown(body) {
-  const tokens = marked.lexer(body, { gfm: true });
+  // Image descriptions belong to their figures, not to the prose (word count, monologue, agent notes).
+  const tokens = marked.lexer(stripDescriptions(body), { gfm: true });
   const slugger = new GithubSlugger();
   const headings = [];
   const sections = [];
